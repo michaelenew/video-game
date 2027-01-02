@@ -1,11 +1,12 @@
-//! **The camp at the top of the climb in the rig** (`start underfall top
-//! novice`): the blind tester sees the people, walks up to a hunter, is asked
-//! once, may walk away, and takes a class.
+//! **The two camps in the rig**: at the top of the climb (`start underfall top
+//! novice`) the blind tester sees the people, hears the captain out and leaves
+//! with him, a Recruit still; in Harrowgate a camp hunter takes the plate, and
+//! that is the class (2027-01-02). Then the lessons a class is given.
 
 use play::Session;
 
 #[test]
-fn the_top_start_reaches_a_hunter_and_take_twice_takes_the_class() {
+fn the_top_start_hears_the_captain_out_and_leaves_as_a_recruit() {
     let mut s = Session::new();
     let opening = s.run("start underfall top novice");
     assert!(!opening.contains("expedition"), "{opening}");
@@ -13,43 +14,67 @@ fn the_top_start_reaches_a_hunter_and_take_twice_takes_the_class() {
         !opening.contains(sim::underfall::orders::SPEAKER),
         "{opening}"
     );
-    let far = s.run("obs");
-    assert!(
-        !far.contains("`take` to choose"),
-        "offered from afar: {far}"
-    );
+    let leave = sim::underfall::camp::LEAVE;
+    assert!(!s.run("obs").contains(leave));
     let tape = s.tape();
     assert!(!tape.events.is_empty(), "the start is on the tape");
-    // The captain first, who is in the way, then the Elementalist.
     // Sight of a distant animal can interrupt the approach.
     let mut past = s.run("go -49.7 574.5 30s");
     if !past.contains("says Relief captain") {
         past.push_str(&s.run("go -49.7 574.5 30s"));
     }
-    // The view first: he hails after the breath, or when walked up to.
-    let rested = s.run("step 800");
-    let walked = s.run("go -63 582 30s");
-    let seen = format!("{past}\n{rested}\n{walked}\n{}", s.run("obs"));
+    // No choice at a hunter of the summit, and no leaving before he is done.
+    let early = s.run("take");
+    assert!(early.starts_with("error"), "{early}");
+    assert!(!s.run("obs").contains(leave));
+    let rested = s.run("step 1200");
+    let seen = format!("{past}\n{rested}\n{}", s.run("obs"));
     assert!(seen.contains("Where's the rest of your column?"), "{seen}");
     let report = seen.find("Recruit: \"Maren was bleeding").expect(&seen);
     let dispatch = seen.find("Relief captain: \"Rope crew").expect(&seen);
     assert!(report < dispatch, "{seen}");
-    assert!(seen.contains("before the Elementalist"), "{seen}");
-    let no = s.run("take bulwark");
-    assert!(no.starts_with("error"), "{no}");
-    let asked = s.run("take");
-    assert!(asked.contains("Become the Elementalist?"), "{asked}");
-    let yes = s.run("take");
-    assert!(yes.contains("you are the Elementalist now"), "{yes}");
-    assert!(yes.contains("We move before dark."), "{yes}");
-    assert!(yes.contains("Harrowgate"), "{yes}");
+    assert!(seen.contains(leave), "{seen}");
+    assert!(!seen.contains("Become the"), "{seen}");
+    let went = s.run("take");
+    assert!(went.contains("reaches Harrowgate"), "{went}");
+    assert_eq!(s.world().arena, sim::arena::ArenaId::YARD);
+    assert_eq!(s.world().players[0].class, sim::Class::Recruit);
     assert!(s.world().harrow_hunt_laid());
     assert!(s.world().standing_course().is_none());
+    let sight = s.run("obs");
+    assert!(sight.contains("The camp's Champion stands"), "{sight}");
+    assert!(
+        !sight.contains("loot ") && !sight.contains("wreck the"),
+        "the wreck is two days behind: {sight}"
+    );
+    // The teacher has nothing for a Recruit.
+    assert!(!sight.contains("Training teacher"), "{sight}");
+    let walk = s.run("go -27.5 -8.5 30s");
+    assert!(!walk.contains("offers a practice course"), "{walk}");
+    let none = s.run("take");
+    assert!(none.contains("nothing_near"), "{none}");
+    // A hunter's mark without the plate offers nothing.
+    let bare = s.run("go -55.5 0 30s; take");
+    assert!(
+        bare.contains("nothing_near") && !bare.contains("plate"),
+        "{bare}"
+    );
+    assert_eq!(s.world().players[0].class, sim::Class::Recruit);
+}
+
+#[test]
+fn the_class_taken_at_a_camp_hunter_is_given_its_lessons() {
+    let mut s = Session::new();
+    s.run("start recruit_hunter elementalist");
+    let yes = s.run("take");
+    assert!(yes.contains("You become the Elementalist."), "{yes}");
     let kit = s.run("kit");
     assert!(kit.contains("Elementalist"), "{kit}");
     assert!(!kit.contains("Novice"), "{kit}");
     let sight = s.run("obs");
     assert!(sight.contains("Training teacher"), "{sight}");
+    // The flash holds the hands for its first second.
+    s.run("step 90");
     let walk = s.run("go -27.5 -8.5 30s");
     let obs = s.run("obs");
     assert!(obs.contains("offers a practice course"), "{walk}\n{obs}");

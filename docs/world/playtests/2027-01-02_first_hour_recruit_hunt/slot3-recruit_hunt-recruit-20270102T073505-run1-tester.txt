@@ -1,0 +1,66 @@
+REPORT
+
+1. What I did, in order
+   frame 0: `help`, then `start recruit_hunt recruit`. The hunter said: "Over the rise, grazing by the stream. Bring me a plate from the big one." I had bare hands, no armour and 0 salves, at -89,40.
+   frame 120-585: Walked west with `raw w`. At 585 I saw the first four-legged creature, 64 m away.
+   frame 999: `go b65` kept stopping on "new creature" wakes. At 999 the game said a fight had started and gave the controls back to me.
+   frame 1092-1333: The big beast (b65) showed a violet lane on the floor. I rolled sideways with `raw a+dodge` and it charged past (red lane at 1166). When its head hung and its frill went down, I punched it: 7, then 7 (running total 14, bar "nearly full").
+   frame 1333-1968: Dodged its crouch with plates rattling and a spin with its tail, a violet disc (stomp) and a violet fan (tail sweep). I landed hits of 4-7 in its head-down windows. Its bar never fell below "nearly full". I was not hit.
+   frame 2168-2732: Ran off, then walked. At 2408 I saw a city of grey towers far ahead.
+   frame 3432-3930: Reached a camp. `obs` listed a Blood mage, Shadow Reaver, Elementalist, Dual mage and Champion, but I never saw them drawn. `take` found nothing. `kit` showed bare hands "6/3/9 dmg5 reach1.9". I tried jump and crouch.
+   frame 4231: Went back to the hunter's glowing marker at -91,40. `take` found nothing.
+   frame 5225-5800: Went back to the herd and punched a small one (5) and the big one (7). Each time, its bar still read "nearly full".
+   frame 6972-7936: At the city wall, `raw w+jump` made me hang by the hands on a ledge (7032). Then I was wedged in a gap and could not climb further.
+   frame 8056-12004: Long walks along the wall, across shallow water at 11080, then into a slope with a tree. I made no progress there.
+   After a course correction to keep playing:
+   frame 12034: Tried `go on` (refused: nothing to go on with) and `rmb` (nothing happened).
+   frame 12634-16858: Long walks south-west and back across the valley.
+   frame 16858-17008: `look round` showed the herd had followed me. Looking up at the mountain, I saw orange dots above its peak and a pale translucent dome. I could not reach them.
+   frame 17508-17660: Crouch-walked at the big one. Then I jumped during its charge at 17613 and took no damage.
+   frame 17702-17828: Punched it (4, 7, 4, 4). Its bar stayed "nearly full".
+   frame 18128: Stood and mashed attack. It charged while I was in its lane and I was hit for the first time: "struck from front-right", my bar fell to about two-thirds. I was thrown, sprawled, and then got back up on my feet.
+   frame 19328-19652: Walked into a mountain wall. Holding jump did not climb it.
+   frame 21452-26231: `climb <x> <z>` worked over terrain. Each call took up to 60 s. At 26160 it told me a held jump clears 3.9 m and the hands catch an edge up to 6.2 m.
+   frame 26231-26546: `hop` rose 4.0 m each time. The first landed higher (y16.6) but the next three "missed" and took me back down the slope.
+   frame 27010-28704: Another beast charge. I walked away west. At 28704 I reached the west wall at -311,14 and could not get over it.
+   frame 34251: `go -100 -150 90s` took 90 s of game time and ended near the mountain at -150,-11.
+   frame 36251 (session time 10:04): Back in the same gap in the city wall (-137,-49). I stopped there.
+
+2. The moments
+   Arrival: I expected a briefing, and got a hunter's line, a path and a picture of myself from behind (frame 0).
+   First sight: At frame 585 a four-legged creature walked across, 64 m away. The city of grey towers came into view at 2408.
+   First fight: The big beast b65, frames 1092-1333. Its attacks show a violet floor mark and then a red one, and I dodged every one. My punches did 4-7 against a bar that barely moved, so I never got the plate.
+   First death: did not die. My bar fell to about two-thirds once, at frame 18128.
+
+3. Where I was lost, bored or stuck
+   - frame 591-999: `go` kept waking on each new creature, so I only got short walks.
+   - frames 1400-2168, 6472 and 27010: `go` and `do goto` said "screen_only: a fight is fought with your own presses", even after I had run away. I had to walk by hand.
+   - frames 1257-17828: Bare hands could not hurt the big one, and I found no weapon (`take` said nothing_near at 1400 and 4246).
+   - frames 7146-7936 and 36251: Wedged in the gap in the city wall. Jumping did nothing.
+   - frame 8356-9280 and 11980: 900 frames of walking without moving, with no message saying why.
+   - frame 19328 and 28704: Mountain and west-edge walls I could not climb.
+   - frame 3930: I did not know what to do in the camp.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36251 (session time 10:04): wedged in the gap in the city wall at -137,-49, the same spot as at frame 7236. It was "something else". I have passed the 10:00 mark and I made about 140 commands. Nothing I tried got me further, and I could find no weapon.
+   What I still wanted to do: kill the big beast and get the plate, talk to the camp people, reach the city, and find out what the orange dots above the mountain were.
+   What stopped me: no weapon, and the movement helper kept refusing.
+
+4. I wish I could ...
+   - hit the big beast for real damage. Punches did 4-7 and its bar barely moved.
+   - use `go` after a fight was over (frames 1400-2168, 27010).
+   - see the camp people drawn, and talk to them (frame 3698).
+   - know what the orange dots were above the mountain (frame 16978).
+   - see the climbing advice (held jump clears 3.9 m) earlier than frame 26160.
+   - have `look at` not pitch so far down when a creature is close (frame 1818: my punch went over its back).
+
+5. It would be cool if ...
+   - the floor marks (violet, then red) were the main lesson, as they were. Jumping over the charge at 17613 also worked.
+   - the hunter gave a weapon, or said where to find one.
+   - `climb` or a stuck message said why I was not moving.
+
+6. Would I go on?
+   Only a little. The telegraphed dodging was satisfying, and jumping the charge was a nice find. But I found no way to win or progress, and terrain walls stopped me.
+
+7. Answers at pauses
+   The game did not ask a question at a pause.

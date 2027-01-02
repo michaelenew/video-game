@@ -65,6 +65,9 @@ pub(crate) fn fighting(w: &World, me: usize) -> bool {
     })
 }
 
+/// The hand-over at a camp hunter: one input and one verb.
+pub(crate) const HAND_OVER: &str = "X  Hand over";
+
 pub(crate) fn prompt(w: &World, me: usize) -> Option<&'static str> {
     if !field(w, me) {
         return None;
@@ -72,14 +75,13 @@ pub(crate) fn prompt(w: &World, me: usize) -> Option<&'static str> {
     if sim::targets::near_teacher(w, me) {
         return Some("X  Train with the captain");
     }
-    if !w.near_proof(me) {
-        return None;
+    // The plate held, before one of the camp's hunters: the one press that
+    // is the class (`World::at_camp_hunter`). It names no class -- the hunter
+    // standing there is the answer -- and is gone out of reach.
+    if w.at_camp_hunter(me).is_some() {
+        return Some(HAND_OVER);
     }
-    match w.bred.first_hunt {
-        Hunt::HarrowWon => Some("X  Take the loose plate"),
-        Hunt::HarrowPlate => Some("X  Show the plate"),
-        _ => None,
-    }
+    (w.bred.first_hunt == Hunt::HarrowWon && w.near_proof(me)).then_some("X  Take the loose plate")
 }
 
 #[derive(Default)]
@@ -97,8 +99,8 @@ impl Conversation {
         (self.invited && (30..300).contains(&age)).then_some(age)
     }
 
-    /// One invitation per approach. A notch is acknowledged on the handover,
-    /// never just because we loaded a save which already has it.
+    /// One invitation per approach. The notch is shown by the flash at the
+    /// camp's hunter, not said.
     pub(crate) fn hear(&mut self, w: &World, me: usize) -> Option<sim::wreck::Said> {
         let phase = w.bred.first_hunt;
         let previous = self.last.replace(phase);
@@ -126,12 +128,6 @@ impl Conversation {
                 self.invited = true;
                 "Over the rise, grazing by the stream. Bring me a plate from the big one."
             }
-            Hunt::HarrowNotched => {
-                if previous == Some(Hunt::HarrowPlate) {
-                    self.since = Some(w.frame);
-                }
-                sim::harrow::proof::RELEASE
-            }
             _ => return None,
         };
         (w.frame.checked_sub(self.since?)? < 5 * 60).then_some(sim::wreck::Said {
@@ -148,7 +144,6 @@ impl Conversation {
 pub(super) const SPARKS: usize = 12;
 
 pub(super) struct Gesture {
-    pub toward: Vec2,
     pub trail: [Option<Transform>; SPARKS],
 }
 
@@ -164,7 +159,6 @@ pub(super) fn gesture(
     }
     let from = crate::fx3(w.harrow_witness()) + Vec3::Y * 2.35;
     let to = diamond?.translation;
-    let toward = (to - from).xz().try_normalize()?;
     let flight = age as i32 - if age < 165 { 52 } else { 172 };
     let arc = |t: f32| {
         let f = t * (0.24 + 0.76 * t);
@@ -185,7 +179,7 @@ pub(super) fn gesture(
                 .with_scale(Vec3::new(r, r, r * 3.)),
         )
     });
-    Some(Gesture { toward, trail })
+    Some(Gesture { trail })
 }
 
 pub(super) fn spawn(
@@ -437,7 +431,6 @@ mod tests {
         assert!(gesture_at(&w, 29).is_none());
         let turn = gesture_at(&w, 30).unwrap();
         let dir = crate::fx3(target.sub(watch)).xz().normalize();
-        assert!(turn.toward.dot(dir) > 0.999);
         assert!(turn.trail.iter().all(Option::is_none));
         for flight in [52, 172] {
             assert!(
@@ -465,9 +458,10 @@ mod tests {
     }
 
     #[test]
-    fn the_plate_moves_the_prompt_to_the_hunter_and_thanks_play_once() {
+    fn the_plate_leads_to_the_camp_hunters_and_the_prompt_is_in_reach_only() {
+        use sim::harrow::camp::HUNTERS;
         let mut w = arrival(Hunt::HarrowWon);
-        let mut talk = Conversation::default();
+        w.players[0].class = Class::Recruit;
         let plate = w.harrow_plate().unwrap();
         assert_eq!(prompt(&w, 0), None);
         assert!(signals(&w, 0, false)[1].is_some());
@@ -476,13 +470,34 @@ mod tests {
         assert!(signals(&w, 0, false)[1].is_none());
         let take = Input::default().travelling(Travel::TAKE);
         w.advance([take]);
-        assert_eq!(prompt(&w, 0), Some("X  Show the plate"));
-        assert!(talk.hear(&w, 0).is_none());
-        w.advance([take]);
+        assert_eq!(w.bred.first_hunt, Hunt::HarrowPlate);
+        // Held: the light now leads to the camp's hunters, and nothing is
+        // said at the plate's place.
         assert_eq!(prompt(&w, 0), None);
-        assert_eq!(talk.hear(&w, 0).unwrap().says, sim::harrow::proof::RELEASE);
+        let (light, at) = w.harrow_return_light(0).unwrap();
+        assert_eq!(light, sim::harrow::proof::ReturnLight::Hunter);
+        assert_eq!(at, w.harrow_camp_hunters());
+        // At each hunter's mark the same short line, naming no class.
+        for h in HUNTERS {
+            let mut v = w.clone();
+            let mark = sim::V3::new(
+                sim::arena::cm(h.mark.x),
+                sim::Fx::ZERO,
+                sim::arena::cm(h.mark.z),
+            )
+            .sub(v.map_origin());
+            v.players[0].pos = sim::V3::new(mark.x, v.terrain().ground_under(mark), mark.z);
+            v.advance([Input::default()]);
+            assert_eq!(v.at_camp_hunter(0), Some(h.class));
+            assert_eq!(prompt(&v, 0), Some(HAND_OVER));
+            assert!(!HAND_OVER.contains(h.class.name()));
+            v.advance([take]);
+            assert_eq!(v.players[0].class, h.class);
+            assert!(v.becoming(0).is_some());
+            assert_eq!(prompt(&v, 0), None);
+        }
+        // Out of reach it is gone.
+        assert_eq!(prompt(&w, 0), None);
         assert!(Conversation::default().hear(&w, 0).is_none());
-        w.frame += 300;
-        assert!(talk.hear(&w, 0).is_none());
     }
 }

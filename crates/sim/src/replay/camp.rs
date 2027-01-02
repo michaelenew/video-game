@@ -4,10 +4,10 @@
 
 use super::{Scene, Start};
 use crate::{
-    World,
+    Fx, V3, World,
     arena::ArenaId,
     breed::world::FirstHunt,
-    class::MOVERS,
+    class::{Class, MOVERS},
     input::{Destination, Travel},
     keep::Item,
     morph_seat::{BAG, MorphSeat, WRECK},
@@ -26,6 +26,9 @@ pub struct Camp {
     taken: u8,
     hunt: FirstHunt,
     origin: Origin,
+    /// Which of `harrow::camp::HUNTERS` the seat stands on the mark of, plus
+    /// one; 0 is the road in (a tool's start, never a save's).
+    mark: u8,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,9 +66,9 @@ impl Camp {
     pub fn arrival(w: &World, meals: &[Item]) -> Option<Start> {
         let m = &w.morphs[0];
         let class = w.players[0].class;
+        // A Recruit hunting alone, or the class the plate bought.
         if !w.harrow_hunt_laid()
-            || !w.players[0].kit.is_graduated()
-            || !MOVERS.contains(&class)
+            || !Self::keeps(w, class)
             || meals.len() != usize::from(m.meals)
             || meals.len() > MEALS
         {
@@ -77,6 +80,7 @@ impl Camp {
             taken: m.taken,
             hunt: w.bred.first_hunt,
             origin: if m.has { Origin::Gnawer } else { Origin::Alone },
+            mark: 0,
         };
         for (slot, &item) in camp.eaten.iter_mut().zip(meals) {
             *slot = word(item)?;
@@ -107,6 +111,15 @@ impl Camp {
         })
     }
 
+    /// The same camp with the seat on the mark of `class`'s hunter.
+    pub(crate) fn on_mark_of(mut self, class: Class) -> Option<Camp> {
+        let i = crate::harrow::camp::HUNTERS
+            .iter()
+            .position(|h| h.class == class)?;
+        self.mark = u8::try_from(i + 1).ok()?;
+        Some(self)
+    }
+
     /// Record proof, growth and carried parts together. Return None on
     /// incompatible or incomplete history. Lessons and rewinds cannot
     /// replace a later result. Ordinary unchanged frames need no replay.
@@ -116,11 +129,19 @@ impl Camp {
             return None;
         };
         if w.standing_course().is_some()
-            || w.players[0].class != start.classes[0]
-            || !w.players[0].kit.is_graduated()
             || !w.harrow_hunt_laid()
+            || !Self::keeps(w, w.players[0].class)
         {
             return None;
+        }
+        // The plate handed to a hunter: the Recruit the save began as is now
+        // the class it chose, and the save moves on to that.
+        if w.players[0].class != start.classes[0] {
+            if start.classes[0] != Class::Recruit || w.bred.first_hunt != HarrowNotched {
+                return None;
+            }
+            *start = Self::arrival(w, meals)?;
+            return Some(true);
         }
         let next = w.bred.first_hunt;
         if next != camp.hunt
@@ -163,6 +184,12 @@ impl Camp {
         Some(true)
     }
 
+    /// Whether seat one is a class the camp keeps: a Recruit, or a graduate
+    /// of the movers.
+    fn keeps(w: &World, class: Class) -> bool {
+        class == Class::Recruit || (w.players[0].kit.is_graduated() && MOVERS.contains(&class))
+    }
+
     fn companion(self) -> Option<MorphSeat> {
         if self.taken >> WRECK.len() != 0 {
             return None;
@@ -194,7 +221,22 @@ impl Camp {
     pub(super) fn world(self, start: &Start) -> World {
         let mut w = World::versus_in(start.classes, ArenaId::YARD).seated(1);
         w.stand_harrowgate(start.classes);
-        w.players[0].kit = Carry::GRADUATED;
+        // A Recruit's wreck loot is not saved: it comes back bare-handed.
+        if start.classes[0] != Class::Recruit {
+            w.players[0].kit = Carry::GRADUATED;
+        }
+        if let Some(h) = usize::from(self.mark)
+            .checked_sub(1)
+            .and_then(|i| crate::harrow::camp::HUNTERS.get(i))
+        {
+            let at = V3::new(
+                crate::arena::cm(h.mark.x),
+                Fx::ZERO,
+                crate::arena::cm(h.mark.z),
+            )
+            .sub(w.map_origin());
+            w.players[0].pos = V3::new(at.x, w.arena().ground_under(at), at.z);
+        }
         w.morphs[0] = self.companion().expect("validated camp");
         w.begin_harrow_hunt();
         w.bred.first_hunt = self.hunt;
@@ -229,6 +271,9 @@ impl Camp {
             FirstHunt::HarrowNotched => ".notched",
             _ => "",
         });
+        if self.mark != 0 {
+            text.push_str(&format!(".at{}", self.mark));
+        }
         text
     }
 
@@ -238,6 +283,7 @@ impl Camp {
             taken: fields.next()?.parse().ok()?,
             hunt: FirstHunt::HarrowLaid,
             origin: Origin::Gnawer,
+            mark: 0,
             eaten: [0; MEALS],
             held: [0; BAG],
         };
@@ -270,12 +316,21 @@ impl Camp {
             next = fields.next();
         }
         camp.hunt = match next {
-            None => FirstHunt::HarrowLaid,
             Some("won") => FirstHunt::HarrowWon,
             Some("plate") => FirstHunt::HarrowPlate,
             Some("notched") => FirstHunt::HarrowNotched,
-            _ => return None,
+            _ => FirstHunt::HarrowLaid,
         };
+        if matches!(next, Some("won" | "plate" | "notched")) {
+            next = fields.next();
+        }
+        match next {
+            None => {}
+            Some(f) => {
+                let n: u8 = f.strip_prefix("at")?.parse().ok()?;
+                camp.mark = (1..=5).contains(&n).then_some(n)?;
+            }
+        }
         camp.companion()?;
         fields.next().is_none().then_some(camp)
     }

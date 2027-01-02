@@ -1114,7 +1114,9 @@ impl Session {
             };
             use sim::breed::world::FirstHunt;
             let phase = self.w.bred.first_hunt;
+            // A Recruit is given no lesson (`sim/tests/teacher_course.rs`).
             if matches!(phase, FirstHunt::HarrowLaid | FirstHunt::HarrowNotched)
+                && !self.is_recruit()
                 && me.x > watch.x
                 && !sim::targets::near_teacher(&self.w, 0)
                 && self.visible(lift(teacher, 2.65))
