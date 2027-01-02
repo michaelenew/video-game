@@ -1223,7 +1223,6 @@ fn starting_the_practice_course_is_not_a_fall() {
         None,
         "another place is not"
     );
-    w.players[0].health = 500;
 }
 
 /// **Hurt from afar, it spits at once** (`FirstRouseRange`): roused with the
