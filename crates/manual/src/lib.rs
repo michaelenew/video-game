@@ -1270,6 +1270,10 @@ pub const SECTIONS: &[Section] = &[
                 "Put the packed libraries on the repository's build-cache pre-release (publish), list what would go (plan), or download the archives of this checkout's key (fetch). The build-cache workflow runs publish; only gh api is used.",
             ),
             e(
+                "python3 scripts/calibrate.py",
+                "One number for how fast this machine is (a fixed integer loop, alone and on every core), printed by the gate and the page test, so a measured time can be read against the machine it came from.",
+            ),
+            e(
                 "./scripts/on-demand.sh",
                 "Checks taken out of the gate because no rule depends on them: today the test that builds the owner's rating sheet (about a minute).",
             ),
