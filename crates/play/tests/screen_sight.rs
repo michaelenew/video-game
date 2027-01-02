@@ -1624,7 +1624,8 @@ fn a_fight_is_over_when_what_you_fought_falls() {
 #[test]
 fn a_fire_pillar_left_burning_is_no_fight() {
     let mut s = dazed("elementalist", 60);
-    fell_it(&mut s, "step 15; raw mmb 10; step 20; raw rmb 30; step 30");
+    s.run("look at b65; step 15; raw mmb 10");
+    fell_it(&mut s, "step 3");
     let r = s.run("obs");
     assert!(r.contains("fire pillar still out"), "{r}");
     may_walk(&mut s);
