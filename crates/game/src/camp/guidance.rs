@@ -368,12 +368,7 @@ pub(super) fn way(w: &World, me: usize) -> [Option<Transform>; SLOTS] {
         };
         let at = crate::fx3(at);
         let far = (at - player).xz().length().min(120.);
-        *slot = Some(planted(
-            at,
-            1. + 1.5 * far / 120.,
-            w.frame,
-            1.7 * i as f32,
-        ));
+        *slot = Some(planted(at, 1. + 1.5 * far / 120., w.frame, 1.7 * i as f32));
     }
     let crest = crate::fx3(w.harrow_saddle());
     if w.bred.first_hunt == Hunt::HarrowLaid && w.players[me].pos.x > w.harrow_saddle().x {
