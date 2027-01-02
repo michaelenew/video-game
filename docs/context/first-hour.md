@@ -121,7 +121,7 @@ roadside pickup caught **Show the plate** over the start of the hunter’s
 thanks for one rendered frame. Check the exact frame of the handover and
 look for the gold diamond against sunlit grass. At 800 × 450, approaching
 down the centre of the yard hid the captain behind the runner. Keep the
-captain beside the board within the interaction area. Hold records and medal
+captain in the yard's open mouth (2027-01-02: blind walks stood 3 m off him behind the fence and board; the fence's west run now stops at the board's foot and he stands 3 m south of it, `harrow::{fence, TEACHER, CAPTAIN}`, walked to and seen from the road by `tests/harrow.rs`). **A Recruit within 8 m is answered once, shown**: he turns and throws an arm out west toward the saddle for 2 s (`game/src/camp/captain.rs`, a picture, no text, [picture](../world/first-hour/answers/captain_points.jpg)); a spear thrust on a post answering like a hit is **NOT built** ([streams](streams.md)). Hold records and medal
 thresholds until the lesson ends so the player can see the high targets.
 
 ## Keeping a hunter

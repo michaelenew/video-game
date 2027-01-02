@@ -17,7 +17,7 @@ use bevy::{
 };
 use sim::{World, breed::world::FirstHunt as Hunt, harrow::way::LIGHTS};
 
-const BOARD_OFFSET_CM: i32 = 120;
+const BOARD_OFFSET_CM: i32 = sim::harrow::TEACHER.x - sim::harrow::CAPTAIN.x;
 
 /// The two looks of the lit way to the hunt. Same points, same pool.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

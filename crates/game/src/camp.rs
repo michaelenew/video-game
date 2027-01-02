@@ -12,6 +12,7 @@
 //! (`sim::advance`). **One set of people, two tables**: the summit's pictures
 //! from `underfall::camp::HUNTERS`, the camp's from `harrow::camp::HUNTERS`;
 //! the captain only at the summit's mark (in the yard, at his board).
+pub(crate) mod captain;
 pub(crate) mod guidance;
 
 use bevy::gltf::GltfMaterialName;
@@ -121,6 +122,9 @@ pub struct Camp {
     ground: Option<[f32; PEOPLE + 1]>,
     /// How far each body has turned from its mark's facing, radians, eased.
     turned: [f32; PEOPLE],
+    /// The frame the captain's answer to a newcomer began on: once per camp
+    /// (`captain`), a picture and not the simulation's.
+    pointed: Option<f32>,
 }
 
 fn flat(v: (i32, i32)) -> Vec2 {
@@ -801,6 +805,26 @@ pub fn update(
         let turned = wrap(turned + wrap(off - turned) * ease);
         here.turned[i] = turned;
         let (head, body) = turn_of(turned);
+        // The captain's answer to a newcomer: a turn to the way and an arm out.
+        let answer = if i == 0 && field {
+            let gap = to.length();
+            let newcomer = sim.cur.players[me].class == Class::Recruit
+                && sim.cur.bred.first_hunt == sim::breed::world::FirstHunt::HarrowLaid;
+            if captain::due(newcomer, gap, here.pointed.is_some()) {
+                here.pointed = Some(frame);
+            }
+            here.pointed
+                .map_or(0.0, |began| captain::envelope(frame - began))
+        } else {
+            0.0
+        };
+        let (head, body) = if answer > 0.0 {
+            let saddle = crate::fx3(sim.cur.harrow_saddle());
+            let aim = wrap(yaw_of(Vec2::new(saddle.x - at.x, saddle.z - at.z)) - facing);
+            captain::turns(answer, head, body, aim, off)
+        } else {
+            (head, body)
+        };
         bodies[i] = body;
         if let Some(root) = here.roots[i]
             && let Ok(mut tf) = places.get_mut(root)
@@ -808,7 +832,11 @@ pub fn update(
             tf.translation = at;
             tf.rotation = Quat::from_rotation_y(facing + body);
         }
-        let skin = solve(&skeleton_for(class_of(i)), &pose(i, frame, head));
+        let mut posed = pose(i, frame, head);
+        if answer > 0.0 {
+            posed = captain::point(posed, answer);
+        }
+        let skin = solve(&skeleton_for(class_of(i)), &posed);
         for (j, entity) in here.joints[i].iter().flatten().enumerate() {
             if let Ok(mut tf) = places.get_mut(*entity) {
                 let [x, y, z, w] = skin.rot[j].0;

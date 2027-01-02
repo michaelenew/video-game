@@ -137,9 +137,22 @@ pub const ROAD: Spot = Spot {
     radius: 300,
 };
 /// The teacher: behind the start, out of the runner's way, facing up the run.
+/// South of the time board's foot (2027-01-02: from the through road the board
+/// stood between the road and the captain at z -8.5, so he was seen only once
+/// past it), in the middle of the yard's open mouth.
 pub const TEACHER: Spot = Spot {
     x: -2750,
-    z: -850,
+    z: -600,
+    facing: 0,
+    radius: 200,
+};
+/// **The captain stands 1.2 m west of the teacher's mark**, in the yard's open
+/// mouth, 3 m south of the time board: a Recruit on the through road walks
+/// straight up to him and sees him all the way (`tests/harrow.rs`), and the
+/// mark's 2 m box holds him. (Only the drawing reads it: he is not a body.)
+pub const CAPTAIN: Spot = Spot {
+    x: -2870,
+    z: -600,
     facing: 0,
     radius: 200,
 };
