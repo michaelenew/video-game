@@ -8,7 +8,6 @@ Entries of kind `creature` that the first-hour threat work asks for; format in [
 - kind: creature
 - state: OWED; no creature kind exists yet
 - lives: [owner's words](../intent/first-hour-length.md); [Underfall](../places/underfall.md); [crossing fights](../places/underfall-exchange.md)
-- needs: bred-creatures, underfall-tree-root, glide-pods, bred-moves-and-brain, knockdown-recovery
 - try: none yet; `cargo run --release -p hunt --example underfall_exchange -- 7 step den.replay` shows the neighbouring den guard
 
 ### near-unbeatable-monsters
@@ -17,7 +16,6 @@ Entries of kind `creature` that the first-hour threat work asks for; format in [
 - kind: creature
 - state: OWED; the truly unbeatable one now is the pass breaker
 - lives: [owner's words](../intent/first-hour-length.md); [design intent](../../design/intent.md)
-- needs: hit-resolution (design: damage is never denied: a dagger does as much to the pass breaker as to a lizard, the danger is what comes back; docs/context/intent/first-hour-length.md (answers to the proposed beats, 2027-01-02))
 - try: none yet
 
 ### finned-water-beast-body
@@ -26,5 +24,4 @@ Entries of kind `creature` that the first-hour threat work asks for; format in [
 - kind: creature
 - state: OWED before the beast is shown again; the simulation beast is ON BRANCH claude/underfall-threat
 - lives: [owner's words](../intent/first-hour-length.md); [the water beast](../intent/components.md#the-water-beast-the-same-message); on the branch only: `docs/context/places/underfall-beast.md` (the seventh picture set)
-- needs: creature-skins, creature-generator, water-beast
 - try: none yet

@@ -8,7 +8,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; not the same as the swim or wade poses
 - lives: `crates/game/src/swing.rs`; `crates/view/src/trail.rs`
-- needs: move-tables
 - try: any melee in game
 
 ### champion-weapon-drawn
@@ -17,7 +16,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; weapon fade near a wall is OWED for model classes
 - lives: `crates/view/src/arms.rs`; `crates/view/tests/arms.rs`
-- needs: kit-champion, overlay-hitbox-rule, blade-and-dash-trails
 - try: `cargo test -p view --test arms`
 
 ### blood-mage-scythe-drawn
@@ -26,7 +24,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/view/src/scythe.rs`
-- needs: kit-blood-mage
 - try: Blood mage in game
 
 ### dual-mage-wings-drawn
@@ -35,7 +32,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/view/src/wings.rs`; `crates/view/tests/wings.rs`
-- needs: kit-dual-mage
 - try: `cargo test -p view --test wings`
 
 ### champion-bear-drawn
@@ -44,7 +40,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/bear.rs`; `crates/game/src/bear.wgsl`
-- needs: kit-champion
 - try: Champion's ability in game
 
 ### twin-lance-drawn
@@ -53,7 +48,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/twinlance.rs`
-- needs: kit-dual-mage
 - try: Dual mage ability in game
 
 ### vise-drawn
@@ -62,7 +56,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/vise.rs`
-- needs: kit-elementalist
 - try: Elementalist ability in game
 
 ### thorns-and-claimed-ground-drawn
@@ -71,7 +64,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/thorns.rs`; `crates/game/src/claimed.rs`
-- needs: kit-blood-mage
 - try: Blood mage in game
 
 ### lever-drawn
@@ -80,7 +72,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/lever.rs`
-- needs: kit-reaver
 - try: Reaver ability in game
 
 ### element-effects
@@ -89,7 +80,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/fx.rs`; [0024](../../design/exploration/0024_a_character_done_properly.md)
-- needs: none
 - try: Elementalist in game
 
 ### glide-pods-stopgap
@@ -98,7 +88,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: PARTLY; a stopgap by its own description
 - lives: `crates/game/src/pod_stopgap.rs`
-- needs: glide-pods, paint-material
 - try: not verified
 
 ### windup-glint
@@ -107,7 +96,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/glint.rs`
-- needs: none
 - try: a hunt with a creature circling out of view (not verified)
 
 ### recovery-cue-drawn
@@ -116,7 +104,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; the owner's rule is no words
 - lives: `crates/game/src/recovery_cue.rs`; `crates/view/src/cue.rs`; [recovery intent](../intent/recovery.md)
-- needs: knockdown-recovery (design: draws the get-up window this stream builds, the owner's no-words rule; docs/context/intent/recovery.md), knockdown-fall, clip-playing
 - try: a knockdown in the first hunt (not verified)
 
 ### camp-rest-drawn
@@ -125,7 +112,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; the sound for it is owed
 - lives: `crates/game/src/rest.rs`
-- needs: camp-fire-rest, reaver-blades-and-marks
 - try: not verified
 
 ### morph-meal-seen
@@ -134,7 +120,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/meal.rs`; `crates/game/src/morph_pop.rs`; `crates/view/src/meal_camera.rs`
-- needs: morph-creature
 - try: feed a morph a trophy in game (not verified)
 
 ### dying-hunter-drawn
@@ -143,7 +128,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/hunter.rs`; `crates/view/src/hunter.rs`; [open20 round](../../world/open20/README.md)
-- needs: underfall-wake-ledge, skeleton-and-ik, look-class-colours
 - try: `./scripts/cargo.sh run --release -p game -- --novice`
 
 ### skeleton-and-ik
@@ -152,7 +136,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; changing the skeleton means rebuilding every model
 - lives: `crates/view/src/skeleton.rs`; `crates/view/src/pose.rs`; `crates/view/src/ik.rs`; `crates/view/src/math.rs`; `crates/view/tests/kinematics.rs`
-- needs: move-tables, world-snapshot
 - try: `cargo test -p view --test kinematics`
 
 ### clip-playing
@@ -161,5 +144,4 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/view/src/play.rs`; `crates/view/src/clips.rs`; `crates/view/src/interp.rs`
-- needs: baked-animation-tables, skeleton-and-ik, world-snapshot
 - try: `cargo test -p view`

@@ -8,7 +8,6 @@ Parts of [tell-prose-rig](tool.md#tell-prose-rig). Format: [README](README.md). 
 - kind: tool
 - state: BUILT
 - lives: `crates/tell/src/verbs.rs`; `crates/tell/tests/hooks.rs`
-- needs: movement-envelope, move-tables
 - try: `./scripts/test-all.py -p tell --only hooks`
 
 ### tell-narration
@@ -17,7 +16,6 @@ Parts of [tell-prose-rig](tool.md#tell-prose-rig). Format: [README](README.md). 
 - kind: tool
 - state: BUILT; prose cannot judge a picture
 - lives: `crates/tell/src/narrate.rs`; `crates/tell/src/stretch.rs`; `crates/tell/src/hooks.rs`; `crates/tell/src/walk.rs`; `crates/tell/src/bands.rs`; `crates/tell/tests/narrate.rs`; [0047](../../design/exploration/0047_the_game_told_in_prose.md)
-- needs: tell-verb-sheet, replay-tape, tell-fight-measures
 - try: `./scripts/test-all.py -p tell --only narrate,hooks`; `cargo run --release -p tell -- walk`
 
 ### tell-readers
@@ -26,7 +24,6 @@ Parts of [tell-prose-rig](tool.md#tell-prose-rig). Format: [README](README.md). 
 - kind: tool
 - state: BUILT; some ten-stretch items are stand-ins
 - lives: `crates/tell/src/reader.rs`; `crates/tell/src/feel.rs`; `crates/tell/src/checklist.rs`; `crates/tell/src/spotcheck.rs`; `crates/tell/src/sheet.rs`; `crates/tell/data/checklists.txt`; `crates/tell/data/feel.txt`; `crates/tell/tests/spotcheck.rs`
-- needs: tell-narration
 - try: `./scripts/test-all.py -p tell --only reader_doc,spotcheck,owner_sheet,sheet`
 
 ### tell-fight-measures
@@ -35,7 +32,6 @@ Parts of [tell-prose-rig](tool.md#tell-prose-rig). Format: [README](README.md). 
 - kind: tool
 - state: BUILT
 - lives: `crates/tell/src/exchange.rs`; `crates/tell/src/fall.rs`; `crates/tell/src/opening.rs`; `crates/tell/src/observed.rs`; `crates/tell/src/resets.rs`; `crates/tell/src/space.rs`; `crates/tell/src/body.rs`; `crates/tell/tests/exchange.rs`
-- needs: fight-sheet (design: each try fills the fight sheet's columns; docs/context/creatures/fight-sheet.md), knockdown-recovery (design: tells each fighter's fall and get-up beside the blow; docs/context/intent/recovery.md), first-hunt-rules, hunt-report
 - try: `./scripts/test-all.py -p tell --only exchange`
 
 ### tell-fair-punishing
@@ -44,7 +40,6 @@ Parts of [tell-prose-rig](tool.md#tell-prose-rig). Format: [README](README.md). 
 - kind: tool
 - state: BUILT
 - lives: `crates/tell/src/fair.rs`; `crates/tell/src/why.rs`; `crates/tell/src/safety.rs`; `crates/tell/tests/fair.rs`; `crates/tell/tests/why.rs`; [juice, failure and calibration research](../../design/juice-failure-calibration.md)
-- needs: hunt-course-runners, challenge-course-tables
 - try: `./scripts/test-all.py -p tell --only fair,why`
 
 ### tell-screen-text
@@ -53,5 +48,4 @@ Parts of [tell-prose-rig](tool.md#tell-prose-rig). Format: [README](README.md). 
 - kind: tool
 - state: BUILT; new, not yet proven over a blind run
 - lives: `crates/tell/src/screen.rs`; `crates/tell/src/screentext.rs`; `crates/tell/src/camp.rs`
-- needs: camera-rig, camp-before-the-hunt (design: lists the text of the camp route; docs/design/plans/camp-before-the-hunt.md), first-hour-length (design: the route is the first hour the owner timed; docs/context/intent/first-hour-length.md)
 - try: `./scripts/cargo.sh run --release -p tell -- first-hour`

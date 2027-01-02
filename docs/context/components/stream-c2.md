@@ -8,7 +8,7 @@ Workstreams the owner asked for or floated that had no entry of their own. Sourc
 - kind: stream
 - state: OWED; minor backlog, the camera works well now; the pull-in near the floor is already built, so an intent note calling it on a branch is stale
 - lives: [roadmap section 3](../roadmap.md); [camera](../engine/camera.md); [intent section 1](../intent.md)
-- uses: camera-rig, camera-eye, aiming, one-aim-rule, see-through-window, camcheck-tool, terrain-queries
+- consists of: camera-rig, see-through-window
 - try: `cargo run -p view --example camcheck -- <arena> "x,z,from; ..."` (from engine/camera.md)
 
 ### creature-generator-next
@@ -17,7 +17,7 @@ Workstreams the owner asked for or floated that had no entry of their own. Sourc
 - kind: stream
 - state: PAUSED for focus week; habitat, threat traits and the review are owed; re-baking waits on the owner
 - lives: [generator](../creatures/generator.md); [creatures](../creatures.md); [focus week](../intent/focus-week.md); [roadmap section 3](../roadmap.md); [calibration](../../world/creatures/generator/calibration.md)
-- uses: creature-generator, creature-generator-tools, bred-table, bred-kinds, grown-body-parts, creature-skins, brood-coats, species-looks, crossbreed-hand-edits, fight-sheet, underfall-crossing-fights, first-hunt
+- consists of: grown-body-parts, creature-skins, species-looks, brood-coats
 - try: `cargo run --release -p sim --example growthmap -- x0 x1 z0 z1 ppm out.ppm` (the place growth map; the creature searches are under the creature-generator-tools entry)
 
 ### animal-groups-and-packs
@@ -26,7 +26,7 @@ Workstreams the owner asked for or floated that had no entry of their own. Sourc
 - kind: stream
 - state: PARTLY: eight awake is built and the clusters are in the code, though creatures.md wrongly says on a branch; fighting together and draw cost are owed
 - lives: [creatures](../creatures.md); [late December](../intent/late-december.md); [engine](../engine.md); [streams](../streams.md)
-- uses: bred-creatures, bred-record-and-body-rule, bred-homes-ecology, critters-and-packs, creature-generator, bred-moves-and-brain, perception-filter, frame-budget-rule, distant-creatures-drawn
+- consists of: critters-and-packs, perception-filter, distant-creatures-drawn
 - try: `./scripts/test-all.py -p sim --only bred_world,ecology`
 
 ### surface-contact-marks
@@ -35,7 +35,7 @@ Workstreams the owner asked for or floated that had no entry of their own. Sourc
 - kind: stream
 - state: OWED; only water answers today; a small item if it comes cheaply with a landing
 - lives: [late December](../intent/late-december.md); [focus week](../intent/focus-week.md); `crates/view/src/splash.rs`
-- uses: splash-drawn, hit-resolution, overlay-hitbox-rule
+- consists of: splash-drawn
 - try: none yet
 
 ### prose-rig-calibration
@@ -44,7 +44,7 @@ Workstreams the owner asked for or floated that had no entry of their own. Sourc
 - kind: stream
 - state: PARTLY: narration, readers, spot check and rating sheet built; owner's ratings awaited; downtime narration and calibration owed
 - lives: [feel and fun section 6](../intent/feel-and-fun.md); [juice, failure, calibration](../../design/juice-failure-calibration.md); [gameplay threads](../roadmap/gameplay-threads.md); [rating sheet](../../world/ops/owner-rating-sheet-2026-12-28.md); [operations](../operations.md)
-- uses: tell-prose-rig, tell-narration, tell-readers, tell-verb-sheet, tell-fair-punishing, tell-screen-text, eye-words, play-text-game, blind-playtest-rig, first-hour-evidence
+- consists of: tell-narration, tell-readers, tell-verb-sheet, tell-fair-punishing, tell-screen-text
 - try: `cargo run --release -p tell -- sheet --out FILE` (regenerates the owner's rating sheet, per streams.md)
 
 ### operational-efficiency
@@ -53,7 +53,6 @@ Workstreams the owner asked for or floated that had no entry of their own. Sourc
 - kind: stream
 - state: PARTLY: rules written; table targets are proposed until confirmed; efficiency lead on claude/check-times; the coordinator holds the empty engine seat
 - lives: [code health](../code-health.md#operational-efficiency); [engine open work](../engine/open-work.md); [build budgets](../../world/budgets/build.md)
-- uses: gate-and-test-runner, cargo-build-scripts, web-smoke-tool, screenshot-reel-tools, setup-tools-script, profile-readout, frame-budget-rule
 - try: `./scripts/cargo.sh --report` (today's build time); the gate prints `slowest programs:` at its end
 
 ### underfall-load-time
@@ -62,7 +61,7 @@ Workstreams the owner asked for or floated that had no entry of their own. Sourc
 - kind: stream
 - state: OWED; a one-page proposal exists; the shadow mend (far surfaces cast none) is unbuilt
 - lives: [load at build time](../../world/engine-wip/load-at-build-time.md); [roadmap section 3](../roadmap.md); [engine](../engine.md)
-- uses: frame-budget-rule, pipelines-warm-rule, pipeline-warm-up, distance-streaming, still-shadow, falls-drawn, underfall-pit-roof, profile-readout
+- consists of: pipeline-warm-up, distance-streaming, still-shadow, falls-drawn
 - try: `./scripts/profile.sh` (from CLAUDE.md; arguments not verified)
 
 ### after-the-first-hunt
@@ -71,7 +70,7 @@ Workstreams the owner asked for or floated that had no entry of their own. Sourc
 - kind: stream
 - state: OWED; undecided and not planned; not this week
 - lives: [roadmap section 2](../roadmap.md); [first job](../intent/first-job.md); [world plan](../roadmap/world-plan.md); [drops proposal](../../world/creatures/drops-proposal.md)
-- uses: first-hunt, class-advancement, harrowgate-west-road, egg-and-trophies, trophies-and-cairns, class-courses, refilling-animal-pool, bred-creatures, meadow-middle-tier, valley-roaming
+- consists of: refilling-animal-pool, trophies-and-cairns
 - try: none
 
 ### lost-fight-and-defeat
@@ -80,7 +79,6 @@ Workstreams the owner asked for or floated that had no entry of their own. Sourc
 - kind: stream
 - state: PROPOSED; three ways written, none chosen; today a defeat returns to the camp road and Backspace restarts the hunt
 - lives: [lost fight](../../world/lost-fight/README.md); [first hour](../first-hour.md#the-first-hunt); [gameplay threads](../roadmap/gameplay-threads.md)
-- uses: first-hunt-rules, camp-fire-rest, replay-tape, world-snapshot, harrowgate-camp, keep-bag-and-heel, fight-hud, fight-numbers
 - try: `cargo run --release -p tell -- journey champion` (takes hits until defeated, then fights again)
 
 ### character-creation
@@ -89,7 +87,7 @@ Workstreams the owner asked for or floated that had no entry of their own. Sourc
 - kind: stream
 - state: PARTLY: names, colours, marks, slots and camp checkpoints built; no model editor
 - lives: [first hour, keeping a hunter](../first-hour.md#keeping-a-hunter); [front door](../../world/front-door/README.md); [delivery](../roadmap/first-hour-delivery.md)
-- uses: front-door-screens, player-settings, character-builder, class-models-drawn, keep-bag-and-heel, class-advance-table, replay-tape, novice-wreck-start
+- consists of: front-door-screens
 - try: `FRONT_CHARACTERS=1` mode of `crates/web/front-smoke.mjs` (per first-hour.md)
 
 ### magic-schools-beyond-stone
@@ -98,7 +96,7 @@ Workstreams the owner asked for or floated that had no entry of their own. Sourc
 - kind: stream
 - state: OWED; design accepted, only stone attacks built; reducing the schools to fewer principles is research
 - lives: [magic design](../../world/creatures/magic/design.md); [roadmap section 3](../roadmap.md); [feel and fun section 6](../intent/feel-and-fun.md)
-- uses: creature-generator, bred-moves-and-brain, grown-body-parts, element-effects, lingering-effects, floor-hazards, underfall-growth-table
+- consists of: element-effects, floor-hazards, lingering-effects
 - try: none yet
 
 ### rooms-and-friends
@@ -107,5 +105,5 @@ Workstreams the owner asked for or floated that had no entry of their own. Sourc
 - kind: stream
 - state: OWED; design only, with three questions for the owner; the drop-in lobby is built in the network layer but the rooms rework is not
 - lives: [0045 rooms](../../design/exploration/0045_rooms_you_come_and_go_from.md); [regions](../../design/regions.md); [roadmap section 3](../roadmap.md)
-- uses: net-lobby-drop-in, net-meeting-lines, net-rollback-session, online-play, player-groups, world-regions, regions-session-watch
+- consists of: net-lobby-drop-in, player-groups, online-play
 - try: `./scripts/test-all.py -p net --only drop_in`

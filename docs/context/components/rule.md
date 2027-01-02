@@ -8,7 +8,6 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - kind: rule
 - state: BUILT
 - lives: `crates/sim/src/aim.rs`; `crates/sim/src/math.rs`; `crates/sim/tests/one_aim.rs`; [aiming design](../../design/aiming.md)
-- needs: none
 - try: `./scripts/test-all.py -p sim --only one_aim`; `cargo run -p sim --bin frametable`
 
 ### terrain-asks-rule
@@ -17,7 +16,6 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - kind: rule
 - state: BUILT
 - lives: `crates/sim/src/arena/mod.rs`; `crates/sim/src/arena/rim.rs`; `crates/sim/tests/valley.rs`; `crates/sim/tests/rim.rs`; `crates/sim/tests/arena.rs`; [atlas design](../../design/atlas.md); [arenas design](../../design/arenas.md)
-- needs: atlas-plan, terrain-queries
 - try: `./scripts/test-all.py -p sim --only valley,rim,arena`
 
 ### world-shift-rule
@@ -26,7 +24,6 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - kind: rule
 - state: BUILT
 - lives: `crates/sim/src/valley/open.rs`; `crates/sim/tests/valley.rs`; [atlas design](../../design/atlas.md)
-- needs: atlas-plan
 - try: `./scripts/test-all.py -p sim --only valley`
 
 ### drifts-rule
@@ -35,7 +32,6 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - kind: rule
 - state: BUILT
 - lives: `crates/sim/src/drift.rs`; `crates/sim/tests/drifts.rs`
-- needs: terrain-asks-rule, drifts
 - try: `./scripts/test-all.py -p sim --only drifts`
 
 ### float-free-deterministic-rule
@@ -44,7 +40,6 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - kind: rule
 - state: BUILT
 - lives: `crates/sim/src/fixed.rs`; `crates/sim/tests/no_floats.rs`; `crates/sim/tests/determinism.rs`; `crates/sim/tests/budget.rs` (no allocation); [architecture](../../design/architecture.md)
-- needs: none
 - try: `./scripts/test-all.py -p sim --only no_floats,determinism`
 
 ### frame-budget-rule
@@ -53,7 +48,6 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - kind: rule
 - state: BUILT; timing tests only catch a change of kind
 - lives: `crates/sim/src/lazy.rs`; `crates/sim/tests/budget.rs`; `crates/view/tests/budget.rs`; `crates/net/tests/budget.rs`; `crates/sim/tests/cold_start.rs`; [architecture](../../design/architecture.md); [frame and cold-start budgets](../../world/budgets/frame.md); [page budgets](../../world/budgets/page.md)
-- needs: float-free-deterministic-rule (design: no allocation and the budgets are the same frame discipline as no floats; CLAUDE.md)
 - try: `./scripts/test-all.py -p sim --only budget,cold_start`
 
 ### oven-knobs-rule
@@ -62,7 +56,6 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - kind: rule
 - state: BUILT
 - lives: `crates/sim/src/oven.rs`; `crates/sim/tests/knobs.rs`; `crates/sim/tests/oven.rs`
-- needs: oven-baked-tuning, tuning-palette-f7 (design: F7 is the way knobs are edited; CLAUDE.md "Tuning: every magnitude is a knob"; docs/design/feel-and-engagement.md), bake-tuning-tool
 - try: `./scripts/test-all.py -p sim --only knobs,oven`
 
 ### feel-properties-rule
@@ -71,7 +64,6 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - kind: rule
 - state: BUILT
 - lives: `crates/sim/tests/feel.rs`; [feel log](../../design/feel-log.md)
-- needs: move-tables
 - try: `./scripts/test-all.py -p sim --only feel,combat`
 
 ### one-platform-rule
@@ -80,7 +72,6 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - kind: rule
 - state: BUILT
 - lives: `crates/game/src/platform.rs`; `crates/game/tests/one_platform.rs`; [web design](../../design/web.md)
-- needs: none
 - try: `./scripts/cargo.sh test -p manual --test one_platform` (CLAUDE.md says built and run with `-p manual`)
 
 ### overlay-hitbox-rule
@@ -89,7 +80,6 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - kind: rule
 - state: BUILT; no single enforcing test found
 - lives: `crates/sim/src/state.rs`; [combat kernel](../../design/combat-kernel.md)
-- needs: none
 - try: `DEBUG_OVERLAY=1 ./scripts/screenshot.sh out.png`
 
 ### bulwark-not-a-mover-rule
@@ -98,7 +88,6 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - kind: rule
 - state: BUILT; the owner's ruling
 - lives: `crates/sim/src/class.rs`; `crates/sim/tests/valley.rs`; `crates/sim/tests/heights.rs`; `crates/sim/tests/underfall_way.rs`
-- needs: none
 - try: `./scripts/test-all.py -p sim --only valley,heights,underfall_way`
 
 ### fight-space-rule
@@ -107,7 +96,6 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - kind: rule
 - state: BUILT
 - lives: `crates/sim/src/fightspace.rs`; `crates/sim/tests/fight_space.rs`; [fight spaces](../../design/fight-spaces.md); [0036 spreading people out](../../design/exploration/0036_spreading_people_out.md)
-- needs: bulwark-not-a-mover-rule, fight-space-measure, versus-stage-table
 - try: `cargo run --release -p sim --bin fightspace`
 
 ### bred-record-and-body-rule
@@ -116,7 +104,6 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - kind: rule
 - state: BUILT; nearly at its size ceiling
 - lives: `crates/sim/src/breed/world.rs`; `crates/sim/tests/bred_world.rs`; [into the world](../../world/creatures/generator/into-the-world.md)
-- needs: float-free-deterministic-rule, world-shift-rule (design: a field that holds a position goes into World::shift; CLAUDE.md)
 - try: `./scripts/test-all.py -p sim --only bred_world`
 
 ### pipelines-warm-rule
@@ -125,7 +112,6 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - kind: rule
 - state: BUILT
 - lives: `crates/game/tests/warm.rs`
-- needs: pipeline-warm-up
 - try: `./scripts/test-all.py -p game --only warm`
 
 ### place-standards-rule
@@ -134,5 +120,4 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - kind: rule
 - state: BUILT; as documents, checks are spread across several tools
 - lives: `crates/sim/tests/spawns.rs`; [level design](../../design/level-design.md); [monster design](../../design/monster-design.md); [delivery](../../design/delivery.md)
-- needs: camera-rig (design: the standard asks a camcheck play check which runs the rig; docs/design/delivery.md), camcheck-tool (design: the standard asks a camcheck play check; docs/design/delivery.md)
 - try: `cargo run -p view --example camcheck -- <arena> "x,z,from; ..."`; `./scripts/test-all.py -p sim --only spawns`

@@ -8,7 +8,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - kind: system
 - state: BUILT
 - lives: `crates/sim/src/perception.rs`; `crates/sim/tests/senses.rs`; `crates/sim/tests/veilstalker.rs`; [hunt machinery (P5)](../../design/hazards.md)
-- needs: aiming (`sight_clear`), noise-ring, floor-hazards
 - try: `./scripts/test-all.py -p sim --only senses,veilstalker`
 
 ### defended-objectives
@@ -17,7 +16,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - kind: system
 - state: BUILT
 - lives: `crates/sim/src/objective.rs`; `crates/sim/tests/objectives.rs`; `crates/sim/tests/siegeshell.rs`; `crates/sim/tests/hornback.rs`; [hunt machinery (P7)](../../design/hazards.md)
-- needs: hunt-lore-room, hit-resolution
 - try: `./scripts/test-all.py -p sim --only objectives,siegeshell,hornback`
 
 ### glide-pods
@@ -26,7 +24,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - kind: system
 - state: BUILT
 - lives: `crates/sim/src/glide.rs`; `crates/sim/tests/glide.rs`; [trunks23](../../world/trunks23/README.md)
-- needs: terrain-queries, world-snapshot
 - try: `./scripts/test-all.py -p sim --only glide`
 
 ### world-regions
@@ -35,7 +32,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - kind: system
 - state: BUILT; the open world on top is PARTLY, see the regions ledger entry
 - lives: `crates/sim/src/region.rs`; `crates/sim/tests/regions.rs`; [regions design](../../design/regions.md); [0005 open-world netcode](../../design/exploration/0005_open_world_netcode.md)
-- needs: world-snapshot
 - try: `./scripts/test-all.py -p sim --only regions`
 
 ### crowd-field
@@ -44,7 +40,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - kind: system
 - state: PARTLY; exists with tests, live use in an open world unverified
 - lives: `crates/sim/src/crowd.rs`; `crates/net/src/crowd.rs`; `crates/regions/tests/crowd.rs`; [0018 crowds](../../design/exploration/0018_crowds.md)
-- needs: world-regions
 - try: `./scripts/test-all.py -p regions --only crowd`
 
 ### player-groups
@@ -53,7 +48,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - kind: system
 - state: BUILT
 - lives: `crates/sim/src/group.rs`; `crates/net/src/group.rs`; `crates/sim/tests/groups.rs`; `crates/net/tests/groups.rs`; `crates/net/tests/group_room.rs`; [0029](../../design/exploration/0029_networking_at_scale.md)
-- needs: world-snapshot, net-raw-bytes
 - try: `./scripts/test-all.py -p net --only groups,group_room`
 
 ### tutorial-halls
@@ -62,7 +56,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - kind: system
 - state: BUILT; the first-hour course entry covers how they play early on
 - lives: `crates/sim/src/tutorial`; `crates/sim/tests/tutorial.rs`; `crates/sim/tests/halls_together.rs`
-- needs: terrain-queries, move-tables
 - try: `./scripts/test-all.py -p sim --only tutorial,halls_together`
 
 ### shaped-curves
@@ -71,7 +64,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - kind: system
 - state: BUILT; not the animation easing module
 - lives: `crates/sim/src/curve.rs`; `crates/sim/tests/curve.rs`
-- needs: oven-baked-tuning
 - try: `./scripts/test-all.py -p sim --only curve`
 
 ### keyed-bake
@@ -80,5 +72,4 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - kind: system
 - state: BUILT
 - lives: `crates/sim/src/keyed.rs`; `crates/sim/tests/oven.rs`
-- needs: (none)
 - try: `./scripts/test-all.py -p sim --only oven`

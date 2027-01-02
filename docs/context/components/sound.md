@@ -6,7 +6,6 @@
 - kind: sound
 - state: BUILT; the owner found the opening's effects poor, judge by ear
 - lives: `crates/sound/src/lib.rs`; `crates/sound/src/patch.rs`; `crates/sound/src/synth.rs`; `crates/sound/src/foley.rs`; [sound design](../../design/sound.md); [sound page](../sound.md); [0005 sound, derived](../../design/exploration/0005_sound.md)
-- needs: none
 - try: `cargo run -p sound --example sheet`
 
 ### sound-cues
@@ -15,7 +14,6 @@
 - kind: sound
 - state: BUILT; the camp fire rest's cue is OWED
 - lives: `crates/sound/src/cue.rs`; `crates/game/src/sound.rs`
-- needs: sound-voice
 - try: `cargo run -p sound --example sheet`; `./scripts/test-all.py -p sound`
 
 ### sound-advancement-cue
@@ -24,7 +22,6 @@
 - kind: sound
 - state: BUILT; the owner judges it from the advancement films
 - lives: `crates/sound/src/patch.rs`; `crates/sound/src/cue.rs`; `crates/sound/examples/advancement.rs`
-- needs: sound-cues, sound-voice
 - try: `cargo run -p sound --example advancement`
 
 ### sound-listening-check
@@ -33,5 +30,4 @@
 - kind: sound
 - state: PARTLY; written down, but no agent can judge timbre
 - lives: [sound page](../sound.md); [opening listening](../look-and-sound/opening-listening.md); [hunt listening](../look-and-sound/hunt-listening.md)
-- needs: sound-voice, sound-cues
 - try: `cargo run -p sound --example opening_fx`

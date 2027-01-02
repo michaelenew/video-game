@@ -8,7 +8,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - kind: system
 - state: BUILT; browser and desktop halves checked by scripts, not run here
 - lives: `crates/net/src/meet.rs`; `crates/net/src/mqtt.rs`; `crates/net/src/seal.rs`; `crates/net/src/browser.rs`; `crates/net/src/native.rs`; `crates/net/src/direct.rs`; `crates/net/src/loopback.rs`; [web design](../../design/web.md)
-- needs: crowd-field, net-lobby-drop-in
 - try: `./scripts/test-all.py -p net --only meet,rooms_reading`; `./scripts/room-desktop.sh`
 
 ### net-rollback-session
@@ -17,7 +16,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - kind: system
 - state: BUILT
 - lives: `crates/net/src/lib.rs`; `crates/net/src/ggrs_glue.rs`; `crates/net/src/p2p.rs`; `crates/net/tests/rollback.rs`; `crates/net/tests/ggrs_synctest.rs`; `crates/net/tests/budget.rs`
-- needs: net-meeting-lines, world-snapshot, input-controls, float-free-deterministic-rule (design: rollback needs a deterministic sim; docs/design/architecture.md)
 - try: `./scripts/test-all.py -p net --only rollback,ggrs_synctest,budget`
 
 ### net-lobby-drop-in
@@ -26,7 +24,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - kind: system
 - state: BUILT; how far the game uses it online is not verified
 - lives: `crates/net/src/lobby.rs`; `crates/net/src/drop_in.rs`; `crates/net/tests/drop_in.rs`; [versus design](../../design/versus.md); [0045 rooms you come and go from](../../design/exploration/0045_rooms_you_come_and_go_from.md)
-- needs: net-rollback-session, net-meeting-lines, player-groups, net-raw-bytes
 - try: `./scripts/test-all.py -p net --only drop_in,trips_online`
 
 ### net-raw-bytes
@@ -35,7 +32,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - kind: system
 - state: BUILT
 - lives: `crates/net/src/raw.rs`; `crates/sim/tests/world_bytes.rs`
-- needs: world-snapshot
 - try: `./scripts/test-all.py -p sim --only world_bytes`
 
 ### net-region-session
@@ -44,7 +40,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - kind: system
 - state: PARTLY; exact in tests, live open world unverified
 - lives: `crates/net/src/region.rs`; `crates/net/tests/region.rs`; `crates/net/tests/meadow_room.rs`; [regions design](../../design/regions.md); [0005 open-world netcode](../../design/exploration/0005_open_world_netcode.md)
-- needs: regions-session-watch, world-regions, net-raw-bytes, net-cells-leaders
+- consists of: world-regions, net-cells-leaders, regions-session-watch
 - try: `./scripts/test-all.py -p net --only region,meadow_room`
 
 ### net-cells-leaders
@@ -53,7 +49,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - kind: system
 - state: PARTLY; code and a header, live use unverified
 - lives: `crates/net/src/cells.rs`; [0018 crowds](../../design/exploration/0018_crowds.md)
-- needs: crowd-field, world-regions
 - try: `grep -rn "cells::" crates/net/src crates/net/tests | head`
 
 ### regions-session-watch
@@ -62,5 +57,4 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - kind: system
 - state: PARTLY; proven exact in tests, not played live
 - lives: `crates/regions/src/session.rs`; `crates/regions/src/watch.rs`; `crates/regions/tests/session.rs`; `crates/regions/tests/watch.rs`; `crates/regions/examples/defence_trace.rs`
-- needs: world-regions
 - try: `./scripts/test-all.py -p regions`
