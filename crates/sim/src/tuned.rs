@@ -1054,6 +1054,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("BurstRadius", 163840), // shadow_reaver.burst,_radius_(m) = 2.5
     ("ViseRidgeDamage", 40), // elementalist.vise,_ridge_damage = 40
     ("RoamGiveUpTime", 20), // roam.gives_up_after_this_long_far_from_home_(s) = 20
+    ("FirstBreathOut", 262144), // bred_creatures.the_first_hunt's_animal,_drawing_breath,_steps_back_until_the_fighter_is_this_far_off_(m,_from_its_body) = 4
     ("QuarryThroughOff", 85197), // the_quarry's_tail.where_a_plate_is_off_(x) = 1.3
     ("BredCollarLean", 0), // bred_creatures.a_collar_leans_back_over_the_neck_by_(turns) = 0
     ("RoamProbe", 327680), // roam.looks_ahead_for_a_way_this_far_(m) = 5

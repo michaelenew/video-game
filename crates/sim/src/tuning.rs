@@ -8250,6 +8250,11 @@ pub fn first_rouse_share() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstRouseShare))
 }
 
+/// How far off the first hunt's animal steps back while it draws breath.
+pub fn first_breath_out() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstBreathOut))
+}
+
 /// Frames the first hunt's animal draws breath after a close move.
 pub fn first_breath() -> i32 {
     oven::scalar(Scalar::FirstBreath)

@@ -472,6 +472,22 @@ impl Brain {
         }
         self.pursue(me, now);
         if !me.idle() || now < self.rest_until {
+            // **It draws breath**: the first quarry, between close moves,
+            // steps back out of reach with its head up, so the pause is
+            // something to see and not a stand on top of the fighter.
+            if me.idle()
+                && now < self.rest_until
+                && tuning::first_breath() > 0
+                && super::homes::is_first_quarry(&me.genome)
+                && self
+                    .last
+                    .and_then(|k| me.kit[k])
+                    .is_some_and(|(s, _)| !matches!(s.kind, MoveKind::Charge | MoveKind::Shake))
+                && let Some(target) = self.believes(now)
+                && self.outside(me.to_own(target)) < tuning::first_breath_out()
+            {
+                return self.run_from(me, target, &[], Fx::ZERO);
+            }
             return Choice::Hold;
         }
         // **It has given up** ([`crate::pursuit`]): it goes home, and what it

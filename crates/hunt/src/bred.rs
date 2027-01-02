@@ -789,7 +789,10 @@ pub fn play_from(
         {
             let open = world::open(&l);
             let hurt = was.is_some_and(|p| p.health > l.health);
-            if !open {
+            // Guarded means in the fighter's way: a step back out of reach
+            // (six metres from its middle) is not a guard.
+            let near = l.pos().sub(w.players[0].pos).flat_len() <= Fx::from_int(6);
+            if !open && near {
                 fight.guarded_frames += 1;
             }
             let warning = l.act == 3
