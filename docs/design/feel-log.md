@@ -12230,3 +12230,9 @@ time to choose a different pursuit.
 ### 2027-01-02 — Frame cost of the branch, measured against the line on one machine
 
 Release, back to back: sim worst frame 138,964 ns on the branch against 138,706 ns at `74ab9e9` (budget 347,222 ns; +0.2%); sim allocates nothing; view frame work passes its 2,083,333 ns budget and allocates nothing (the test prints no figure); worst net rollback 1.08 to 1.68 ms on the branch against 0.84 to 1.35 ms at base over four runs each (budget 4,166,666 ns; noisy, medians both about 1.2 to 1.3 ms, every run under 40% of budget). Ring timing: one frame after the window opens.
+
+### 2027-01-02 — Second blind read: the ring is not mistaken for the lane mark, but it does not say "go"
+
+**Film** `target/film/knockdown3` frames 1304 to 1392 (stills in `docs/world/first-hour/first-hunt/knockdown/`). **Read** by a reviewer told nothing: the ring is a status indicator on the fighter (about 60% sure), clearly different from the orange lane strip, but it reads as "down, timer running": they would wait for it to fade, and could not tell when control returns. The body is small and dark in the animal's shadow, hidden at 1316 and 1324, partly overlapped by the horn at 1354 and 1362; the animal's next attack is not hinted after the hit; the fighter seems to "teleport" along the animal's side between 1380 and 1392 (the camera moves with the rise).
+
+**Verdict** (a) and (b) **not met for the hunt**. Candidate mends (not built): a cue that reads as ready, a lit outline so the body is not lost in shadow, the animal's own opening hint (the Fights lead's).
