@@ -113,21 +113,47 @@ pub fn world_of(p: (i64, i64), y: Fx, map_origin: V3) -> V3 {
     V3::new(fx(p.0).sub(map_origin.x), y, fx(p.1).sub(map_origin.z))
 }
 
-fn flat_len(a: (i64, i64), b: (i64, i64)) -> i64 {
-    let (dx, dz) = (b.0 - a.0, b.1 - a.1);
-    crate::math::isqrt_wide((dx * dx + dz * dz) as u128) as i64
+/// The floor of the square root, by bisection: the loop's own lengths are
+/// worked out once, at compile time, not in every frame's questions.
+const fn isqrt(n: i64) -> i64 {
+    let (mut lo, mut hi) = (0i64, 1i64 << 31);
+    while lo < hi {
+        let mid = (lo + hi + 1) / 2;
+        if mid * mid <= n {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    lo
 }
 
-fn corner(i: usize) -> (i64, i64) {
+const fn corner(i: usize) -> (i64, i64) {
     let (x, z) = LOOP[i % LOOP.len()];
     (x as i64 * 100, z as i64 * 100)
 }
 
+/// Each leg's length, centimetres (the flat distance of its ends), and the loop's.
+const LEGS: [i64; LOOP.len()] = {
+    let mut out = [0; LOOP.len()];
+    let mut i = 0;
+    while i < LOOP.len() {
+        let (a, b) = (corner(i), corner(i + 1));
+        let (dx, dz) = (b.0 - a.0, b.1 - a.1);
+        out[i] = isqrt(dx * dx + dz * dz);
+        i += 1;
+    }
+    out
+};
+
 /// How long the loop is, centimetres.
-pub fn loop_cm() -> i64 {
-    (0..LOOP.len())
-        .map(|i| flat_len(corner(i), corner(i + 1)))
-        .sum()
+pub const fn loop_cm() -> i64 {
+    let (mut sum, mut i) = (0, 0);
+    while i < LEGS.len() {
+        sum += LEGS[i];
+        i += 1;
+    }
+    sum
 }
 
 /// **The point `s` centimetres along the loop** (wrapped), map centimetres.
@@ -135,7 +161,7 @@ pub fn point_at(s: i64) -> (i64, i64) {
     let mut left = s.rem_euclid(loop_cm().max(1));
     for i in 0..LOOP.len() {
         let (a, b) = (corner(i), corner(i + 1));
-        let len = flat_len(a, b).max(1);
+        let len = LEGS[i].max(1);
         if left <= len {
             return (
                 a.0 + (b.0 - a.0) * left / len,
@@ -157,23 +183,24 @@ pub fn on_loop_at(now: i32) -> (i64, i64) {
 }
 
 /// **The nearest point of the loop to a map point**: how far along it (cm)
-/// and how far off (cm).
+/// and how far off (cm). The legs are compared by their squared distance and
+/// one root is taken, of the winner's.
 pub fn nearest(p: (i64, i64)) -> (i64, i64) {
     let (mut best, mut along, mut walked) = (i64::MAX, 0, 0);
     for i in 0..LOOP.len() {
         let (a, b) = (corner(i), corner(i + 1));
-        let len = flat_len(a, b).max(1);
+        let len = LEGS[i].max(1);
         let (vx, vz) = (b.0 - a.0, b.1 - a.1);
         // Where the foot of the perpendicular falls, along the segment.
         let t = (((p.0 - a.0) * vx + (p.1 - a.1) * vz) / len).clamp(0, len);
         let q = (a.0 + vx * t / len, a.1 + vz * t / len);
-        let d = flat_len(p, q);
+        let d = (p.0 - q.0) * (p.0 - q.0) + (p.1 - q.1) * (p.1 - q.1);
         if d < best {
             (best, along) = (d, walked + t);
         }
         walked += len;
     }
-    (along, best)
+    (along, isqrt(best))
 }
 
 /// **Is a fighter on the lake's water**: in the box round the lake and the
@@ -189,8 +216,11 @@ pub fn lake_has(at: V3, map_origin: V3, margin: i32) -> bool {
 /// the bank's west and east ends and the fall's foot.
 pub const LAKE: (i64, i64, i64, i64) = (-170, 390, 160, 700);
 
-/// How far ahead on the loop, metres, the beast aims from its nearest point.
-const LEAD_M: i64 = 12;
+/// How far ahead on the loop the beast aims from its nearest point, and steps
+/// round it toward a swimmer, centimetres (`BeastLead`).
+fn lead_cm() -> i64 {
+    crate::tuning::beast_lead().raw() as i64 * 100 / 65536
+}
 
 /// **The beast's wander** with nobody to go for: toward a point a few metres
 /// ahead of the nearest point of the loop to it, at `BeastCruise` when on it
@@ -198,11 +228,13 @@ const LEAD_M: i64 = 12;
 pub fn cruise(brain: &mut Brain, me: &Actor, map_origin: V3, place: &dyn Place) -> Choice {
     let here = map_cm(me.at, map_origin);
     let (along, off) = nearest(here);
-    let to = world_of(point_at(along + LEAD_M * 100), me.at.y, map_origin);
+    let to = world_of(point_at(along + lead_cm()), me.at.y, map_origin);
     let top = me.gait_for(Fx::ONE).speed;
     let cruise = crate::tuning::beast_cruise();
-    // Full pace from ten metres off the loop, cruising on it.
-    let back = Fx::from_raw((((off - 200).clamp(0, 1000)) * 65536 / 1000) as i32);
+    // Full pace from `BeastRejoin` metres off the loop (on it within two
+    // metres: its cruise).
+    let span = (crate::tuning::beast_rejoin().raw() as i64 * 100 / 65536 - 200).max(100);
+    let back = Fx::from_raw((((off - 200).clamp(0, span)) * 65536 / span) as i32);
     let want = cruise.add(top.sub(cruise).max(Fx::ZERO).mul(back));
     let pace = want.div(top).min(Fx::ONE);
     brain.amble(me, to, pace, place)
@@ -241,13 +273,13 @@ pub fn detour(
     let ahead = (there - here).rem_euclid(len);
     let left = ahead.min(len - ahead);
     // At the loop's nearest point to him: from here it goes straight.
-    if left < LEAD_M * 100 / 2 {
+    if left < lead_cm() / 2 {
         return None;
     }
     let step = if ahead <= len - ahead {
-        LEAD_M * 100
+        lead_cm()
     } else {
-        -LEAD_M * 100
+        -lead_cm()
     };
     let at = world_of(point_at(here + step), me.at.y, map_origin);
     Some(brain.amble(me, at, Fx::ONE, place))

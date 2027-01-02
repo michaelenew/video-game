@@ -170,6 +170,13 @@ struct Swum {
     first_bite: i32,
     /// Was the beast up at all.
     woke: bool,
+    /// Frames from landing in the water to the beast being within 10 m of the
+    /// swimmer (`None`: never): the seen, frightening moment, bitten or not.
+    near10_at: Option<i32>,
+    /// How far off the beast was when the swimmer first floated, and when he
+    /// got out, metres: that it turns and comes shows in the two.
+    gap_start: Option<f32>,
+    gap_out: Option<f32>,
 }
 
 impl Swum {
@@ -202,6 +209,9 @@ fn swim(
         first_bite: 0,
         out_after: None,
         woke: false,
+        near10_at: None,
+        gap_start: None,
+        gap_out: None,
     };
     let mut floated: Option<i32> = None;
     for frame in 0..7200 {
@@ -232,16 +242,24 @@ fn swim(
         let afloat = swimming(&w);
         if afloat && floated.is_none() {
             floated = Some(frame);
+            r.gap_start = gap_to_beast(&w);
         }
         if let Some(l) = floated
             && !afloat
             && r.out_after.is_none()
         {
             r.out_after = Some(frame - l);
+            r.gap_out = gap_to_beast(&w);
         }
         if let Some(g) = gap_to_beast(&w) {
             r.woke = true;
             r.closest = r.closest.min(g);
+            if let Some(l) = floated
+                && g <= 10.0
+                && r.near10_at.is_none()
+            {
+                r.near10_at = Some(frame - l);
+            }
         }
         let now_lost = 1000 - w.players[0].health;
         if r.first_bite == 0 && now_lost > 0 {
@@ -522,27 +540,43 @@ fn the_seconds_a_swimmer_has_by_where_the_beast_is() {
     // The nearest is a fright, not an instant: a second at least.
     assert!(float[0].unwrap() >= 20, "{float:?}");
 
-    // A fall from the climb's landing, swimming at once for the apron.
+    // A fall from the climb's landing, swimming at once for the apron. What
+    // the owner asked is a scary moment even when it is survived: the beast
+    // is seen to turn and come (within 10 m of the faller) before he is out,
+    // wherever it was when he landed, except the far end of the lake.
+    println!(
+        "\nA fall from the climb (beast nearest / middle / farthest): seconds to within 10 m of the faller, gap at landing -> gap at getting out (m), health lost"
+    );
     for x in [-24, -18, -12, -6] {
         let mut cells = Vec::new();
-        for (_, s) in places((x, 574)) {
+        for (name, s) in places((x, 574)) {
             let r = swim((x, 574), 20, Some(s), 1800, &toward(edge));
-            cells.push((r.seconds(), r.out_after.map(|o| o as f32 / 60.0), r.lost));
+            println!(
+                "  x {x:>4} {name:<9} first bite {}  within 10 m at {}  gap {:?} -> {:?}  out after {:?} s  lost {}",
+                r.seconds(),
+                r.near10_at
+                    .map_or("never".to_string(), |f| format!("{:.1} s", f as f32 / 60.0)),
+                r.gap_start.map(|g| g.round()),
+                r.gap_out.map(|g| g.round()),
+                r.out_after.map(|o| o as f32 / 60.0),
+                r.lost
+            );
+            cells.push((name, r));
         }
-        println!(
-            "{:<34} {:>9} {:>9} {:>9}   (out after {:?} s, health lost {:?})",
-            format!("fall at x {x}, swims for the apron"),
-            cells[0].0,
-            cells[1].0,
-            cells[2].0,
-            cells
-                .iter()
-                .map(|c| c.1.map(|v| (v * 10.0).round() / 10.0))
-                .collect::<Vec<_>>(),
-            cells.iter().map(|c| c.2).collect::<Vec<_>>()
+        for (name, r) in &cells {
+            // A fall is never a death sentence at once: at most two bites
+            // (two of a third each, 622), wherever the beast was.
+            assert!(r.lost <= 622, "x {x} {name}: {r:?}");
+        }
+        // (Where it lay in the middle of its loop it was 91 to 99 m off and the
+        // way round to the pocket leads away first: not seen to come in the
+        // seconds he is in the water -- printed above, a finding, not asserted.)
+        // Where it lay nearest, it is within 10 m of him inside twenty seconds.
+        let near = &cells[0].1;
+        assert!(
+            near.near10_at.is_some_and(|n| n <= 20 * 60),
+            "x {x}: the nearest beast never came within 10 m: {near:?}"
         );
-        // A fall is never a death sentence at once: not all three bites.
-        assert!(cells.iter().all(|c| c.2 < 1000), "{cells:?}");
     }
 }
 
@@ -1023,4 +1057,312 @@ fn two_bites_are_at_least_a_second_apart() {
     );
     assert!(bites.len() >= 3, "too few bites: {bites:?}");
     assert!(gaps.iter().all(|g| *g >= 60), "{gaps:?}");
+}
+
+/// A second fighter (player 1) swimming at map `(x, z)`, health `hp`.
+fn swim_as_second(w: &mut World, at: (i32, i32), hp: i32) {
+    let o = w.map_origin();
+    let t = w.terrain();
+    let p = V3::new(m(at.0).sub(o.x), Fx::ZERO, m(at.1).sub(o.z));
+    let (surface, _) = sim::water::column(&t, sim::atlas::lower_land(p.x, p.z)).expect("water");
+    w.seats = 2;
+    let p1 = &mut w.players[1];
+    p1.pos = V3::new(p.x, surface.sub(tuning::water_float()), p.z);
+    p1.vel = V3::ZERO;
+    p1.grounded = false;
+    p1.health = hp;
+}
+
+/// How many creatures are awake.
+fn awake(w: &World) -> usize {
+    w.bred.live.iter().filter(|l| l.here() && l.alive()).count()
+}
+
+/// **The pool's full swap never rests the beast while anybody is on its
+/// lake** (`Pool::tend`: a beast detouring toward a far swimmer is the
+/// farthest thing from every fighter and unseen, and was the one sent home and
+/// woken again on its loop, a teleport that dropped the chase). Eight awake:
+/// the beast and what stands round a fighter on land at a knot's edge, a
+/// sleeper's home within reach of him; a second fighter swims far off.
+#[test]
+fn the_pool_never_rests_the_beast_while_it_is_after_a_swimmer() {
+    let mut w = world();
+    let knot = (-40, 205);
+    stand_at(&mut w, knot);
+    // The swimmer, in the fall's pool; the beast is at the far end of its loop.
+    let swimmer = (25, 640);
+    swim_as_second(&mut w, swimmer, 30_000);
+    for _ in 0..240 {
+        w.advance([Input::new(0); 2]);
+        w.players[0].health = 30_000;
+        w.players[1].health = 30_000;
+    }
+    assert!(beast(&w).is_some(), "the beast is not awake");
+    // Round the fighter on land: the knot's own, then a sleeper's home within
+    // reach of where he goes to (kind 13, at (-66, 138)).
+    stand_at(&mut w, (-62, 150));
+    let template = *w
+        .bred
+        .live
+        .iter()
+        .find(|l| l.here() && l.alive() && l.kind as usize != homes::BEAST)
+        .expect("nothing woke at the knot");
+    let (py, px, pz) = (w.players[0].pos.y, w.players[0].pos.x, w.players[0].pos.z);
+    let mut fillers = [1u8, 2, 3, 5, 9, 11, 14].into_iter();
+    for slot in 0..w.bred.live.len() {
+        if !w.bred.live[slot].here() {
+            let mut l = template;
+            l.kind = fillers.next().expect("more free slots than fillers");
+            l.x = px.raw();
+            l.y = py.raw();
+            l.z = pz.raw();
+            l.surface = 0;
+            l.act = 0;
+            l.struck = 0;
+            w.bred.live[slot] = l;
+        }
+    }
+    assert_eq!(awake(&w), 8, "the pool is not full");
+    // Put the beast where its way to the swimmer is the longest.
+    put_beast(&mut w, places(swimmer)[2].1);
+    let mut near13 = false;
+    let mut bitten = false;
+    let mut worst = 0usize;
+    for frame in 0..5400 {
+        w.advance([Input::new(0); 2]);
+        w.players[0].health = 30_000;
+        if w.players[1].health < 30_000 {
+            bitten = true;
+            w.players[1].health = 30_000;
+        }
+        assert!(
+            beast(&w).is_some(),
+            "the beast was rested at frame {frame} (the swimmer unbitten: {})",
+            !bitten
+        );
+        near13 |= w
+            .bred
+            .live
+            .iter()
+            .any(|l| l.here() && l.alive() && l.kind == 13);
+        worst = worst.max(awake(&w));
+        if bitten && near13 {
+            break;
+        }
+    }
+    println!("eight awake: bitten {bitten}, the sleeper (13) woke {near13}, most awake {worst}");
+    assert!(bitten, "the beast never reached the swimmer");
+    // Nobody starves: the sleeper took the slot of an awake one farther from
+    // the fighter than it, never the beast's.
+    assert!(near13, "the sleeper near the fighter never woke");
+    assert!(worst <= 8);
+}
+
+/// Dry ground (no water over it) at map `(x, z)`, and the deep water (over a
+/// swimmer's head) nowhere under it.
+fn dry_and_deep(
+    w: &World,
+) -> (
+    impl Fn(i32, i32) -> bool + '_,
+    impl Fn(i32, i32) -> bool + '_,
+) {
+    let o = w.map_origin();
+    let t = w.terrain();
+    let t2 = w.terrain();
+    let at = move |x: i32, z: i32| V3::new(m(x).sub(o.x), m(40), m(z).sub(o.z));
+    let dry = move |x: i32, z: i32| {
+        let p = at(x, z);
+        let g = t.ground_under(p);
+        sim::water::wet(&t, V3::new(p.x, g, p.z)).is_none()
+    };
+    let deep = move |x: i32, z: i32| {
+        let p = at(x, z);
+        sim::water::column(&t2, sim::atlas::lower_land(p.x, p.z))
+            .is_some_and(|(s, b)| s.sub(b).raw() >= tuning::water_swim_from().raw())
+    };
+    (dry, deep)
+}
+
+/// **The nearest dry footing to the beast's loop** that is (a) a bank: deep
+/// water within 3 m, or (b) a bridge: deep water within 5 m on both sides of
+/// it. Returns the footing and the loop's nearest point to it (map metres),
+/// where a swimmer is put.
+fn footing_by_the_loop(bridge: bool) -> ((i32, i32), (i32, i32)) {
+    let w = world();
+    let (dry, deep) = dry_and_deep(&w);
+    let mut best: Option<(i64, (i32, i32), (i32, i32))> = None;
+    let len = sim::breed::beast::loop_cm();
+    for s in (0..len).step_by(500) {
+        let (lx, lz) = sim::breed::beast::point_at(s);
+        let (lx, lz) = ((lx / 100) as i32, (lz / 100) as i32);
+        for dx in -18..=18 {
+            for dz in -18..=18 {
+                let (x, z) = (lx + dx, lz + dz);
+                if !dry(x, z) {
+                    continue;
+                }
+                let both = [(5, 0), (0, 5)]
+                    .iter()
+                    .any(|&(ax, az)| deep(x + ax, z + az) && deep(x - ax, z - az));
+                let ok = if bridge {
+                    both
+                } else {
+                    !both
+                        && [(3, 0), (-3, 0), (0, 3), (0, -3)]
+                            .iter()
+                            .any(|&(ax, az)| deep(x + ax, z + az))
+                };
+                let d = (dx * dx + dz * dz) as i64;
+                if ok && best.is_none_or(|(b, _, _)| d < b) {
+                    // The swimmer goes in the deep water nearest the footing.
+                    let mut near: Option<(i64, (i32, i32))> = None;
+                    for ex in -6..=6 {
+                        for ez in -6..=6 {
+                            let e = (ex * ex + ez * ez) as i64;
+                            if deep(x + ex, z + ez) && near.is_none_or(|(b, _)| e < b) {
+                                near = Some((e, (x + ex, z + ez)));
+                            }
+                        }
+                    }
+                    if let Some((_, swim)) = near {
+                        best = Some((d, (x, z), swim));
+                    }
+                }
+            }
+        }
+    }
+    let (_, q, l) = best.expect("no such footing by the loop");
+    (q, l)
+}
+
+/// **The beast strikes a swimmer and nobody else**: a fighter standing on a
+/// bridge at the lake's narrowest, or on a bank at the deep edge, within the
+/// reach of its 5.5 m body and its lunge, takes nothing from it across a full
+/// chase of a second fighter swimming 6 m off; the swimmer is bitten as any
+/// swimmer is.
+#[test]
+fn it_strikes_a_swimmer_and_nobody_on_a_bridge_or_a_bank() {
+    for (name, bridge) in [("bank", false), ("bridge", true)] {
+        let (foot, loop_pt) = footing_by_the_loop(bridge);
+        let mut w = world();
+        stand_at(&mut w, foot);
+        assert!(!swimming(&w), "{name} {foot:?}: he is swimming");
+        assert!(
+            sim::water::wet(&w.terrain(), w.players[0].pos).is_none(),
+            "{name} {foot:?}: not dry"
+        );
+        // The swimmer is where the loop passes, as near the footing as that
+        // is (and within 8 m of it, a swimmer 6 m off the loop's edge).
+        swim_as_second(&mut w, loop_pt, 30_000);
+        let gap = dist(
+            (foot.0 as f32, foot.1 as f32),
+            (loop_pt.0 as f32, loop_pt.1 as f32),
+        );
+        let s = {
+            let (mut best, mut at) = (f32::MAX, 0);
+            for s in (0..sim::breed::beast::loop_cm()).step_by(100) {
+                let (x, z) = sim::breed::beast::point_at(s);
+                let d = dist(
+                    (x as f32 / 100.0, z as f32 / 100.0),
+                    (loop_pt.0 as f32, loop_pt.1 as f32),
+                );
+                if d < best {
+                    (best, at) = (d, s);
+                }
+            }
+            at
+        };
+        w.advance([Input::new(0); 2]);
+        // It starts well along its way, so it has to come.
+        put_beast(&mut w, s - 4000);
+        let (mut bitten, mut closest, mut lost) = (0, f32::MAX, 0);
+        let start = w.players[0].health;
+        for _ in 0..3600 {
+            w.advance([Input::new(0); 2]);
+            if w.players[1].health < 30_000 {
+                bitten += 1;
+                w.players[1].health = 30_000;
+            }
+            if let Some(l) = beast(&w) {
+                let (bx, bz) = at_of(&w, l.pos());
+                let (px, pz) = at_of(&w, w.players[0].pos);
+                closest = closest.min(dist((bx, bz), (px, pz)));
+            }
+            lost = lost.max(start - w.players[0].health);
+            assert!(!swimming(&w));
+        }
+        println!(
+            "{name} at {foot:?} ({gap:.1} m from the swimmer at {loop_pt:?}): beast came to {closest:.1} m of him, he lost {lost}, the swimmer was bitten {bitten} times"
+        );
+        assert!(
+            closest < 9.0,
+            "{name}: it never came within reach ({closest})"
+        );
+        assert!(bitten > 0, "{name}: the swimmer was never bitten");
+        assert_eq!(lost, 0, "{name}: the man on the footing was struck");
+    }
+}
+
+/// **No kind 15 outside the Underfall**: the beast's 5.5 m body
+/// (`world::BEAST_GENOME`) and its short lunge are by kind, so it is enough
+/// that the only places the pool lays kind 15 are the Underfall's arenas
+/// (`kinds_of`), and not the first hunt's kinds nor the Great Wood's.
+#[test]
+fn kind_15_is_laid_nowhere_but_the_underfall() {
+    for a in sim::arena::all() {
+        let laid = world::kinds_of(a.id).contains(&homes::BEAST);
+        assert_eq!(
+            laid,
+            sim::underfall::is(a.id),
+            "arena {:?}: kind 15 is laid outside the Underfall",
+            a.id
+        );
+    }
+    assert!(!homes::is_first_hunt_kind(homes::BEAST));
+    assert!(homes::BEAST < sim::breed::world::KINDS);
+    // On the Shelf's lid nobody sleeps as kind 15 any more.
+    assert!(
+        sim::shelf::open::fauna::HOMES
+            .iter()
+            .all(|h| h.kind != homes::BEAST)
+    );
+}
+
+/// **A chasing frame costs what the budget allows** (`tests/budget.rs`: one
+/// `advance` gets a forty-eighth of a frame, 347 us): the beast going round by
+/// its loop to a far swimmer, and then straight at a near one, asked of the
+/// lake every frame. Timed against the same frames with nobody swimming, so
+/// the line printed is what the beast itself costs. Wall clock, printed
+/// on a `TIMING:` line, on a loose bound (a machine's timing is not a pin).
+#[test]
+fn a_chasing_frame_fits_its_share() {
+    let run = |swimmer: bool| {
+        let mut w = world();
+        swim_at(&mut w, (25, 640), 0);
+        if !swimmer {
+            // On the apron's dry middle instead: the lake's beast cruises.
+            stand_at(&mut w, APRON_MIDDLE);
+        }
+        w.advance([Input::new(0); 2]);
+        put_beast(&mut w, places((25, 640))[2].1);
+        let mut worst = std::time::Duration::ZERO;
+        let start = std::time::Instant::now();
+        for _ in 0..1800 {
+            let t = std::time::Instant::now();
+            w.advance([Input::new(0); 2]);
+            worst = worst.max(t.elapsed());
+            w.players[0].health = 30_000;
+        }
+        (start.elapsed() / 1800, worst)
+    };
+    run(true);
+    let (chase, worst) = run(true);
+    let (calm, _) = run(false);
+    println!(
+        "TIMING: chasing frame {:?} mean, {:?} worst; beast cruising {:?} mean (budget 347 us)",
+        chase, worst, calm
+    );
+    // Only a change of kind fails here (a busy machine runs this at several
+    // times its cost): ten times the whole 347 us is a scan gone quadratic.
+    assert!(chase.as_micros() < 3470, "{chase:?}");
 }

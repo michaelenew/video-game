@@ -385,6 +385,13 @@ impl World {
                 if victim.health <= 0 || victim.untouchable() {
                     continue;
                 }
+                // **The lake's beast strikes a swimmer and nobody else**
+                // (the owner: danger is what comes back for the swimmer): a
+                // fighter on a bridge, a bank or in the shallows is out of
+                // its reach however near, a companion in the water is not.
+                if world::is_beast(&live) && !crate::water::afloat(&victim, &self.terrain()) {
+                    continue;
+                }
                 let touched = match &strikers {
                     Some(active) => contact::limb(
                         &live,

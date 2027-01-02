@@ -8330,6 +8330,16 @@ pub fn beast_cruise() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BeastCruise))
 }
 
+/// How far ahead on its loop the lake beast aims, metres.
+pub fn beast_lead() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BeastLead))
+}
+
+/// How far off its loop the lake beast swims back at full pace, metres.
+pub fn beast_rejoin() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BeastRejoin))
+}
+
 /// Ordinary plates while the quarry stands or walks between attacks.
 pub fn first_guard_share() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstGuardShare))

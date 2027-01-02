@@ -1930,6 +1930,8 @@ scalars! {
     BeastBite,        "Bred creatures", "The lake beast's blows deal (x what its kit says)", Fixed, fx(1,10), fx(10,1);
     BeastLunge,       "Bred creatures", "The lake beast's strike (its rush) carries it this far at the end (m): its pace brings it close, the lunge only bites", Fixed, fx(1,1), fx(8,1);
     BeastWind,        "Bred creatures", "The lake beast's windup before its lunge (frames), its back rising where a swimmer can see it", Frames, 10, 120;
+    BeastLead,        "Bred creatures", "The lake beast aims this far ahead on its loop (m), from the loop's nearest point: how tight it keeps to the loop, and the step of its way round to a swimmer", Fixed, fx(2,1), fx(40,1);
+    BeastRejoin,      "Bred creatures", "The lake beast sent off its loop swims back at its full pace from this far off it (m), its cruise on the loop", Fixed, fx(4,1), fx(40,1);
     FirstHuntLeash,   "Bred creatures", "The first hunt's animal gives up a chase this far from its mark (m)", Fixed, fx(10,1), fx(100,1);
     FirstHuntRest,    "Bred creatures", "Guarded pause after the first quarry recovers", Frames, 0, 600;
     FirstHuntLeft,    "Bred creatures", "The first small hunt's animal is whole again once nobody stands this near its mark (m)", Fixed, fx(10,1), fx(200,1);

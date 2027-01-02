@@ -1926,8 +1926,16 @@ fn origin_of(l: &Live, map_origin: V3) -> V3 {
 /// **Is this record the lake's beast**: kind 15 down in the Underfall; up on
 /// the Shelf's lid it is somebody else. A function of the record alone, so a
 /// cold thread and a warm one agree ([`load`] sets the body's flag from it).
-fn is_beast(l: &Live) -> bool {
+pub fn is_beast(l: &Live) -> bool {
     l.kind as usize == homes::BEAST && !up(l)
+}
+
+/// Is a fighter on the lake's water (the lake beast is kept awake, and kept
+/// in its slot, by anybody there).
+fn on_its_lake(fighters: &[Subject], map_origin: V3) -> bool {
+    fighters
+        .iter()
+        .any(|f| !f.fallen && super::beast::lake_has(f.at, map_origin, 30))
 }
 
 fn load(k: &mut Kind, l: &Live, now: i32, origin: V3) {
@@ -2668,9 +2676,7 @@ impl Pool {
             }
             // (The lake's beast is kept awake by anybody on its lake.)
             let kept = if is_beast(&l) {
-                fighters
-                    .iter()
-                    .any(|f| !f.fallen && super::beast::lake_has(f.at, map_origin, 30))
+                on_its_lake(fighters, map_origin)
             } else {
                 fighters.iter().any(|f| gap(f.at, l.pos()) <= far)
             };
@@ -2758,7 +2764,15 @@ impl Pool {
                             .map(|f| gap(f.at, l.pos()))
                             .min_by_key(|d| d.raw())
                             .unwrap_or(Fx::ZERO);
-                        if quarry::is(l) || l.alive() && d.add(NEARER_BY) >= away {
+                        // **The lake's beast is never the one sent to rest** while
+                        // it is alive and anybody is on its lake: a beast
+                        // detouring toward a far swimmer is the farthest thing from
+                        // every fighter and unseen, and resting it would wake it
+                        // again on its loop, a teleport that drops the chase.
+                        if quarry::is(l)
+                            || is_beast(l) && l.alive() && on_its_lake(fighters, map_origin)
+                            || l.alive() && d.add(NEARER_BY) >= away
+                        {
                             continue;
                         }
                         let rank = match (
