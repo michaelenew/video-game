@@ -1,0 +1,63 @@
+REPORT
+
+1. What I did, in order
+   frame 1408: Started recruit_hunt_quarter recruit. I was a Recruit with a guard's spear at about 3/10 health. The hunter said: "Over the rise, grazing by the stream. Bring me a plate from the big one."
+   frame 1528-1992: Walked -x over the rise. At frame 1992 a big four-legged creature (b65, ~5 m tall, ~62 m away) came into view, with smaller ones near it.
+   frame 2446: The big one dropped its head and raked a forefoot. A violet lane appeared on the floor ahead of it. The lane turned red at 2520 and it charged. I dodged sideways (shift+d) at 2530 and it ran past me.
+   frame 2567-6678: Fought b65 for about 4000 frames. My spear hits did 8 or 15 each, so it took dozens of them. I worked out its pattern:
+     - Head hanging with frill down means it is open to hits.
+     - Head up means another attack is coming.
+     - Violet disc under me (forefoot lift or rear-up): back dodge.
+     - Violet fan behind it (tail swing): I ran out of it.
+     - "Head drawn back over shoulders": a headbutt.
+     - Charge lane: sidestep it.
+   frame 3495: A tail swing hit me (bar to about 1/10).
+   frame 4943: A headbutt hit me (bar nearly empty). I had no salves, so I played the rest very carefully.
+   frame 6678: Killed b65. A loose plate dropped; `take` at 6679 gave "You lift the quarry plate".
+   frame 7703-8157: Walked back to camp (-55,0). The hunter there was the Elementalist.
+   frame 8158: `take` made me the Elementalist ("You become the Elementalist"). My buttons became lmb stone pillar, mmb fire pillar, rmb air ball.
+   frame 8563-10985: Did the teacher's practice course (stone, fire, wind lessons). Tapping lmb raised a stone that knocked targets over. Fire killed one target. Jumping before mmb laid a fire carpet. The wind ball killed some targets.
+   frame 11137: The other hunters had gone; `take` said "nothing to take here".
+   frame 11969-13052: Walked back to the grazing field at -205,45. The calves stood around. I hit one with a stone pillar at 12561 (16 damage).
+   frame 13052-15038: Walked +z to a steep mountain wall. Running up it barely gained height. `hop run 3m` rose about 5 m per hop. Chained hops at 14620 got me up a few metres, then "the fall was caught" and I was set back at the bottom (frame 15038).
+   frame 16913-22753: Walked to camp, then east. I ended up in a rock bowl at (107,-37) and then stuck in a crack between walls at (106,-55) (frames 21095 to 22753).
+   frame 25318-26518: Went north from camp and got stuck between two big walls. 1200 frames of `raw w` did nothing.
+   frame 27883-30023: Followed the road east to (111,36), which ended against a cliff.
+   frame 33253-37477: Went back to the grazing field. Used fire, stone, wind and jump on the calves until the clock reached 10:01 (frame 37477).
+
+2. The moments
+   Arrival: I expected a tutorial-ish start. I got a hillside road, a hunter's line, and nothing else, with my bar already low (frame 1408).
+   First sight: At 1992 I saw the big creature as a line "b65 a four-legged creature, about 5 m d62". At 2052 the picture showed it as a small red shape beyond the rise. The bare `obs` text said "a dark broad mass" until I looked at it.
+   First fight: I expected a quick spear fight. At 2446 a violet lane and "it drops its head low and a forefoot rakes the ground" warned me of a charge. I dodged it at 2530. The fight then took about 4000 frames.
+   First death: did not die. Closest were frames 4943 and 3495, down to "nearly empty".
+
+3. Where I was lost, bored or stuck
+   - frame 2052: `go b65` refused with "the way there is not all on ground you have seen; look round first".
+   - frames 2567-6678: Most of the fight was a loop of look at it, step, swing. My damage was tiny (8 or 15 per hit against a bar I could only read in tenths). `look at` turns slowly, so my swings often missed when it moved. I wasted many swings. Every `wake` also fired on small events.
+   - frame 15038: The hop climb up the mountain ended with "the fall was caught" and I was put back at the bottom.
+   - frames 21095-22753, 25318-26518: Stuck in cracks between cliffs. `raw w` just held me still with no message. I did not notice for a while.
+   - frames 8563-10985: In the practice course some targets (c1 "d2.4", "rocks on its pin") never died, whatever I threw, and I could not tell what they wanted.
+   - The valley seems to be closed by cliffs on every side I tried. I found no other place to go.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 37477: I was standing at (-202.7,44.4), throwing spells at the calves (b67 at about 8/10 health), next to the dead b65. I stopped because I had passed the 10-minute and 100-command minimums, and the three things I had left to try (new areas, climbing, the other classes) were all blocked. So: nothing left I wanted to do, mostly.
+   What I still wanted: to see over the mountain rim, to find the wreck or a way out of the valley, and to try the Shadow Reaver, Blood mage and Dual mage classes. The hunters who held them were gone from camp after I took the Elementalist, and the wall climbs kept failing.
+
+4. I wish I could ...
+   - Read an enemy's health as a number or a finer bar. I could not tell whether my 8-damage hits were worth it (frames 3000-6000).
+   - Have `look at` turn instantly while fighting. I was trying to keep my swings on a moving creature.
+   - Be told when a held key gets me nowhere, for example "blocked by wall". I lost about 2000 frames at 22753 and 26518.
+   - Get a salve or some healing before a hunt that starts at 3/10 health (frame 1408).
+   - Know what the practice targets want. "left button lit" helped, but c1 and the "rocks on its pin" targets stayed unexplained.
+   - Go back to the other hunters' classes after taking one (frame 11137).
+
+5. It would be cool if ...
+   - The charge lane and the violet warning marks were louder in the text. They were the best part. The lane plus "it runs straight ahead, head low" made me dodge on purpose and feel clever (frame 2530).
+   - The plate came with a line about what it is for, or a reaction from the hunter. I took the plate and the hunter just turned me into the Elementalist (frame 8158).
+   - Hops could chain into a real climb, with a visible ledge to aim at.
+
+6. Would I go on?
+   Yes, for the fight. Reading the animal's tells and answering each with dodge or strike was satisfying. After the plate and the course there was little to pull me further. The world is cliffs that trap you, and nothing told me where the next thing was. I would go on if a second hunt or a new class were offered.
+
+7. Answers at pauses
+   The game did not ask any question at a pause.
