@@ -31,3 +31,10 @@ Same start (`SHOT_AT=-70,200,1`, `SHOT_YAW=1.4`). Pictures and `pass3_film_12fps
 
 Reading (lead, at full size): the back is still a long tan wall with vertical panel seams and a purple underside, lit in the pit's tones with sod in the air; only the tail end is lower and slanted. The swell is visible 50 frames before the head as a grey mound of upturned ground about 330 px wide, but it is GREY and reads as a separate rock outcrop, not grass rising; no crack is distinct. The bright pink two-bodied, orange-headed herd animal stands beside it in every frame, far brighter than anything in the pit: the roofed-fill fault on a pale bred skin (not yet fixed).
 Next: colour the swell as turf, not rock; a body that is not a wall (the scute profile alone is not enough: a segmented tube with a head, or a fold of earth over it); the bred bodies' fill.
+
+## Fourth set and film: travelling humps, turf swell, the scar, the fill cap (edbdb9f01; 2027-01-02)
+
+Same start. `set4/`: f11740 (50 frames before), f11790 (crest, 12 m), f11810 (mid), f11990 (after), `pass3_film_12fps.mp4` (81 frames at 12 fps).
+
+Reading (lead, full size): f11790: two SEPARATE humps, a tan-orange one with a purple underside and a pink-mauve and purple one, with a low gap of debris between them: they read as boulders, not as one body: the troughs dip fully under (3.4 m), so nothing joins the humps. f11740: the swell is a dark blue-grey mound with a ridge line: it reads as rock or water, not turf rising; the turf tint did not come through in the lit scene. f11990: a clear scar, a dark trench with broken banks, is left (the new scar works). The pink herd animal is a flat salmon pink with an orange head: better than a glare, still the brightest thing in the pit. The shader change broke nothing: the fighter, the animals and the trees all draw.
+Next: shallower troughs so the back stays visible and joined between humps (a coil, not boulders); the swell lit as turf (use the lit colour of the grass beside it); lower the bred fill cap or scale it with the hide's luminance; a pale-coated fighter before and after the cap.
