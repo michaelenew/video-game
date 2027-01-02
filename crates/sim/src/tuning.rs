@@ -7107,14 +7107,6 @@ pub fn slope_round() -> bool {
 pub fn salvage_hand_rest() -> i32 {
     oven::scalar(Scalar::SalvageHandRest)
 }
-/// Blows that land before a looted spear's shaft splinters.
-pub fn salvage_spear_blows() -> i32 {
-    oven::scalar(Scalar::SalvageSpearBlows)
-}
-/// Blows that land before a looted maul's head works loose.
-pub fn salvage_maul_blows() -> i32 {
-    oven::scalar(Scalar::SalvageMaulBlows)
-}
 /// Percent of every hit a jerkin turns.
 pub fn salvage_jerkin_soak() -> i32 {
     oven::scalar(Scalar::SalvageJerkinSoak)
@@ -8286,6 +8278,17 @@ pub fn first_breath() -> i32 {
 /// outlast a reaction.
 pub fn first_quick_after() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstQuickAfter))
+}
+
+/// How many times its build's turn the first hunt's animal turns at.
+pub fn first_turn() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstTurn))
+}
+
+/// How far a fighter who stops is kept in mind once its fight has begun, in
+/// the first hunt's animal's own lengths.
+pub fn first_fight_notice() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstFightNotice))
 }
 
 /// How many of its own lengths off the first hunt's animal notices a fighter

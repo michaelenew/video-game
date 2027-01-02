@@ -237,6 +237,11 @@ impl Actor {
         let per_second = crate::tuning::breed_turn()
             .div(len.sqrt())
             .mul(fx(1, 2).add(self.genome.sliders.speed));
+        let per_second = if super::homes::is_first_quarry(&self.genome) {
+            per_second.mul(crate::tuning::first_turn())
+        } else {
+            per_second
+        };
         per_second.div(Fx::from_int(FPS))
     }
 
