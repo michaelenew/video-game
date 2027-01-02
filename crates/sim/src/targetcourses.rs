@@ -1507,4 +1507,28 @@ pub static COURSES: [Course; 34] = [
         sections: &[],
         measured: 765,
     },
+    Course {
+        slug: "up",
+        name: "Up",
+        class: Class::Recruit,
+        line: "Break every target with the left button. Jump the fence, then climb the stone.",
+        start: (-2700, 0),
+        face: (0, 0),
+        // The script (`tests/recruit_up.rs`): two on the floor of the yard, one
+        // south and one north-east; then over the 1.2 m fence at the yard's
+        // north side, a target struck in the air on the road beyond;
+        // then the Span's first block (2.3 m) and its second (4.6 m), each
+        // jumped onto, a target struck in the air over it. The course ends at
+        // the foot of the Span, in sight of the decks it cannot yet cross
+        // (`harrow::span`): nothing says so.
+        targets: &[
+            one(&[STROKE], -2000, 0, 1100),
+            one(&[STROKE], -900, 0, -800),
+            one(&[STROKE], -1500, 0, -2150),
+            one(&[STROKE], -200, 230, -2600),
+            one(&[STROKE], 200, 460, -2600),
+        ],
+        sections: &[],
+        measured: 637,
+    },
 ];
