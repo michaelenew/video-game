@@ -90,6 +90,8 @@ pub const MEND_HOLD: u16 = 150;
 pub const MEND_MOST: f32 = 0.05;
 /// The slow pulse of a mend, in frames.
 pub const MEND_PULSE: u32 = 150;
+/// How strongly the regained part is drawn when it is no longer rising.
+pub const MEND_STILL: f32 = 0.7;
 /// The smallest slice drawn, pixels: what 26 off 7000 looks like.
 pub const GHOST_LEAST: f32 = 3.0;
 /// Longer than any rollback: health that has been back up this long really is
@@ -372,6 +374,8 @@ struct Track {
     last: i32,
     mend_base: i32,
     mend: u16,
+    /// A mend has begun and nothing has ended it (a hit, a reset, whole).
+    mended: bool,
 }
 
 /// How one bar is filled.
@@ -455,23 +459,34 @@ impl Memory {
                 t.low_frame = now;
                 t.ghost = share;
             }
-            // A small rise is a mend: the regained part keeps its own colour for
-            // a while. A hit, or a rise that is a whole reset, is not one.
+            // A small rise is a mend: the regained part, from where the mend
+            // began to where it stands, keeps its own colour **until the next
+            // hit, or it is whole**, so a hunter who comes back reads at a
+            // glance what it got back while he was gone. It pulses only while
+            // health is actually rising; otherwise it is still. A rise that is a
+            // whole reset is not a mend.
             let rise = c.health - t.last;
             if rise > 0 && (rise as f32) <= MEND_MOST * t.full.max(1) as f32 {
-                if t.mend == 0 {
+                if !t.mended {
                     t.mend_base = t.last;
+                    t.mended = true;
                 }
                 t.mend = MEND_HOLD;
             } else if rise != 0 {
+                t.mended = false;
                 t.mend = 0;
+            }
+            if c.health >= t.full {
+                t.mended = false;
             }
             t.last = c.health;
             let beat = (now % MEND_PULSE) as f32 / MEND_PULSE as f32;
-            let mending = if t.mend > 0 {
+            let mending = if !t.mended {
+                0.0
+            } else if t.mend > 0 {
                 0.6 + 0.4 * (beat * std::f32::consts::TAU).sin()
             } else {
-                0.0
+                MEND_STILL
             };
             t.share = share;
             t.ghost = t.ghost.max(share);

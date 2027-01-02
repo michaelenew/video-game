@@ -406,14 +406,29 @@ fn a_bar_that_mends_tells_the_regained_part_and_a_hit_or_a_reset_is_not_one() {
     assert_eq!(at(&mut memory, 3900).mending, 0.0);
     // A rise that is a whole reset is not one.
     assert_eq!(at(&mut memory, 7000).mending, 0.0);
-    // It fades a while after the last rise.
+    // It stays, still, after the last rise: until a hit or it is whole.
     let mut memory = Memory::default();
     at(&mut memory, 4000);
     assert!(at(&mut memory, 4020).mending > 0.0);
-    frame += bars::MEND_HOLD as u32 + 2;
+    // (the renderer asks every frame; here every thirty)
+    for _ in 0..(bars::MEND_HOLD as u32 + 2) / 30 + 1 {
+        frame += 30;
+        memory.update(frame, &hurt(4020));
+    }
+    let still = memory.update(frame, &hurt(4020))[0].unwrap();
+    assert_eq!(still.mending, bars::MEND_STILL, "still, no pulse");
+    assert!((still.mended_from - 4000.0 / 7000.0).abs() < 1e-4);
+    for _ in 0..20 {
+        frame += 30;
+        memory.update(frame, &hurt(4020));
+    }
+    let later = memory.update(frame, &hurt(4020))[0].unwrap();
     assert_eq!(
-        memory.update(frame, &hurt(4020))[0].unwrap().mending,
-        0.0,
-        "not for ever"
+        later.mending,
+        bars::MEND_STILL,
+        "for as long as it is not hit"
     );
+    // Whole ends it.
+    frame += 1;
+    assert_eq!(memory.update(frame, &hurt(7000))[0].unwrap().mending, 0.0);
 }
