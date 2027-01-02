@@ -8,8 +8,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; cover budget is in world/ground/cover-budget.md
 - lives: `crates/game/src/cover.rs`; `crates/game/src/growth.rs`; `crates/game/src/grove.rs`; `crates/game/src/camp_grass.rs`; [cover budget](../../world/ground/cover-budget.md)
-- via: game::grove
-- needs: underfall-growth-table, valley, paint-material
 - try: any bowl or valley start
 
 ### forms-drawn
@@ -18,7 +16,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; a standing rule that a box is drawn as what it is
 - lives: `crates/game/src/forms.rs`; [forms design](../../design/forms.md)
-- needs: paint-material, terrain-queries
 - try: `cargo test -p game forms`
 
 ### arenas-drawn
@@ -27,8 +24,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/arenas/`; [arenas design](../../design/arenas.md)
-- via: arenas
-- needs: forms-drawn, arenas-and-dev-rooms, drifts, sky-and-fog, versus-stages, paint-material
 - try: the arena picker (`arena-picker`)
 
 ### town-drawn
@@ -37,8 +32,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; Hearth as a place is scrapped
 - lives: `crates/game/src/town.rs`
-- via: game::town
-- needs: valley, forms-drawn, paint-material
 - try: not verified
 
 ### camp-drawn
@@ -47,7 +40,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/camp_wall.rs`; `crates/game/src/camp_things.rs`
-- needs: harrowgate-camp, harrowgate-training-yard, forms-drawn, look-camp-and-party (camp_wall.rs and camp_things.rs use look::camp), harrowgate
 - try: `./scripts/cargo.sh run --release -p game -- --novice` then walk to the camp (not verified)
 
 ### capture-discs-drawn
@@ -56,7 +48,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/hill.rs`; [versus design](../../design/versus.md)
-- needs: versus-stages
 - try: a versus map from the front door
 
 ### floor-hazards-drawn
@@ -65,7 +56,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; species floor signs are in floor-signs-telegraphs
 - lives: `crates/game/src/ground.rs`; [bestiary](../../design/bestiary.md)
-- needs: floor-hazards
 - try: not verified
 
 ### creature-contact-traces
@@ -74,7 +64,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; details in look-and-sound.md
 - lives: `crates/game/src/spoor.rs`; `crates/view/src/spoor.rs`; `crates/game/src/veil.rs`; `crates/game/src/scrape.rs`; [contact page](../look-and-sound.md)
-- needs: bred-creatures
 - try: `cargo test -p view --test spoor`
 
 ### den-marks-drawn
@@ -83,7 +72,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/dens.rs`; [marks](../../world/creatures/marks.md)
-- needs: bred-homes-ecology
 - try: not verified
 
 ### hunter-thread-drawn
@@ -92,7 +80,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/thread.rs`; `crates/view/src/thread.rs`
-- needs: underfall-lake-crossing
 - try: `cargo test -p view thread`
 
 ### distant-creatures-drawn
@@ -101,7 +88,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/sighted.rs`; `crates/game/src/far_waders.rs`
-- needs: lakestilts, valley, critters-and-packs
 - try: not verified
 
 ### critters-drawn
@@ -110,7 +96,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/critters.rs`
-- needs: critters-and-packs
 - try: not verified
 
 ### grown-body-parts
@@ -119,7 +104,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; the growing itself is in creature-skins
 - lives: `crates/game/src/contour.rs`; `crates/game/src/horns.rs`; `crates/game/src/carapace.rs`; `crates/game/src/anatomy.rs`; [0030 target body](../../design/exploration/0030_a_target_body.md); [0027 contours](../../design/exploration/0027_contours.md); [0031 two more targets](../../design/exploration/0031_two_more_targets.md)
-- needs: creature-skins
 - try: variable-driven ignored mesh dumps in `grown.rs`, `bred.rs` (code map: switches)
 
 ### crossbreed-hand-edits
@@ -128,7 +112,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; the mesh dump is ignored by default
 - lives: `crates/game/src/touch.rs`; [0033](../../design/exploration/0033_hand_edited_crossbreeds.md); [0032 growing crossbreeds](../../design/exploration/0032_growing_crossbreeds.md)
-- needs: grown-body-parts
 - try: the ignored test in `touch.rs` (see switches)
 
 ### species-looks
@@ -137,7 +120,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/species/`
-- needs: hand-built-monsters
 - try: arenas of hand-built monsters via `arena-picker`
 
 ### class-models-drawn
@@ -146,7 +128,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; the Bulwark still has no model
 - lives: `crates/game/src/models.rs`; `crates/game/src/inspect.rs`; [cast look](../../design/cast-look.md); [0024](../../design/exploration/0024_a_character_done_properly.md)
-- needs: skeleton-and-ik, character-builder (design: models are built never edited; CLAUDE.md "A character is a script"; docs/design/cast-look.md)
+- consists of: reaver-coat-and-ink, class-motion-poses, skeleton-and-ik, clip-playing
 - try: `tests/model.rs`; F6 in a game
 
 ### reaver-coat-and-ink
@@ -155,7 +137,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/coat.rs`; `crates/game/src/ink.rs`
-- needs: none
 - try: F6 or a Reaver in game
 
 ### reaver-blades-and-marks
@@ -164,5 +145,4 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/blades.rs`; `crates/game/src/slash.rs`; `crates/game/src/marks.rs`; [0040](../../design/exploration/0040_reaver_setups_and_cash_ins.md)
-- needs: kit-reaver, blade-and-dash-trails
 - try: Reaver in game

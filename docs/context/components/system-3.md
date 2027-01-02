@@ -8,6 +8,4 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - kind: system
 - state: BUILT; not verified against every row
 - lives: `crates/sim/src/advance.rs`; `crates/sim/tests/advance.rs`; [plan](../../world/first-hour/class-advancement.md); [0039 class advancement](../../design/exploration/0039_class_advancement.md)
-- via: sim::advance
-- needs: world-snapshot, harrowgate, bred-creatures, move-tables, novice-recruit-kit
 - try: `start recruit_hunter champion` in `play`, then `take`; `./scripts/test-all.py -p sim --only advance`

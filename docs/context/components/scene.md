@@ -8,7 +8,6 @@ Format and rules: [README](README.md). Naming trap: **"scene" is three things**:
 - kind: scene
 - state: BUILT; new work is paused behind the live hunt
 - lives: `crates/sim/src/scene.rs`; `crates/sim/tests/scene.rs`; `crates/sim/tests/bowl_intro.rs`; `crates/sim/tests/opening.rs`; [intro scene page](../first-hour/intro-scene.md); [the recording README](../../world/intro/scene/README.md); [systems plan](../../world/intro/systems-plan.md)
-- needs: pass-breaker-monster, harpoon-cart, harpoon-irons, heave-plates, heave-scenery, kit-champion, kit-reaver, kit-elementalist, kit-blood-mage
 - try: `./scripts/cargo.sh run --release -p game -- --scene` (`--scene 7` another tail; `?scene` in the browser); `cargo test --release -p sim --test bowl_intro`
 
 ### opening-tapes
@@ -17,8 +16,7 @@ Format and rules: [README](README.md). Naming trap: **"scene" is three things**:
 - kind: scene
 - state: PAUSED; re-recording waits until the live hunt is convincing
 - lives: `docs/world/intro/scene/bowl.replay`; `docs/world/intro/scene/bowl.track`; `docs/world/intro/scene/bowl.srt`; `docs/world/intro/scene/column.replay`; `crates/sim/examples/bowl_film.rs`; `crates/sim/examples/no_lash.rs`; [intro scene page](../first-hour/intro-scene.md); [the recording README](../../world/intro/scene/README.md)
-- via: Tape
-- needs: intro-crew-script, replay-tape, pass-breaker-monster, harpoon-cart
+- consists of: intro-crew-script
 - try: `cargo run --release -p sim --example bowl_film -- docs/world/intro/scene/bowl.replay /tmp/bowl`; `cargo run --release -p view --example opening_read -- opening.replay`
 
 ### intro-cutscene
@@ -27,7 +25,7 @@ Format and rules: [README](README.md). Naming trap: **"scene" is three things**:
 - kind: scene
 - state: PARTLY; plays in Story, art review not this week
 - lives: `crates/game/src/introcut.rs`; `crates/game/src/introfilm.rs`; `crates/game/src/introland.rs`; `crates/game/src/introcast.rs`; `crates/game/src/opening.rs`; [intro scene page](../first-hour/intro-scene.md); [intro review](../intent/intro-review.md); `crates/game/src/story.rs`; `crates/game/src/bowl_holes/breakage.rs`
-- needs: opening-tapes, intro-camera-work, look-class-colours, dying-hunter-drawn, bowl-ground-colour (design: the opening's ground uses the meadow palette up to rupture; docs/context/first-hour/ground-break.md)
+- consists of: intro-camera-work, heave-bowl-failure, pass-breaker-monster, harpoon-cart, cart-drawn, underfall-bowl, underfall-wreck-site, dying-hunter-drawn, drawn-soil-mesh, bowl-ground-colour, pass-breaker-ground
 - try: `INTRO_CUT=0` for the single take; `INTRO_SHEET=1` one still per shot; `--introfilm`
 
 ### intro-camera-work
@@ -36,5 +34,4 @@ Format and rules: [README](README.md). Naming trap: **"scene" is three things**:
 - kind: scene
 - state: PARTLY; directing unfinished, current shot list unverified
 - lives: `crates/view/src/rehearsal.rs`; `crates/view/src/opening.rs`; `crates/view/examples/opening_read.rs`; `crates/game/src/introcut.rs`; [intro scene page](../first-hour/intro-scene.md); [intro review](../intent/intro-review.md); [staging](../../world/intro/staging.md)
-- needs: opening-tapes, intro-crew-script
 - try: `cargo run --release -p view --example opening_read -- opening.replay --recorded-look`

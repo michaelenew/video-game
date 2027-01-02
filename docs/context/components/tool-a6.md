@@ -8,5 +8,4 @@ Format: [README](README.md).
 - kind: tool
 - state: BUILT
 - lives: `crates/look/src/eyeview.rs`; `crates/look/examples/eyeview.rs`; `crates/look/examples/valley.rs`
-- needs: atlas-plan, look-contact-sheet
 - try: `cargo run --release -p look --example eyeview`

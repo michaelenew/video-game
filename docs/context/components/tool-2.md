@@ -8,7 +8,7 @@ Entries of kind `tool`, continued from [tool.md](tool.md); format in [the catalo
 - kind: tool
 - state: BUILT; a sheet cannot judge timbre, listen
 - lives: `crates/sound/examples/sheet.rs`; `crates/sound/examples/advancement.rs`; `crates/sound/examples/opening_fx.rs`; [sound](../sound.md)
-- needs: sound-voice, sound-spectrum-wav
+- consists of: sound-spectrum-wav
 - try: `cargo run -p sound --example sheet`
 
 ### regions-ledger-tool
@@ -17,7 +17,6 @@ Entries of kind `tool`, continued from [tool.md](tool.md); format in [the catalo
 - kind: tool
 - state: BUILT; not a place-making tool
 - lives: `crates/regions/src/lib.rs`; [regions design](../../design/regions.md)
-- needs: world-regions, crowd-field, net-region-session, regions-session-watch
 - try: `./scripts/test-all.py -p regions`
 
 ### component-catalogue-tool
@@ -26,5 +25,4 @@ Entries of kind `tool`, continued from [tool.md](tool.md); format in [the catalo
 - kind: tool
 - state: BUILT
 - lives: `scripts/components.py`; `scripts/check-context.py`; [components README](README.md)
-- needs: none
 - try: `python3 scripts/components.py find plates`

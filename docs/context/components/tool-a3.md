@@ -8,7 +8,6 @@ Parts of [hunt-scripted-hunter](tool.md#hunt-scripted-hunter). Format: [README](
 - kind: tool
 - state: BUILT
 - lives: `crates/hunt/src/class.rs`; `crates/hunt/src/plans`; `crates/hunt/tests/class.rs`; `crates/hunt/tests/packs.rs`
-- needs: aiming, move-tables, hand-built-monsters
 - try: `./scripts/test-all.py -p hunt --only class,packs`
 
 ### hunt-report
@@ -17,7 +16,6 @@ Parts of [hunt-scripted-hunter](tool.md#hunt-scripted-hunter). Format: [README](
 - kind: tool
 - state: BUILT
 - lives: `crates/hunt/src/report.rs`; `crates/hunt/src/replay`; `crates/hunt/src/bin/fight.rs`; `crates/hunt/src/bin/replay.rs`; `crates/hunt/tests/replay.rs`
-- needs: replay-tape, hunt-class-plans
 - try: `./scripts/cargo.sh run --release -p hunt --bin fight`; `./scripts/test-all.py -p hunt --only replay,fight`
 
 ### hunt-duel
@@ -26,7 +24,6 @@ Parts of [hunt-scripted-hunter](tool.md#hunt-scripted-hunter). Format: [README](
 - kind: tool
 - state: BUILT
 - lives: `crates/hunt/src/duel`; `crates/hunt/src/bin/duel.rs`; `crates/hunt/tests/duel.rs`; [sparring bot design](../../design/sparring.md)
-- needs: aiming, kit-dual-mage
 - try: `./scripts/cargo.sh run --release -p hunt --bin duel`
 
 ### hunt-course-runners
@@ -35,7 +32,6 @@ Parts of [hunt-scripted-hunter](tool.md#hunt-scripted-hunter). Format: [README](
 - kind: tool
 - state: BUILT
 - lives: `crates/hunt/src/course.rs`; `crates/hunt/src/course_plans`; `crates/hunt/src/bin/targets.rs`; `crates/hunt/tests/courses.rs`
-- needs: challenge-course-tables
 - try: `./scripts/test-all.py -p hunt --only courses`
 
 ### hunt-bred-fights
@@ -44,7 +40,6 @@ Parts of [hunt-scripted-hunter](tool.md#hunt-scripted-hunter). Format: [README](
 - kind: tool
 - state: BUILT
 - lives: `crates/hunt/src/bred.rs`; `crates/hunt/src/bin/bredfight.rs`; `crates/hunt/src/bin/brood.rs`; `crates/hunt/src/bin/quarryfight.rs`; [hunts 2026-12-24](../../world/creatures/hunts-2026-12-24.md); [hunts for people](../../world/creatures/hunts-2026-12-24-people.md)
-- needs: bred-creatures, hunt-class-plans, hunt-report
 - try: `./scripts/cargo.sh run --release -p hunt --bin bredfight`
 
 ### hunt-hand-audit
@@ -53,7 +48,6 @@ Parts of [hunt-scripted-hunter](tool.md#hunt-scripted-hunter). Format: [README](
 - kind: tool
 - state: BUILT
 - lives: `crates/hunt/src/hand`; `crates/hunt/src/bin/hand.rs`; `crates/hunt/tests/hand.rs`
-- needs: replay-tape, hunt-report
 - try: `./scripts/test-all.py -p hunt --only hand`
 
 ### hunt-link-lag
@@ -62,7 +56,6 @@ Parts of [hunt-scripted-hunter](tool.md#hunt-scripted-hunter). Format: [README](
 - kind: tool
 - state: BUILT; not verified whether a live lag log is still produced
 - lives: `crates/hunt/src/link.rs`; [replays](../../design/replays.md)
-- needs: replay-tape, hunt-report
 - try: `grep -rn "link::" crates/hunt/src | head`
 
 ### hunt-water-fights
@@ -71,5 +64,4 @@ Parts of [hunt-scripted-hunter](tool.md#hunt-scripted-hunter). Format: [README](
 - kind: tool
 - state: BUILT; findings are in the water-bodies docs
 - lives: `crates/hunt/src/shore.rs`; `crates/hunt/src/water_keep.rs`; `crates/hunt/src/water_range.rs`; `crates/hunt/src/bin/waterfight.rs`; `crates/hunt/tests/out_of_the_water.rs`; [keeping it off](../../world/water-bodies/keeping-it-off.md); [fighting in water](../../world/water-bodies/fighting-in-water.md); [shore hunt](../../world/creatures/shore-hunt.md); [what carries further](../../world/creatures/carry.md)
-- needs: brackenmaw, water-beast, hunt-class-plans, underfall-lake-crossing, water-rules
 - try: `./scripts/cargo.sh run --release -p hunt --bin waterfight -- --keep`

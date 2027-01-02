@@ -8,7 +8,6 @@ Entries of kind `system` for work owed or on a branch; format in [the catalogue]
 - kind: system
 - state: OWED; planned in the camp shelf plan, owner likes the idea
 - lives: [camp shelf plan](../../design/plans/camp-shelf.md) (section 4); [owner's words](../intent/first-hour-length.md)
-- needs: the-span, harrowgate-camp, drifts, camp-drawn
 - try: none yet; planned `./scripts/test-all.py -p sim --only harrow_span`
 
 ### recruit-course-up
@@ -17,7 +16,6 @@ Entries of kind `system` for work owed or on a branch; format in [the catalogue]
 - kind: system
 - state: OWED; proposed in the camp shelf plan
 - lives: [camp shelf plan](../../design/plans/camp-shelf.md) (the courses section); rows to go in `crates/sim/src/targetcourses.rs`
-- needs: class-courses (design: one of the class courses; docs/context/first-hour/courses.md), challenge-course-tables, kit-recruit (design: sized to the Recruit kit; docs/design/plans/camp-shelf.md), the-span (design: ends at the foot of the Span; docs/design/plans/camp-shelf.md)
 - try: none yet
 
 ### pit-clock
@@ -26,7 +24,6 @@ Entries of kind `system` for work owed or on a branch; format in [the catalogue]
 - kind: system
 - state: ON BRANCH claude/underfall-threat; simulation built, unmerged
 - lives: branch `claude/underfall-threat`: `crates/sim/src/underfall/clock.rs`; [branches](../branches.md); [owner's words](../intent/first-hour-length.md)
-- needs: pass-breaker-monster, heave-plates, bred-creatures, underfall-pit-roof
 - try: on the branch `cargo test --release -p sim --test underfall_pass_breaker` (not run here)
 
 ### lake-beast-loop
@@ -35,7 +32,6 @@ Entries of kind `system` for work owed or on a branch; format in [the catalogue]
 - kind: system
 - state: ON BRANCH claude/underfall-threat; simulation only, unmerged
 - lives: branch `claude/underfall-threat`: `docs/context/places/underfall-beast.md`; [branches](../branches.md); [owner's words](../intent/first-hour-length.md)
-- needs: bred-creatures, bred-record-and-body-rule, underfall-lake-crossing
 - try: on the branch `cargo test --release -p sim --test underfall_beast` (not run here)
 
 ### land-ships
@@ -44,5 +40,4 @@ Entries of kind `system` for work owed or on a branch; format in [the catalogue]
 - kind: system
 - state: OWED; not built, an eventual thing queued with the arrival's terrain
 - lives: [roadmap section 3](../roadmap.md); [focus week](../intent/focus-week.md); [camp plan section 8](../../design/plans/camp-before-the-hunt.md)
-- needs: harpoon-cart
 - try: none

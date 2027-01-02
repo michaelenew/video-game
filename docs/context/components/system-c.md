@@ -8,7 +8,6 @@ Entries of kind `system` that a design document describes and no other entry had
 - kind: system
 - state: PARTLY; one ability a class exists, the pricing layer is PROPOSED and abilities are withheld
 - lives: `crates/sim/src/moves.rs`; `crates/sim/src/input.rs`; [0041 the ability layer](../../design/exploration/0041_the_ability_layer.md); [0042 concepts](../../design/exploration/0042_ability_concepts/README.md); [0042 brief](../../design/exploration/0042_ability_concepts/BRIEF.md); [0042 elementalist](../../design/exploration/0042_ability_concepts/elementalist.md); [0042 blood mage](../../design/exploration/0042_ability_concepts/blood_mage.md); [0042 dual mage](../../design/exploration/0042_ability_concepts/dual_mage.md); [0042 shadow reaver](../../design/exploration/0042_ability_concepts/shadow_reaver.md); [0042 champion](../../design/exploration/0042_ability_concepts/champion.md); [0043 the Minecraft problem](../../design/exploration/0043_the_minecraft_problem.md); [0044 inspirations in play](../../design/exploration/0044_inspirations_in_play.md); [ability spec](../../design/ability-spec.md)
-- needs: move-tables, aiming, input-controls
 - try: `cargo run -p sim --bin frametable` (the `aimed` column lists each class's ability)
 
 ### valley-roaming
@@ -17,7 +16,6 @@ Entries of kind `system` that a design document describes and no other entry had
 - kind: system
 - state: BUILT; unplayed, and whether bred creatures use it is not verified
 - lives: `crates/sim/src/valley/roam.rs`; `crates/sim/tests/roam.rs`; [0023 roaming](../../design/exploration/0023_roaming.md)
-- needs: atlas-plan, world-shift-rule, hand-built-monsters
 - try: `./scripts/test-all.py -p sim --only roam`
 
 ### meadow-middle-tier
@@ -26,7 +24,6 @@ Entries of kind `system` that a design document describes and no other entry had
 - kind: system
 - state: BUILT; animals fighting each other are out of its scope
 - lives: `crates/sim/src/meadow.rs`; `crates/sim/tests/meadow.rs`; `crates/net/tests/meadow.rs`; [0039 many lives](../../design/exploration/0039_many_lives.md); [decision 0007](../../world/decisions/0007_the_middle_tier_is_the_meadow.md)
-- needs: world-snapshot, critters-and-packs
 - try: `./scripts/test-all.py -p sim --only meadow`
 
 ### water-rules
@@ -35,7 +32,6 @@ Entries of kind `system` that a design document describes and no other entry had
 - kind: system
 - state: BUILT; how it plays is not verified
 - lives: `crates/sim/src/water.rs`; `crates/sim/tests/water.rs`; `crates/sim/tests/water_bodies.rs`; `crates/sim/tests/water_shots.rs`; `crates/sim/tests/water_fight.rs`; [water for creatures](../../world/water-bodies/README.md); [fighting in water](../../world/water-bodies/fighting-in-water.md); [what water does to a shot](../../world/water-bodies/shots-proposal.md); [a swimmer who fights](../../world/water-bodies/swim-attack-pose.md); [keeping it off](../../world/water-bodies/keeping-it-off.md)
-- needs: terrain-queries
 - try: `./scripts/test-all.py -p sim --only water,water_bodies,water_shots`
 
 ### day-and-night-cycle
@@ -44,7 +40,6 @@ Entries of kind `system` that a design document describes and no other entry had
 - kind: system
 - state: PROPOSED; a reading of cost and a cheap first step, no code
 - lives: [day and night for the animals](../../world/creatures/day-and-night.md)
-- needs: world-snapshot, creature-generator
 - try: (nothing yet)
 
 ### animal-drops
@@ -53,7 +48,6 @@ Entries of kind `system` that a design document describes and no other entry had
 - kind: system
 - state: PROPOSED; waits for the owner's yes, morph kill drops exist separately
 - lives: [drops proposal](../../world/creatures/drops-proposal.md)
-- needs: creature-generator, egg-and-trophies
 - try: (nothing yet)
 
 ### hunt-aftermath
@@ -62,7 +56,6 @@ Entries of kind `system` that a design document describes and no other entry had
 - kind: system
 - state: PROPOSED; nothing built
 - lives: [after the hunt](../../world/creatures/after-the-hunt.md)
-- needs: brackenmaw, lakestilts
 - try: (nothing yet)
 
 ### lost-fight-outro
@@ -71,7 +64,6 @@ Entries of kind `system` that a design document describes and no other entry had
 - kind: system
 - state: PROPOSED; none chosen yet
 - lives: [losing a fight](../../world/lost-fight/README.md)
-- needs: fight-hud
 - try: (nothing yet)
 
 ### load-at-build-time
@@ -80,5 +72,4 @@ Entries of kind `system` that a design document describes and no other entry had
 - kind: system
 - state: PROPOSED; one page awaiting the owner's decision, no code
 - lives: [the proposal](../../world/engine-wip/load-at-build-time.md)
-- needs: keyed-bake, frame-budget-rule
 - try: (nothing yet)

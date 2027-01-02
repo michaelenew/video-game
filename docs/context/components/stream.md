@@ -8,7 +8,7 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: BUILT; owner finds the climb trivial and the rest of the Underfall thin, so it is not yet good
 - lives: [first hour](../first-hour.md#the-way-through-stage-by-stage); [roadmap](../roadmap.md); [first-hour-length](../intent/first-hour-length.md); [first hour direction](../../world/first-hour/direction.md); [first hour plan](../../world/first-hour/plan.md); [ease12 round](../../world/ease12/README.md)
-- uses: underfall-wake-ledge, underfall-wreck-site, underfall-lake-crossing, underfall-tree-root, underfall-climb, underfall-summit, underfall-summit-camp, underfall-pit-roof, novice-recruit-kit, novice-wreck-start, voice-on-screen, dying-hunter-drawn, glide-pods, morph-companion, underfall (design: the climb is through the Underfall map; docs/context/first-hour.md), underfall-onboarding (design: owed; the place should teach the start of this stretch; docs/context/roadmap.md section 3)
+- consists of: underfall-wake-ledge, underfall-wreck-site, novice-wreck-start, underfall-lake-crossing, underfall-tree-root, underfall-climb, underfall-summit, underfall-summit-camp
 - try: `cargo run --release -p tell -- walk underfall`; `cargo run --release -p game -- --underfall --novice`
 
 ### underfall-threat
@@ -17,7 +17,7 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: ON BRANCH claude/underfall-threat; clock, lake beast and ledge fight built in simulation there, unreviewed; guardian and slow monster not started; the branch note saying no building is stale
 - lives: [branches](../branches.md); [first-hour-length](../intent/first-hour-length.md); [components intent](../intent/components.md); [Underfall](../places/underfall.md)
-- uses: underfall-pass-clock, underfall-water-beast, underfall-ledge-fight, underfall-pod-guardian, underfall-unbeatable-monsters, fight-numbers, underfall-lake-crossing, underfall-tree-root, underfall-climb, underfall-west-bank, pass-breaker-monster, heave-plates (ON BRANCH use), water-beast, bred-creatures, underfall (design: the umbrella makes this place threatening; owner 2027-01-02, docs/context/intent/first-hour-length.md; docs/context/branches.md claude/underfall-threat), underfall-climb-out (design: the threat is added to this stretch; docs/context/intent/first-hour-length.md)
+- consists of: underfall-pass-clock, underfall-water-beast, underfall-ledge-fight, underfall-pod-guardian, underfall-unbeatable-monsters
 - try: `git log origin/claude/underfall-threat --oneline` (38 commits past this line on 2027-01-02); its test files `crates/sim/tests/underfall_beast.rs`, `underfall_ledge.rs`, `underfall_pass_breaker.rs` are on that branch only (not run here)
 
 ### intro-scene-opening
@@ -26,7 +26,7 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: PAUSED; owner put solid gameplay ahead of the cinematic; what exactly is retained is not verified
 - lives: [intro scene](../first-hour/intro-scene.md); [opening review](../intent/intro-review.md); [script](../../world/intro/script.md); [opening (first plan, superseded)](../../design/opening.md); [staging](../../world/intro/staging.md); [systems plan](../../world/intro/systems-plan.md)
-- uses: intro-cutscene, intro-camera-work, intro-crew-script, heave-plates, heave-bowl-failure, pass-breaker-monster, harpoon-cart, harpoon-irons, cart-drawn, drawn-soil-mesh, underfall-bowl, underfall-wreck-site, opening-tapes, opening-sound, replay-tape, player-abilities (the recorded crew uses real advanced moves), opening-look-and-reveal, bowl-continuity, underfall (design: the film ends in the collapse into the Underfall; docs/context/first-hour/intro-scene.md)
+- consists of: intro-cutscene, intro-crew-script, opening-tapes, opening-look-and-reveal, opening-sound, bowl-continuity
 - try: `cargo run --release -p game -- --introfilm`; `cargo test --release -p sim --test scene`
 
 ### pass-breaker-gameplay
@@ -35,7 +35,7 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: PARTLY: the live ambush is built; its crest is a smooth swell the owner rejected, so shattered-earth plates are owed; no fight-sheet row
 - lives: [quarry](../first-hour/quarry.md); [ground break](../first-hour/ground-break.md); [owner decision](../intent/intro-review.md#play-the-predator-first--owner-decision-2026-12-29)
-- uses: pass-breaker-monster, heave-plates (OWED), pass-breaker-ground-plates, pass-breaker-ground, pass-breaker-drawn, underfall-bowl, underfall-west-bank, opening-sound, fight-sheet (OWED: no row), sound-cues
+- consists of: pass-breaker-monster, pass-breaker-ground, pass-breaker-drawn, underfall-bowl, opening-sound
 - try: `cargo run --release -p game -- --ambush 24`; `./scripts/test-all.py -p sim --only quarry_ambush`
 
 ### first-hunt
@@ -44,7 +44,7 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: PARTLY: built in simulation; owner finds it unsatisfying and wants it repeatable; hand-tuning sits on the unmerged claude/first-hour-fights
 - lives: [first hunt](../creatures/first-hunt.md); [crossing review](../creatures/crossing-review.md); [knockdown effect](../creatures/first-hunt-knockdown.md); [fight feel](../intent/fight-feel.md)
-- uses: first-hunt-animal, first-hunt-young, first-hunt-rules, first-hunt-pose, bred-creatures, harrowgate-west-road, harrowgate-camp, aiming, knockdown-recovery, hunt-scripted-hunter, fight-sheet, fight-numbers, floor-signs-telegraphs, camp-fire-rest, kit-recruit, recruit-first-job
+- consists of: first-hunt-animal, first-hunt-young, first-hunt-rules, first-hunt-pose, floor-signs-telegraphs, harrowgate-west-road, camp-fire-rest, knockdown-recovery
 - try: `cargo run --release -p game -- --harrowgate --p1 reaver`; `./scripts/cargo.sh run --release -p hunt --bin bredfight -- --kind 65 --by beginner --class champion --repeats 10`
 
 ### class-advancement
@@ -53,7 +53,7 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: PARTLY: built; owner judges it from films; tell, play and rig partly still read the old summit choice; claude/camp-advancement holds newer commits
 - lives: [streams](../streams.md); [classes](../classes.md); [0039](../../design/exploration/0039_class_advancement.md); [advancement films](../../world/first-hour/advancement/advancement_champion.mp4); [parked progression (historical)](../../design/parked.md); [first hour class advancement](../../world/first-hour/class-advancement.md); [choice status (history)](../../world/first-hour/choice-status.md)
-- uses: harrowgate-camp, harrowgate-training-yard, underfall-summit-camp, class-advance-table, kit-recruit, advancement-flash, sound-advancement-cue, camp-fire-rest, first-hunt, player-abilities (OWED: the ability unlock after the class is withheld), character-creation, class-courses (design: the teacher teaches the new class by its courses; docs/context/classes.md, intent.md 2026-12-27), screenshot-reel-tools (design: the owner judges advancement from films; docs/context/streams.md)
+- consists of: harrowgate-camp, first-hunt, class-advance-table, advancement-flash, sound-advancement-cue, veteran-class-shows, class-courses, player-abilities
 - try: `cargo run --release -p tell -- journey champion`; `./scripts/advancement-film.sh`
 
 ### camp-before-the-hunt
@@ -62,7 +62,7 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: PARTLY: the east arrival is built; the Span, courses and trainees are owed; on claude/camp-advancement
 - lives: [plan](../../design/plans/camp-before-the-hunt.md); [shelf plan](../../design/plans/camp-shelf.md); [branches](../branches.md)
-- uses: camp-east-arrival, camp-span-and-trainees, harrowgate, harrowgate-east-rise, harrowgate-training-yard, class-courses, lit-way-decision, first-hour-evidence
+- consists of: harrowgate-camp, camp-drawn, camp-east-arrival, captain-gesture, veteran-class-shows, harrowgate-training-yard, camp-span-and-trainees, lit-way-decision
 - try: `cargo run --release -p sim --example camp_plan -- walk` (from the plan text); `python3 scripts/camp-plan-picture.py`
 
 ### lit-way-decision
@@ -71,7 +71,7 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: PARTLY: three looks built, owner's choice open; blind walkers without markers found the hunt late or never; a human walk is owed; the first-hour-length note saying no-way is owed is stale
 - lives: `crates/game/src/camp/guidance.rs`; `crates/sim/src/harrow/way.rs`; [first hour](../first-hour.md#finding-training-and-returning-proof); [camp plan](../../design/plans/camp-before-the-hunt.md); [no-way walks](../first-hour/evidence-no-way.md); [owner](../intent/first-hour-length.md)
-- uses: harrowgate-west-road, harrowgate-camp, lit-way-look, first-hour-evidence (design: the way is decided on blind-walk evidence; docs/context/first-hour/evidence-no-way.md), blind-playtest-rig (design: the no-way probes were blind walks; docs/context/first-hour/evidence-no-way.md), camp-east-arrival, one-platform-rule
+- consists of: lit-way-look
 - try: `cargo run --release -p game -- --harrowgate --way lozenges` (flag from streams.md); `./scripts/test-all.py -p sim --only harrow_way`
 
 ### knockdown-recovery
@@ -80,7 +80,7 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: PARTLY: fighter fall built; a branch with films is unmerged; the small-creature throw awaits review and its pose
 - lives: [recovery](../intent/recovery.md); [knockdown by kind](../creatures/knockdown-by-kind.md); [thrown blows](../creatures/thrown-blows.md); [first-hunt-knockdown](../creatures/first-hunt-knockdown.md); `crates/sim/tests/ledge_fall.rs`
-- uses: knockdown-fall (design: the stream builds the fall rule; docs/context/intent/recovery.md), stun-knockback (design: the fall rule builds on the stun weights; docs/context/intent/recovery.md), recovery-cue-drawn (design: the stream owns the get-up cue; docs/context/intent/recovery.md), bred-creatures, hunt-scripted-hunter (design: the stream checks its fights with the hunter; docs/context/intent/recovery.md ("hunter numbers")), frame-table-tool
+- consists of: knockdown-fall, stun-knockback, recovery-cue-drawn
 - try: `cargo run --release -p hunt --example knockdown_by_kind -- --all`
 
 ### underfall-crossing-fights
@@ -89,7 +89,7 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: PARTLY: comparison tool built; tuning sits on the unmerged claude/first-hour-fights
 - lives: [crossing fights](../places/underfall-exchange.md); [fight feel](../intent/fight-feel.md); [branches](../branches.md)
-- uses: underfall-lake-crossing, bred-creatures, knockdown-recovery, hunt-scripted-hunter, hunt-bred-fights, fight-sheet, fight-numbers
+- consists of: ford-hunter, den-guard, spitter, armoured-swimmer, far-shore-hunter
 - try: `cargo run --release -p hunt --example underfall_exchange -- 7 step den.replay`
 
 ### first-hour-evidence
@@ -98,7 +98,7 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: PARTLY: baseline and probes done; none proves enjoyment; human impressions wait until the model walks are clean
 - lives: [evidence](../first-hour/evidence.md); [no-way walks](../first-hour/evidence-no-way.md); [worst ten](../first-hour/evidence-worst-ten.md); [focus week](../intent/focus-week.md); [operations](../operations.md)
-- uses: blind-playtest-rig, play-text-game, tell-prose-rig, tell-screen-text, play-sight-modes, eye-quick-picture, underfall-climb-out, first-hunt, camp-east-arrival, tell-fight-measures (design: the rig measures are defined in evidence measures; docs/context/first-hour/evidence-measures.md)
+- consists of: blind-playtest-rig, tell-prose-rig
 - try: `cargo run --release -p tell -- journey champion`; `python3 rig/walks.py ready underfall`
 
 ### class-courses
@@ -107,7 +107,7 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: PARTLY: courses built; new ones for the coverage gaps are proposed and wait on the owner
 - lives: [courses](../first-hour/courses.md); [coverage](../first-hour/course-coverage.md); [course dictionary](../../world/first-hour/courses/dictionary.md)
-- uses: harrowgate-training-yard, challenge-course-tables, course-hud-and-targets, look-targets, hunt-course-runners, tell-fair-punishing, tutorial-halls, arenas-and-dev-rooms, frame-table-tool
+- consists of: camp-teacher, first-cuts-course, recruit-course-up, challenge-course-tables, course-hud-and-targets, look-targets, hunt-course-runners
 - try: `cargo run --release -p tell -- course champion 1`; `./scripts/test-all.py -p sim --only targetcourses`
 
 ### first-hour-length
@@ -116,7 +116,7 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: PROPOSED; engagement over length, no padding; the agreed pieces are separate streams, none on main; what follows the hunt is undecided
 - lives: [first-hour-length](../intent/first-hour-length.md); [focus week](../intent/focus-week.md); [roadmap](../roadmap.md)
-- uses: underfall-climb-out, underfall-threat, underfall-pass-clock, underfall-water-beast, underfall-ledge-fight, underfall-pod-guardian, underfall-unbeatable-monsters, first-hunt, class-advancement, camp-before-the-hunt, camp-span-and-trainees, after-the-first-hunt, fight-numbers, first-hour-evidence
+- consists of: underfall-experience, camp-before-the-hunt, first-hunt, class-advancement, after-the-first-hunt
 - try: `cargo run --release -p tell -- journey champion` (time to first notch about 313 s practiced)
 
 ### morph-companion
@@ -125,7 +125,7 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: PARTLY: built in the rig; unaided discovery and first feeding are unchecked
 - lives: [morph in play](../../world/systems/morph-in-play.md); [first hour](../first-hour.md#the-novice-looting-growth)
-- uses: underfall-wreck-site, tend-morph-reader, tend-morph-stance, morph-creature, morph-meal-seen, egg-and-trophies, keep-bag-and-heel, novice-wreck-start
+- consists of: tend-morph-reader, tend-morph-stance, morph-creature, morph-meal-seen, egg-and-trophies, keep-bag-and-heel
 - try: `cargo run --release -p play -- 'start underfall novice'` (then the morph commands in the play manual, inferred)
 
 ### opening-sound
@@ -134,7 +134,7 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: PARTLY: effects, mix and checks recorded; owner found the effects poor; timbre needs ears, not agents
 - lives: [sound](../sound.md); [opening listening](../look-and-sound/opening-listening.md); [hunt listening](../look-and-sound/hunt-listening.md)
-- uses: sound-voice, sound-cues, sound-advancement-cue, sound-sheet-tool, sound-listening-check, sound-spectrum-wav, camp-fire-rest (OWED: the rest has no sound cue)
+- consists of: sound-cues, sound-advancement-cue
 - try: `cargo run -p sound --example sheet`
 
 ### place-generator
@@ -143,7 +143,6 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: OWED; not yet in a design document; a lessons page exists
 - lives: [underfall lessons](../places/underfall-lessons.md); [places](../places.md)
-- uses: underfall-growth-table, atlas-plan, fight-space-rule, fightspace-tool, terrain-asks-rule, place-standards-rule, creature-generator (the model it copies)
 - try: `cargo run --release -p sim --example growthmap -- x0 x1 z0 z1 ppm out.ppm`
 
 ### refilling-animal-pool
@@ -152,5 +151,5 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: OWED; agreed, never started; a killed creature stays dead today
 - lives: [roadmap](../roadmap.md); [streams](../streams.md); [0039 many lives](../../design/exploration/0039_many_lives.md); [world engagement plan](../../design/plans/world-engagement.md); [pool plan](../../world/creatures/pool-plan.md)
-- uses: bred-creatures, bred-record-and-body-rule, bred-homes-ecology, meadow-middle-tier, world-snapshot
+- consists of: bred-homes-ecology, meadow-middle-tier
 - try: `python3 scripts/components.py find refill`

@@ -8,7 +8,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: tool
 - state: BUILT; desktop only
 - lives: `crates/game/src/palette.rs`; `crates/game/src/bake.rs`; [oven knobs](../../design/feel-and-engagement.md)
-- needs: oven-baked-tuning, one-platform-rule
 - try: F7 in a game; `cargo run -p sim --bin bake_tuning`
 
 ### animation-hub
@@ -17,7 +16,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: tool
 - state: BUILT
 - lives: `crates/game/src/hub.rs`; [animation design](../../design/animation.md)
-- needs: baked-animation-tables, anim-bake-tool, skeleton-and-ik, anim-beast-clips
 - try: F9 in a game
 
 ### debug-overlay
@@ -26,7 +24,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: tool
 - state: BUILT
 - lives: `crates/game/src/debug.rs`
-- needs: overlay-hitbox-rule, hit-resolution
 - try: F1 in a game
 
 ### profile-readout
@@ -35,7 +32,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: tool
 - state: BUILT; never read a speed off a quick build
 - lives: `crates/game/src/profile.rs`; `./scripts/profile.sh`
-- needs: none
 - try: `./scripts/profile.sh`
 
 ### shot-rig-hooks
@@ -44,7 +40,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: tool
 - state: BUILT; screenshots omit the text overlay such as damage numbers and creature bars
 - lives: `crates/game/src/shot.rs`; `./scripts/places.sh`
-- needs: screenshot-reel-tools (design: the SHOT_* hooks are what screenshot.sh drives; scripts/screenshot.sh)
 - try: `./scripts/places.sh target/p 'x,z;...'`
 
 ### trunk-gap-measure
@@ -53,5 +48,4 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: tool
 - state: BUILT
 - lives: `crates/game/src/trunk_gap.rs`
-- needs: arenas-drawn
 - try: `cargo test -p game trunk_gap -- --ignored --nocapture`

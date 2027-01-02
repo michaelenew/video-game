@@ -8,7 +8,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/view/src/dodge.rs`; `crates/view/src/lean.rs`; `crates/view/src/ledge.rs`; `crates/view/src/swim.rs`; `crates/view/src/wade.rs`
-- needs: defence-guard-dodge, skeleton-and-ik
 - try: `cargo test -p view`
 
 ### wader-poses
@@ -17,7 +16,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/view/src/waders.rs`; `crates/view/src/brackenmaw.rs`; [animal look and motion standard](../../world/playbook/animal-look-and-motion.md)
-- needs: lakestilts, brackenmaw, skeleton-and-ik
 - try: `cargo run -p view --example wader_poses`, `--example brackenmaw_poses`
 
 ### camera-rig
@@ -26,7 +24,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; squeezes through the broken-ground slot are OWED
 - lives: `crates/view/src/camera.rs`; `crates/view/src/camcheck.rs`; [camera history](../engine/camera.md)
-- needs: aiming, terrain-queries, world-shift-rule, camera-eye
 - try: `cargo run -p view --example camcheck`
 
 ### fight-hud
@@ -35,7 +32,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; creature bars are in health-bars
 - lives: `crates/game/src/hud.rs`; `crates/game/src/tiles.rs`; `crates/view/src/hud.rs`; [screen code map](../code/game/screen.md); [hud README](../../world/hud/README.md); [damage "!" numbers](../../world/numbers/special-hits.md); [offer 13](../../world/systems/offer-13.md); [offer 11](../../world/systems/offer-11.md)
-- needs: move-tables, world-snapshot, reading-face
+- consists of: crosshair-drawn, health-bars
 - try: any fight
 
 ### crosshair-drawn
@@ -44,7 +41,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/crosshair.rs`
-- needs: aiming
 - try: any fight
 
 ### reading-face
@@ -53,7 +49,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/typeface.rs`; `crates/game/assets/fonts/`
-- needs: 
 - try: any screen with words
 
 ### voice-on-screen
@@ -62,7 +57,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/voice.rs`; [voice README](../../world/voice/README.md); [offer 10](../../world/systems/offer-10.md)
-- needs: underfall-summit-camp, reading-face
 - try: `./scripts/cargo.sh run --release -p game -- --novice`
 
 ### tutorial-panel
@@ -71,7 +65,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/tutorial.rs`; [tutorials design](../../design/tutorials.md)
-- needs: tutorial-halls
 - try: the class halls from the front door (not verified)
 
 ### course-hud-and-targets
@@ -80,7 +73,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/course_hud.rs`; `crates/game/src/course_hint.rs`; `crates/game/src/course_signs.rs`; `crates/game/src/targets.rs`; `crates/game/src/records.rs`
-- needs: challenge-course-tables, reading-face, one-platform-rule
 - try: a class course from the front door
 
 ### front-door-screens
@@ -89,7 +81,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/front.rs`; `crates/game/src/menu.rs`; `crates/game/src/picker.rs`; [front door](../../world/front-door/README.md); [built](../../world/front-door/built/README.md)
-- needs: reading-face, player-settings, trophies-and-cairns, online-play, versus-stages
 - try: launch the game with no flag
 
 ### trophies-and-cairns
@@ -98,7 +89,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/trophies.rs`; `crates/game/src/cairns.rs`; [world design](../../design/world.md)
-- needs: one-platform-rule
 - try: not verified
 
 ### captain-gesture
@@ -107,7 +97,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (drawn only, renderer-side)
 - lives: `crates/game/src/camp/captain.rs`; `crates/game/src/camp.rs`
-- needs: harrowgate-camp
 
 ### veteran-class-shows
 - is: A newcomer who walks up to one of the camp's veterans sees that class's signature move once, bigger than anything a Recruit can do, so they want it. Could support any 'this is what you could become' showcase in the camp.
@@ -115,4 +104,3 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (drawn only, renderer-side)
 - lives: `crates/game/src/camp/show.rs`; `crates/game/src/camp.rs`
-- needs: harrowgate-camp

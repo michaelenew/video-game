@@ -8,5 +8,4 @@ Entries of kind `place` for the camp's shelf course; format in [the catalogue](R
 - kind: place
 - state: OWED; only two tests exist and the tables are not written
 - lives: [camp shelf plan](../../design/plans/camp-shelf.md) (sections 2 and 3: place and tables); [owner's words](../intent/first-hour-length.md)
-- needs: harrowgate, harrowgate-training-yard, movement-envelope, bulwark-not-a-mover-rule
 - try: `./scripts/test-all.py -p sim --only span_gap,recruit_jump`
