@@ -1,0 +1,63 @@
+REPORT
+
+Note: the slot only accepted `start underfall novice`. I did not finish a hard fight. The only fight was a small one against a crawler. The big creature fights (the brackenmaw killing a lakestilt) happened far from me.
+
+1. What I did, in order
+   frame 0: Started. I woke among wagon splinters with a hurt Maren beside me. A brackenmaw was 90 m away, and lakestilts were standing far off.
+   frame 200-212: Walked to the wagon. Took a wheelwright's maul. The boiled jerkin (25% of each hit turned) went on before the maul.
+   frame 395-427: Walked to the mail coat (50% of each hit turned) and took it, which set the jerkin down. `take` refused at 3 m and worked once I stood on top of it. I never found any salves. `gear` read salves 0/2 the whole time.
+   frame 427-4027: `go waterfall`, about 3600 frames. Maren said the stones beside the waterfall are the only way out. On the way I saw the brackenmaw lunge at a lakestilt (f1428) and kill a young one (f1500). The herd bolted (f1619).
+   frame 6582-9393: Climbed the glowing slabs beside the waterfall. Each slab rises by itself after I stand on it, and the game says so with "the ground under you is rising". I alternated `climb waterfall` and `step 12s`.
+   frame 10137-11207: The climb stopped. `climb lid hole` and `go lid hole` both refused ("up in the roof"). I went to a slab by coordinates (`go -8 559`, swimming), waited, and it lifted me to y 152.
+   frame 11471-12131: Used `climb -23 542`, then `climb waterfall` again. The last slab lifted me to y 190 and the scene changed. There was open sky, a camp, and five named figures (Shadow Reaver, Elementalist, Blood mage, Dual mage, Relief captain).
+   frame 12402-12929: Fought a crawler (b15, 59 hp) with the maul. I landed two hits. It wound up an inflate and I dodged back. Then I landed two more and killed it at frame 12929.
+   frame 13199: `do auto b7` ended "stuck: no way on from here".
+   frame 13503-13564: Went back to the figures. The Relief captain said "You've earned a hunter's kit" and "Pick a hunter." I walked to the Champion and pressed `take` twice (the game asks you to confirm). I became the Champion. The Novice's maul, coat and salves were left behind.
+   frame 13564-13991: `kit` showed lmb Sword, mmb Hammer, rmb Spear, and dodge. I arrived at the training teacher.
+   frame 13992-16259: Sword course. Most targets broke with `do attack`. The high ones needed `raw jump+lmb 20`. Course complete at 16259.
+   frame 16260-17047: Spear course. I thrust with `raw rmb 25` after `look at <target>`. The high target only worked with `raw jump 15 ; raw rmb 5` (the air spear wound up). Done at 17047.
+   frame 17048-17564: The combined course (sword, sword, hammer, then spear). I got both sword hits in with `raw lmb 3; step 14`. The hammer post kept resetting ("rocks on its pin") before I could land it. I gave up on it.
+   frame 19967-20869: `go 90 0` spent 40 s inside the fenced course yard and got nowhere. `take previous` x3 put me back at camp (-62,24).
+   frame 20845-27259: Explored on foot. Two `go` calls stopped with "unseen" until I did `look round`. One wandered for 60 s and left me in a green bowl. `go down` got me out. I saw the camp and a big mountain from across the water.
+   frame 27447-29334: Walked back to camp.
+   frame 29334-31734: `watch 40s`. Nothing moved.
+   frame 32522-36087: Tried dodge, crouch-walk, jump onto the tower base, a hammer slam, a spear thrust and a sword swing on open ground. I then stood idle until t=36087.
+
+2. The moments
+   Arrival: I expected a quick fight or a chase. frame 0 gave me a big green landscape, a hurt NPC, a wagon, and a brackenmaw far off that did not come for me.
+   First sight: frame 0. A huge grey waterfall cliff ahead, lakestilts far off, and glowing crystals. At frame 1428-1619 I watched the brackenmaw lunge at a lakestilt, kill it, and the herd bolt 53-65 m to my left. It looked like a film shot. I was only a watcher.
+   First fight: frame 12402-12929. A crawler came at me on the camp plateau and I killed it with the maul. I got hit 0 times (hp stayed 1000). The big win was dodging its inflate windup at frame 12857. It was small, not cinematic.
+   First death: did not die. hp stayed 1000/1000 the whole session.
+
+3. Where I was lost, bored or stuck
+   frame 427-4027 and 12-second waits: long walks and waits with no danger. About 40% of the session was walking or waiting for slabs.
+   frame 7249, 8116, 10113: the climb said "steps end here" on a slab. I only learned to `step 12s` and re-`climb` because the text says "the ground under you is rising". I worked that out from the events.
+   frame 10137-10283: `climb lid hole` refused. I got through by `go`ing to a slab by coordinates, which swam through deep water.
+   frame 17048-17564: combined training course. The hammer post kept resetting and I could not see why.
+   frame 19967-20845: `go 90 0` from the yard did nothing useful for 40 s. `go` from inside the course yard is blocked.
+   frame 27259: stuck in a bowl. I used `go down`.
+   frame 20845, 23659: `go` said "unseen" twice. `look round` fixed it.
+
+3b. Where I was when I stopped
+   frame 36087: standing idle at (8.4, 0.6) in the training yard, as the Champion at full hp. Nothing left I wanted to do: it was "session time has run out" plus "nothing dangerous to fight". I had not tried: fighting b7 (the 5 m crawler), the brackenmaw up close, the lakestilt herd, or reaching Harrowgate. What stopped me: the bot stopped me at b7 ("no way on"), and camp had no creatures.
+
+4. I wish I could ...
+   - Find salves. `gear` says 0/2 and nothing showed where to get any.
+   - Know what the hammer course wants. "rocks on its pin" appeared with no explanation and the counter reset to 3.
+   - Do the air spear/sword on the high targets without the fiddly `raw jump 15 ; raw rmb 5` timing.
+   - Walk out of the training yard. `go` did not say the fence was in the way.
+   - See the brackenmaw fight up close instead of from 60 m.
+   - Skip the waterfall waiting. `step 12s` between each slab felt dead.
+   - Have `look at Champion` work on the named figures.
+   - Have a way to see the pictures. The images came from `eye` automatically but the camera was behind the figure and low, so high targets were often just sky.
+
+5. It would be cool if ...
+   - The slab rising had a visible or audible rumble and a "stand here" prompt.
+   - A brackenmaw chase or lunge actually happened while I climbed, so the climb was a set piece.
+   - The hunters' camp had a creature that tested the new class.
+
+6. Would I go on?
+   Partly. The slab climb up the waterfall and the camp reveal were good, and the Champion's three weapons look fun. But nothing attacked me for 36000 frames except one small crawler, and the training courses' fiddly timing put me off. I would go on to Harrowgate to see the next job, and to find out if the brackenmaw fights back.
+
+7. Answers at pauses
+   No pauses asked a question.

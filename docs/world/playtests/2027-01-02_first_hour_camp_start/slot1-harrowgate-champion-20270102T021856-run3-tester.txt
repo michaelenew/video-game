@@ -1,0 +1,63 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Sent `help`, then `start harrowgate champion`. I arrived at camp at (-62,24) with a "little creature" (the morph) following. A teacher's marker was at (-27.5,-8.5).
+   frame 430: `do goto` walked me to the teacher marker. `task` said "not in a hall". `take` said nothing was in reach.
+   frame 454-599: `look round` showed cliffs all round. Tried `raw w+lmb`, a dodge (invulnerable 11f), and a hop (rose 4 m).
+   frame 867: Went back to the teacher and used `use`. It put me on the sword course (5 targets, c0-c4).
+   frame 1371-1829: `do attack c0` twice stopped with "stuck: no damage to c0". The target was hanging about 7 m overhead and I was looking at the sky.
+   frame 1921: Killed c1. Then c2 (frame 2012) and c4 (frame 2995, by jump+lmb with the look raised to 60 deg).
+   frame 3122-3643: Spent many tries on the high target c3. Jump+lmb only reached about y4-6.5.
+   frame 4229: `take` moved me to the hammer course (13 targets). `do attack` there used the sword and could not kill the high c3. The hammer is on mmb, not lmb.
+   frame 4982: `take previous` returned to the sword course.
+   frame 6979-10228: Walked east to a green hill (y8.8-17). Climbed it and got a view back over the camp (frame 7714). A hop at the top ran off the edge and dropped me 7.7 m. Walked back to camp.
+   frame 7829: `feed 1` fed the morph a gnats quill. It grew a knob and "blows cost you less for 45 s". The buff ran out at about frame 10500.
+   frame 10648-11802: Walked south through a narrow rock passage. It was a dead end with walls.
+   frame 12417-16650: Walked north, swam a shallow pool, and climbed a ridge (y16, frame 13875). A steep wall blocked me at frame 15115; running into it for 600 frames did nothing. Went east along the ridge.
+   frame 17880: `raw rmb` changed the weapon to a spear (repel). `raw lmb` changed it back to the sword.
+   frame 19889-23447: Returned to the course. Killed c2, c4, c1 and c0 with jump+lmb. For c3 I climbed a grey block with the climb bot (y3), jumped (frame 23398), then swung again in the air. Killed c3 at frame 23447. "Course complete", sword 0 left.
+   frame 23448: `take` started the hammer course again. Killed c0 with jump+mmb (frame 23563). Killed c1, c2 and c4 with mmb. Each hammer hit made a ground shockwave ring (frames 23628, 23781, 24049).
+   frame 24886: Hopped at a brown wall at the east edge and it was too high to clear.
+   frame 25795-27609: Crossed fences and walked the camp's west side. `take previous` put me back at the sword course.
+   frame 29529: Hopped over a wall at the camp's east corner.
+   frame 31049: Reached dressed stone (a built structure) and grabbed an edge, hanging by my hands (frame 31393). Turning to face the ledge pulled me up (frame 31548).
+   frame 32261-36115: Climbed a teal-grey slope for the rest of the session, about 1100 frames on the last leg. Stopped at t=36115.
+
+2. The moments
+   Arrival: I expected a camp with something to fight. Got a flat canyon camp and a teacher offering a practice course (frame 430), with the creature following me. No enemies appeared in the whole session.
+   First sight: Grey cliffs up to about 190 m surrounding the camp, a green hill with brown posts, and wagons (frame 0, frame 454).
+   First fight: There was no fight, only course targets. I expected to hit them with a sword. I killed c1 at frame 1921 ("you killed c1 target").
+   First death: did not die. HP stayed 1000/1000 all session.
+
+3. Where I was lost, bored or stuck
+   frame 1371-3643: High targets hung about 7-8 m up. `do attack` kept swinging and reported "stuck: no damage", because the bot looks at the sky and cannot jump. I tried jump+lmb, raising the look, and waiting. c3 took until frame 23447 to kill.
+   frame 4960: The hammer stage showed "middle button lit" but `do attack` only used the sword. I found mmb by guessing at frame 4981.
+   frame 4981: `take previous` twice returned me to the sword course, not to camp (frames 4982, 27610). I could not tell where "camp" was.
+   frame 7804, 15115, 17850: Hill climbs ended on steep walls. "hop ... missed" (frame 7804) and a run into a wall for 600 frames (frame 15735) did nothing.
+   frame 8535: Could not get up a grey slope wall. The climb bot said it was done at 0 m.
+   frame 15135: `climb` refused points I had not looked at ("has not been on your screen"). I had to `look round` or point the look at the spot first.
+   frame 10648: I wandered a dead-end rock passage for about 1000 frames.
+
+3b. Where I was when I stopped, and why
+   frame 36115: holding w+jump up a teal-grey slope ridge at (87.7,84.1), y7. It was "something else": I had reached the 10-minute mark of game time (t=36115 matches 10:01) and stopped there. I had already passed the hundred-command mark.
+   I still wanted to try: the 9 remaining hammer targets (I only killed 5 of 13), the dressed-stone structure at frame 31049 (I never got inside), the spear on targets, and the "falling water" heard far behind-left at frame 27634. Nothing in the game stopped me. I simply stopped at the session minimum.
+
+4. I wish I could ...
+   - Tell the bot to jump and look up to hit an overhead target (frame 1371). `do attack c0` should handle targets above me.
+   - See a list of all course targets with their heights at once (frame 891). Only `look round` showed targets, and only the ones in view.
+   - Have `obs` show where the hammer-course targets are (frame 24073). I did not know where the other 8 were.
+   - Know in advance which button each weapon uses (frame 4960). The "left/middle button lit" hint on targets helped only after I read it.
+   - Have a way back to camp (frame 27610).
+   - Know what the big brown cubes hanging in the air were, and why a kill leaves a "gnats quill" pickup (frame 1921).
+
+5. It would be cool if ...
+   - The course showed the target height or how to reach it, for example a sign or a lit path.
+   - There was something to fight in the camp after the tutorial. I walked about 35000 frames and saw no creature and no enemy, only targets.
+   - The hammer shockwave (frame 23628) had some effect on the world, such as breaking something.
+   - Feeding the morph (frame 7829) was explained. I only tried `feed 1` because the text said "It eyes your pack".
+
+6. Would I go on?
+   Partly. The movement and the weapon courses held me: jump+swing, the hammer ring, and hanging by the edge and pulling up (frame 31393). But I wandered a lot in empty terrain for lack of anything to aim at. I would go on only if there were creatures, or a reason to climb the stone structure at frame 31049.
+
+7. Answers at pauses
+   The game asked no questions at a pause.

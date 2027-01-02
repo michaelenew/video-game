@@ -1,0 +1,62 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Sent `help`. A first `start underfall recruit` was refused (this slot plays only `start underfall novice`), so I sent that. Started as a Recruit by a wrecked wagon. The hurt Maren lay nearby, and a brackenmaw (m0) was 90 m off.
+   frame 200: `take` failed (nothing in reach). The wagon was not a valid `go` target, so I used `do goto -34 34`. Its loot list showed jerkin, maul, spear and mail coat.
+   frame 322-323: Walked to and took the boiled jerkin and the wheelwright's maul. `take` only says "on the next frame", and the gear showed after a 1-frame step. Maren said the stones beside the waterfall go all the way up.
+   frame 3923-5942: `go waterfall`. Passed a lakestilt herd. The brackenmaw lunged at a lakestilt and killed a young one (f1218-1287). `go` stopped on "unseen", so I used `look round`.
+   frame 6312-6580: Reached the waterfall base and used `climb` up the stepping stones (y5). The slab rose 12.5 m/s by itself to y46 (f6904).
+   frame 7317-8641: More steps, then a gap. I hopped with `hop run 3m` (f7801) onto a glowing slab, which rose to y102.
+   frame 9069-10403: Several more slabs. I hopped twice with `hop` (f10014, f10403) and rode a lift to y152.
+   frame 11657-12161: Climbed to y190 above the waterfall and saw open sky for the first time.
+   frame 12416: `go waterfall` arrived at the top of the fall. Score showed 3:26 in the Underfall.
+   frame 14840-20840: Walked across the bare rock surface with `go`: 127,844, then 200,900, then the mountain. I passed crawlers and saw a lid hole and a course.
+   frame 23872: `fight b28` (the two-legged creature) ended "target gone". The Relief captain spoke: "You climbed up beside the falls?", "Where's the rest of your column?" (f23872). The Recruit answered, "Maren was bleeding. I left her on the ledge above the wreck." Then "Rope crew, down by the falls. Take a litter." (f24016) and "You've earned a hunter's kit." (f26873).
+   frame 23936-24056: Tried lmb (maul swing), dodge, crouch and rmb on the spot.
+   frame 26873: Arrived at the mountain foot. `climb mountain` found no steps.
+   frame 27187-27234: Met b25 (six-legged), b14 (four-legged, 9 m) and b26. b14's spew windup came, and I dodged the swallow and hurl windups. First hit on me: -60 from b14's spew (hp 940).
+   frame 27868-31194: Fought b25 with `fight`/`do attack` and the maul. Blows of 16 each (f27868, 27928, 28146, 30818, 30914, 31009, 31103) and the kill at f31194.
+   frame 31194-32263: `go course` led to a 37 m drop edge at y191.
+   frame 32353-32759: Held jump off the edge. I ended on a slab at y157. Walking off an edge got me "caught" each time, with no fall damage.
+   frame 34052-34772: Rode a lift back up to y190. Six humans then stood in view: Shadow Reaver, Elementalist, Blood mage, Dual mage, Relief captain and a Champion.
+   frame 35023: `go -49 574` arrived 3 m from the Relief captain. The Dual mage said, "Light and dark, aimed at myself. I dodge my own spells onto them." (f35203)
+   frame 35572-35848: Fought crawler b15. Got hit -36 (legstab) and -15 (inflate); hp 889. Killed it at f35848.
+   frame 36448: Watched idle. Ended at about 10:07 of session time and about 110 commands.
+
+2. The moments
+   Arrival: (f0) I expected a tutorial. I got a wreck, a hurt officer, and the order "Recruit! Arm yourself." The scene is huge: a waterfall 570 m away and a roof overhead.
+   First sight: (f0) A brackenmaw at 90 m, lakestilts, and the pale waterfall pillar. A screen showing a huge cave with a far waterfall.
+   First fight: (f27234) I expected to walk into a swing. The four-legged b14 spat from 15 m and hit for -60 while I was fighting b25. I then dodged the swallow at f27355 and the pounce at f28211. The first blow I dealt was at f27868.
+   First death: did not die. My lowest hp was 889/1000.
+
+3. Where I was lost, bored or stuck
+   - f0-200: `take` said nothing near. I had to work out the wagon position from bearing and distance and then `goto`.
+   - f5942: `go waterfall` refused because the route crossed unseen ground. `look round` fixed it.
+   - f7341-10074: The stone steps ended in gaps, and I did not know the slabs with blue glows were lifts. I walked off edges three times ("free air") and was put back. I spent a long time (frames 9430-9750) turning the camera to face the next slab, because `look` turns slowly and `hop at x z` wants world coordinates, not screen ones.
+   - f27419-30443: `fight b25` chased it for about 3000 frames with no blows. The creature kept 2 m away and followed me. Use `do attack` in 10-20 s bursts; that worked.
+   - f32263: `go course` stopped "on the nearest dry ground" 189 m above the course.
+   - f24056: `climb mountain` said 270 m off, go there first. At f26873 it could find no steps on the mountain.
+   - I never worked out the point of the surface. After the captain's lines nothing ended the scenario.
+
+3b. Where I was when I stopped
+   frame 36448: standing at -84,575 on the surface near the Relief captain and the hunter group, beside a dead crawler. Reason: something else. I reached the 10-minute and ~100-command minimums and decided to stop. The game did not end.
+   What I still wanted to do: talk to the captain and the other classes, find out whether Maren gets rescued, and climb the mountain. `take` and `use` did nothing for talking. I found no talk command, and the mountain had no steps. That was the game, not a choice.
+
+4. I wish I could ...
+   - talk to the Relief captain or the classes with a command (I stood 3 m from him at f35023).
+   - tell which slab is a lift before stepping on it (f7341 onward).
+   - `hop at` a place on screen, or `look at` a slab, rather than waiting for slow turns.
+   - see an `ev` line telling me what the "free air" walk-off did (f7521) — a catch or a fall.
+   - know the fight bot's target distance: `fight` stalled at 2 m (f29723).
+   - go back for Maren (f23872 line about leaving her on the ledge).
+
+5. It would be cool if ...
+   - the captain's rescue ("Rope crew, down by the falls. Take a litter.") visibly happened.
+   - the lifts had a marker or sound on approach.
+   - after the climb there were a clear goal marker and a final line saying the scenario is done.
+
+6. Would I go on?
+   Yes. The climb up the waterfall by lift slabs (f6580-12161) was the best part. The fight with dodging windups (f27187-28223) was clear and fair. I would go on to find out what the hunter group and the captain want. I would not go on in the empty surface stretches (f14840-23276), where nothing happened for a long time.
+
+7. Answers at pauses
+   The game asked no question at a pause.

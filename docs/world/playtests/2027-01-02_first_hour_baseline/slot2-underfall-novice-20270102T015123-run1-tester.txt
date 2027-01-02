@@ -1,0 +1,74 @@
+REPORT
+
+1. What I did, in order
+   frame 0: `start underfall novice`. I woke among the wagon splinters as a Recruit. The brackenmaw was 90 m away and Maren lay hurt beside me. A lakestilt herd stood far off and a waterfall was 570 m ahead.
+   frame 0-22: `take` and `take spear` both failed with "nothing within reach". `obs` did not list the loot yet. `look round` gave me the wagon at @-34,34.
+   frame 286: `go -34 34` arrived. Loot lines appeared: boiled jerkin, wheelwright's maul, guard's spear, and a mail coat further off.
+   frame 322: walked to the spear and took it (45 blows). `take` needs one more `step` before `gear` shows it.
+   frame 386: took the mail coat (600 damage of armour).
+   frame 467-492: `go waterfall` refused ("unseen") until I had looked round, turned and stepped at least one frame.
+   frame 1274: on the way the brackenmaw rushed and killed a young lakestilt 40 m ahead across water (f1341). I sent `fight m0`. It kept feeding and I never reached it, so I carried on.
+   frame 1745-1750: found and took a pot of drover's salve (salves 1/2).
+   frame 2763: set `wake new=off`. The "new creature" wakes were stopping every walk.
+   frame 7113: reached the waterfall base after a 4350-frame walk.
+   frame 7436-10937: climbed the waterfall. The pattern was: climb the stone steps, stand on a glowing slab that lifts (6-16 m/s), step off and pull up onto the next slab, repeat. I reached y 190 m at frame 10937.
+   frame 9558-9628: I ran off a slab edge and hung by my hands. `raw w+jump` pulled me up onto a rising slab.
+   frame 11207-11749: on top I met the Relief captain (spoke), Champion, Elementalist, Blood mage, Dual mage and Shadow Reaver. Each said one line about their class and offered it via `take`.
+   frame 11749: chose Shadow Reaver with `take` twice. The Novice gear and salves stay behind, and I was put in the Harrowgate camp with hp 750.
+   frame 12191-13556: did the teacher's practice course: the cut (lmb), the blades (mmb), the shadow (rmb then lmb), a mark-then-cut, and a gauntlet. `do attack <target>` handled most targets.
+   frame 13766-13891: explored the empty camp. Tried dodge, jump, crouch and a hop.
+   frame 16423: walked out of the camp over its low wall into green hills.
+   frame 17201-17525: tried to climb the bowl wall with jump+lmb (gallows, a drive-up). It gave about 5 m, then I slid back. The wall was too steep.
+   frame 18645: swam across a gap, hung from a ledge, pulled up, and reached a river valley.
+   frame 22173: met a pack of four-legged creatures (b65 big, b66/b67/b68 small).
+   frame 22404: first kill, b67. Reave did 23 per hit and the shadow's Reave 2.
+   frame 22900: took a 147 backkick from b65 (hp 750 to 603).
+   frame 23291: killed the big b65 (379 hp). It dropped a quarry plate.
+   frame 23311: took the quarry plate.
+   frame 25360-25361: gave the plate to my hunter at @-91,40. He said "That's a kill. The country's yours."
+   frame 27358-27680: killed b66 and b68.
+   frame 29504-31114: ran to the west and north edges of the map. Both were sheer walls.
+   frame 31034-31114: tried tumble (mmb+jump) and plunge (look down, lmb in the air).
+   frame 32614-34414: long runs along the rim, mostly walls.
+   frame 36214: watched idle to reach 10:00.
+
+2. The moments
+   Arrival: I expected a quiet tutorial. At frame 0 I got a broken wagon, Maren saying "Arm yourself", and a brackenmaw 90 m off. The Brackenmaw was calm and busy with the herd.
+   First sight: the waterfall and grey cliff wall that fill the view (frame 0), and the top-down view from the waterfall summit at frame 10937. The summit looked out on sky and grey rock towers. The six class-givers stood there.
+   First fight: frame 22404. I expected a pack of small four-legged creatures. The big one's charge showed an amber floor line, which I dodged sideways. Its backkick then hit me for -147 at frame 22900, the first damage I took. I killed it at frame 23291.
+   First death: did not die. Lowest hp was 603/750.
+
+3. Where I was lost, bored or stuck
+   frame 0-467: `take` gave "nothing within reach" until I was within 3 m, and `take` only works on pieces `obs` lists.
+   The salves and the second pot never showed up as `loot` after the first pickup, though gold beams stood near the wagon. I gave up looking.
+   frame 467-492: `go waterfall` said "unseen" until I turned with `look`, spent frames, and tried again. A `look` does nothing until time passes.
+   frame 467-7113: the walk to the waterfall was very long. It kept waking on "new" creatures until I turned that off at 2763.
+   frame 7436-10457: `climb waterfall` stopped at each slab ("as high as the steps go"). I had to work out by myself that the glowing slabs lift me.
+   frame 9429: `climb` returned done with 0 steps. I had to step off by hand with raw keys.
+   frame 13844-14371: `go 100 60` refused because a 2.9 m step lay nearby. `go 150 0` was "unseen". I walked out of the camp with raw keys.
+   frame 16447-18045: the basin rim was bored and stuck. I tried jumps and gallows on the steep slope and only slid back.
+   frame 29504-36214: most of the time I ran into map-edge walls.
+   frame 36214: stopped here because the 10 minutes were reached.
+
+3b. Where I was when I stopped
+   frame 36214: standing at @-252,150 against a wall in the basin, after a 30 s idle watch. It was the session time requirement, not anything in the game ending.
+   What I still wanted to do: find the "Bring back what you find" follow-up, check the lakestilt herd and brackenmaw again, and use the mail coat and the other Novice gear. The class change stripped that gear, and I did not see it coming. I also wanted to get out of the basin. What stopped me was just that I decided to stop. Nothing in the game stopped me.
+
+4. I wish I could ...
+   - see `loot` in `obs` for pots and pieces lying on the ground near the wagon (frame 467, I wanted the second salve).
+   - be told up front that the glowing slabs lift me (frame 7436). The first "steps end here" message felt like a dead end.
+   - be told before `take` confirmation that the Novice's gear is lost (frame 11749).
+   - skip the walk to the waterfall (frame 1274-7113). It was very long.
+   - find out what the marker, the hunter and "Bring back what you find" lead to after frame 25361.
+
+5. It would be cool if
+   - the gold beams near the wagon had names in `obs`.
+   - `climb` could step off a slab edge onto the next slab by itself (frame 9429).
+   - there were a way out of the bowl.
+   - the Brackenmaw could be fought as a Novice with the spear (I tried at frame 1274 but it never came close).
+
+6. Would I go on?
+   Yes, a little. The waterfall climb with rising slabs was a good moment (frame 10937), and the fight with the charging four-legged creature was a real one. It asked me to dodge and press, and I did take a hit (-147, frame 22900) and then won. I would go on to see what the hunter's "bring back what you find" leads to. The long empty walks and the walls at the map edge would make me stop soon.
+
+7. Answers at pauses
+   No pauses asked a question.
