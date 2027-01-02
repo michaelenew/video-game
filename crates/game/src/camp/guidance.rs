@@ -1,9 +1,9 @@
 //! The training yard and the camp's hunters are places to approach. Only the
 //! interaction within reach earns a key prompt. Nothing follows the camera.
-//! The way to the first hunt is not said: it is a run of lit stakes planted
-//! along the road's own line, out to a banner on the saddle's crest
-//! (`World::harrow_hunt_way`). They are things in the world, occluded like any
-//! other; the hollow lozenges they replaced are at commit `b36e0533b`.
+//! The way to the first hunt is not said: it is a run of lights along the
+//! road's own line, out to the saddle's crest (`World::harrow_hunt_way`), in
+//! one of two looks chosen by `WAY_LOOK` (the owner is choosing): lit stakes
+//! with lanterns and a crest banner, or amber lozenges with a crest diamond.
 use bevy::{
     pbr::{NotShadowCaster, NotShadowReceiver},
     prelude::*,
@@ -16,7 +16,29 @@ use sim::{World, breed::world::FirstHunt as Hunt, harrow::way::LIGHTS};
 
 const BOARD_OFFSET_CM: i32 = 120;
 
-/// The lit stakes, then the banner on the crest.
+/// The two looks of the lit way to the hunt. Same points, same pool.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum WayLook {
+    /// Lit stakes with lanterns, and a banner on the crest.
+    Stakes,
+    /// Amber lozenges along the way, and a hollow diamond on the crest.
+    Lozenges,
+}
+
+/// **The one switch between the two looks** (default: stakes). Development
+/// can try the other without a build: `--way lozenges`, or `?way=lozenges`.
+pub(crate) const WAY_LOOK: WayLook = WayLook::Stakes;
+
+/// The look in force: the constant, unless a run asked for the other.
+pub(crate) fn look() -> WayLook {
+    match crate::platform::value("--way") {
+        Some(v) if v.eq_ignore_ascii_case("lozenges") => WayLook::Lozenges,
+        Some(v) if v.eq_ignore_ascii_case("stakes") => WayLook::Stakes,
+        _ => WAY_LOOK,
+    }
+}
+
+/// The lights, then one more: the banner on the crest (stakes only).
 pub(super) const SLOTS: usize = LIGHTS + 1;
 
 pub(super) fn teacher(w: &World) -> Vec3 {
@@ -180,9 +202,38 @@ pub(super) fn spawn(
             }
         })
         .id();
-    // The lit way: twenty pooled stakes and the crest's banner, each a root
-    // on the ground that the way scales, leans and lifts as one. Built in
-    // metres at height one: a stake, a lantern, a cap and the pool of light.
+    let way = match look() {
+        WayLook::Stakes => spawn_stakes(commands, meshes, materials, &amber, &gold),
+        WayLook::Lozenges => {
+            // One pooled lozenge of light, stood on the ground.
+            let light = meshes.add(Sphere::new(1.0).mesh().uv(8, 5));
+            std::array::from_fn(|i| {
+                (i < LIGHTS).then(|| {
+                    commands
+                        .spawn((
+                            Mesh3d(light.clone()),
+                            MeshMaterial3d(amber.clone()),
+                            Visibility::Hidden,
+                            NotShadowCaster,
+                        ))
+                        .id()
+                })
+            })
+        }
+    };
+    ([Some(yard), Some(hunt)], way)
+}
+
+/// The lit way as stakes: twenty pooled stakes and the crest's banner, each a root
+/// on the ground that the way scales, leans and lifts as one. Built in
+/// metres at height one: a stake, a lantern, a cap and the pool of light.
+fn spawn_stakes(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+    amber: &Handle<StandardMaterial>,
+    gold: &Handle<StandardMaterial>,
+) -> [Option<Entity>; SLOTS] {
     let stake = meshes.add(Cylinder::new(0.028, 1.0));
     let lamp = meshes.add(Cuboid::new(0.24, 0.36, 0.24));
     let cap = meshes.add(Cone {
@@ -199,7 +250,7 @@ pub(super) fn spawn(
         alpha_mode: AlphaMode::Add,
         ..default()
     });
-    let way = std::array::from_fn(|i| {
+    std::array::from_fn(|i| {
         let root = commands
             .spawn((Transform::default(), Visibility::Hidden))
             .id();
@@ -215,10 +266,10 @@ pub(super) fn spawn(
             commands.entity(root).add_child(e);
         };
         part(&stake, &wood, Vec3::Y * 0.5);
-        part(&lamp, &amber, Vec3::Y * 1.10);
+        part(&lamp, amber, Vec3::Y * 1.10);
         part(&cap, &iron, Vec3::Y * 1.31);
         if i == LIGHTS {
-            part(&flag, &gold, Vec3::new(0.44, 0.78, 0.0));
+            part(&flag, gold, Vec3::new(0.44, 0.78, 0.0));
         }
         let e = commands
             .spawn((
@@ -231,11 +282,14 @@ pub(super) fn spawn(
             .id();
         commands.entity(root).add_child(e);
         Some(root)
-    });
-    ([Some(yard), Some(hunt)], way)
+    })
 }
 
 pub(super) fn signals(w: &World, me: usize) -> [Option<Transform>; 2] {
+    signals_in(look(), w, me)
+}
+
+fn signals_in(look: WayLook, w: &World, me: usize) -> [Option<Transform>; 2] {
     if !field(w, me) {
         return [None, None];
     }
@@ -288,9 +342,15 @@ pub(super) fn signals(w: &World, me: usize) -> [Option<Transform>; 2] {
                     mark.scale *= 1.5 * ((range - 16.) / 4.).min(1.);
                     mark
                 })
+            } else if look == WayLook::Lozenges && player.x > crest.x {
+                // The lozenge look ends in a gold diamond, far off big enough
+                // to stand out of the land at the road's end.
+                let mut mark = marker(crate::fx3(crest), 2.65);
+                let away = (crate::fx3(crest) - crate::fx3(player)).xz().length();
+                mark.scale *= 1. + ((away - 45.) / 40.).clamp(0., 2.5);
+                Some(mark)
             } else {
-                // The lit way ends on the crest in a banner (`way`), not in
-                // a diamond.
+                // The stake look ends on the crest in a banner (`way`).
                 None
             }
         }
@@ -357,9 +417,16 @@ fn planted(at: Vec3, tall: f32, frame: u32, beat: f32) -> Transform {
 /// trees and hills hide them. Quiet: a slow warm flicker and nothing flashes.
 /// Not there in a fight or past the crest.
 pub(super) fn way(w: &World, me: usize) -> [Option<Transform>; SLOTS] {
+    way_in(look(), w, me)
+}
+
+fn way_in(look: WayLook, w: &World, me: usize) -> [Option<Transform>; SLOTS] {
     let mut out = [None; SLOTS];
     if !field(w, me) || fighting(w, me) {
         return out;
+    }
+    if look == WayLook::Lozenges {
+        return lozenges(w, me, out);
     }
     let player = crate::fx3(w.players[me].pos);
     for (i, (slot, at)) in out.iter_mut().zip(w.harrow_hunt_way(me)).enumerate() {
@@ -376,6 +443,38 @@ pub(super) fn way(w: &World, me: usize) -> [Option<Transform>; SLOTS] {
         let away = (crest - player).xz().length();
         let tall = 4.0 + 4.0 * ((away - 40.) / 120.).clamp(0., 1.);
         out[LIGHTS] = Some(planted(crest, tall, w.frame, 0.));
+    }
+    out
+}
+
+/// **The lit way, as lozenges**: each light of `World::harrow_hunt_way` as a
+/// tall amber lozenge on the ground. Bigger the further the seat is from it, so
+/// it reads at forty metres and more, and bigger toward the crest. Quiet: a
+/// slow swell runs out along it, and nothing flashes.
+fn lozenges(
+    w: &World,
+    me: usize,
+    mut out: [Option<Transform>; SLOTS],
+) -> [Option<Transform>; SLOTS] {
+    let lit = w.harrow_hunt_way(me);
+    let count = lit.iter().flatten().count().max(2) as f32;
+    let player = crate::fx3(w.players[me].pos);
+    for (i, (slot, at)) in out.iter_mut().zip(lit).enumerate() {
+        let Some(at) = at else {
+            continue;
+        };
+        let at = crate::fx3(at);
+        let far = (at - player).xz().length().min(80.);
+        let toward = i as f32 / (count - 1.);
+        let swell = 0.5 + 0.5 * (w.frame as f32 / 40. - 0.45 * i as f32).sin();
+        let r = (0.13 + 0.011 * far) * (0.7 + 0.45 * toward) * (0.88 + 0.12 * swell);
+        *slot = Some(
+            Transform::from_translation(at + Vec3::Y * (0.35 + 2.2 * r)).with_scale(Vec3::new(
+                r,
+                2.2 * r,
+                r,
+            )),
+        );
     }
     out
 }
@@ -432,10 +531,14 @@ mod tests {
         let mut w = arrival(Hunt::HarrowLaid);
         assert!(signals(&w, 0)[0].is_some());
         assert!(
-            way(&w, 0)[LIGHTS].is_some(),
+            way_in(WayLook::Stakes, &w, 0)[LIGHTS].is_some(),
             "the crest banner ends the way"
         );
-        assert!(signals(&w, 0)[1].is_none(), "no diamond on the crest");
+        assert!(signals_in(WayLook::Stakes, &w, 0)[1].is_none());
+        assert!(
+            way_in(WayLook::Lozenges, &w, 0)[LIGHTS].is_none(),
+            "lozenges have no banner"
+        );
         assert_eq!(prompt(&w, 0), None);
         let t = sim::harrow::TEACHER;
         w.players[0].pos = sim::V3::new(sim::arena::cm(t.x), sim::Fx::ZERO, sim::arena::cm(t.z))
@@ -458,29 +561,57 @@ mod tests {
         w.players[0].pos = sim::V3::new(p.x, w.terrain().ground_under(p), p.z);
     }
 
+    const LOOKS: [WayLook; 2] = [WayLook::Stakes, WayLook::Lozenges];
+
+    /// Lights drawn, over both looks: zero only if neither draws any.
     fn lit(w: &World) -> usize {
-        way(w, 0).iter().flatten().count()
+        LOOKS
+            .iter()
+            .map(|&look| way_in(look, w, 0).iter().flatten().count())
+            .sum()
     }
 
     #[test]
-    fn the_way_is_lit_from_the_arrival_and_the_fire_and_ends_at_the_crest_banner() {
+    fn the_way_is_lit_from_the_arrival_and_the_fire_and_ends_at_the_crest() {
         let mut w = arrival(Hunt::HarrowLaid);
         w.advance([Input::default()]);
         let crest = crate::fx3(w.harrow_saddle()).xz();
-        for spot in [sim::harrow::ARRIVAL, sim::harrow::BY_FIRE] {
-            stand(&mut w, spot);
-            assert!(lit(&w) >= 12, "{spot:?}: {}", lit(&w));
-            let lights = way(&w, 0);
-            // The stakes are taller the further they are, and the banner on
-            // the crest is the tallest of all.
-            let stakes: Vec<_> = lights[..LIGHTS].iter().flatten().collect();
-            assert!(stakes.first().unwrap().scale.y < stakes.last().unwrap().scale.y);
-            assert!(lights.iter().flatten().all(|t| t.scale.is_finite()));
-            let banner = lights[LIGHTS].unwrap();
-            assert!((banner.translation.xz() - crest).length() < 0.01);
-            assert!(stakes.iter().all(|t| t.scale.y < banner.scale.y));
-            assert!(signals(&w, 0)[1].is_none());
-            assert!(signals(&w, 0)[0].is_some(), "the yard's own marker stays");
+        for look in LOOKS {
+            for spot in [sim::harrow::ARRIVAL, sim::harrow::BY_FIRE] {
+                stand(&mut w, spot);
+                let lights = way_in(look, &w, 0);
+                let lit = lights.iter().flatten().count();
+                assert!(lit >= 12, "{look:?} {spot:?}: {lit}");
+                assert!(lights.iter().flatten().all(|t| t.scale.is_finite()));
+                let first = lights.iter().flatten().next().unwrap();
+                let last = lights[..LIGHTS].iter().flatten().last().unwrap();
+                assert!(first.scale.y > 0.0 && last.scale.y > 0.0);
+                assert!(
+                    signals_in(look, &w, 0)[0].is_some(),
+                    "the yard's marker stays"
+                );
+                match look {
+                    WayLook::Stakes => {
+                        // Taller the further they are; the banner is the tallest.
+                        assert!(first.scale.y < last.scale.y);
+                        let banner = lights[LIGHTS].unwrap();
+                        assert!((banner.translation.xz() - crest).length() < 0.01);
+                        assert!(
+                            lights[..LIGHTS]
+                                .iter()
+                                .flatten()
+                                .all(|t| t.scale.y < banner.scale.y)
+                        );
+                        assert!(signals_in(look, &w, 0)[1].is_none());
+                    }
+                    WayLook::Lozenges => {
+                        // The one hunt marker stands at the crest.
+                        assert!(lights[LIGHTS].is_none());
+                        let mark = signals_in(look, &w, 0)[1].unwrap();
+                        assert!((mark.translation.xz() - crest).length() < 0.01);
+                    }
+                }
+            }
         }
     }
 
