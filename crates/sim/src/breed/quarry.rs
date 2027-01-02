@@ -1642,6 +1642,24 @@ pub(crate) fn pass_to(l: &mut Live, root: V3) {
     tail.keep(l);
 }
 
+/// **A fighter at its root, the pit's clock only** (`crate::underfall::clock`):
+/// a blow down does not reach the ground by its root (its plates there are
+/// not blows), so a fighter standing on it would be safe for ever. If it is
+/// looming with `him` within `within` of its root it dives instead, to come up
+/// under him with the burst's own warning. `true` if it did.
+pub(crate) fn dive_under(l: &mut Live, him: V3, within: Fx) -> bool {
+    let mut tail = Tail::of(l);
+    let far = wide_flat_dist(l.pos(), him);
+    if tail.now.doing != Doing::Loom || far > within {
+        return false;
+    }
+    tail.turn_to(Doing::Dive);
+    tail.now.far = far;
+    tail.keep(l);
+    l.struck = 0;
+    true
+}
+
 // Solo standoffs are 1..=40. A convoy also meets an undiscovered
 // quarry, but must never restart as a solo ambush.
 const CONVOY: u8 = u8::MAX;

@@ -755,6 +755,144 @@ fn fairness_more_policies() {
         "(hp left, blows): walking at it {toward_it:?}; across its line {crossing:?}; into the lake and swimming {swim:?}; dodging at the face {dodging:?}"
     );
     assert!(dodging.0 > 0, "dodging at the face: {dodging:?}");
+    assert!(
+        toward_it.1 > 0,
+        "walking at it, then on its root: {toward_it:?}"
+    );
+    assert_eq!(swim.1, 0, "into the lake: {swim:?}");
+}
+
+/// **Nobody lives on its root** (the owner: "a real danger if you wait too
+/// long"). Its blows are laid from plate `PLATES/3`, 6.7 m off its root, and
+/// never nearer than 13 m, so a Recruit who walked up and stood on the root
+/// took nothing for ever. Looming with somebody within `clock::ROOT` of it, it
+/// dives and comes up under them, warned (`quarry_warns`) and dodgeable.
+/// Returns (hp left out of 1000, frames the Recruit was first hurt at).
+fn on_the_root(
+    mut w: World,
+    secs: u32,
+    policy: &dyn Fn(&World, u32) -> Input,
+) -> (i32, Option<u32>) {
+    let mut first = None;
+    for n in 0..60 * secs {
+        let hp = w.players[0].health;
+        let input = policy(&w, n);
+        w.advance([input]);
+        if w.players[0].health < hp && first.is_none() {
+            first = Some(n);
+        }
+        if fell(hp, &w) {
+            return (0, first.or(Some(n)));
+        }
+    }
+    (w.players[0].health, first)
+}
+
+/// Walk at the root and then stand on it; `None` never leaves.
+fn hugs(w: &World, _n: u32) -> Input {
+    let (me, root) = (w.players[0].pos, w.bred.live[0].pos());
+    if wide_flat_dist(me, root) > Fx::ratio(1, 2) {
+        Input::aimed(Input::W, toward(me, root))
+    } else {
+        Input::aimed(0, 0)
+    }
+}
+
+#[test]
+fn nobody_lives_on_its_root() {
+    // Walking straight at it, then standing on it.
+    let (hp, first) = on_the_root(hunted(60), 40, &hugs);
+    let arrives = {
+        let mut w = hunted(60);
+        let mut n = 0;
+        while wide_flat_dist(w.players[0].pos, w.bred.live[0].pos()) > Fx::ratio(1, 2) && n < 3600 {
+            let i = hugs(&w, n);
+            w.advance([i]);
+            n += 1;
+        }
+        n
+    };
+    println!("hugging the root: hp {hp}, arrived at {arrives}, first hurt at {first:?}");
+    let first = first.expect("standing on its root is not safe");
+    assert!(hp < 1000);
+    assert!(
+        first <= arrives + 6 * 60 + 60,
+        "hurt at {first}, arrived at {arrives}"
+    );
+}
+
+/// Somebody who sees the burst's warning and walks off takes nothing from it:
+/// stands on the root until the quarry has dived, then steps out 6 m on the
+/// first warning frame.
+#[test]
+fn leaving_on_the_warning_takes_nothing() {
+    let mut w = hunted(60);
+    let mut left = false;
+    let mut warned = 0;
+    let mut hurt = false;
+    for n in 0..60 * 40 {
+        let hp = w.players[0].health;
+        let t = Tail::of(&w.bred.live[0]);
+        let (me, root) = (w.players[0].pos, w.bred.live[0].pos());
+        let near = wide_flat_dist(me, root);
+        let i = if t.doing() == Doing::Burst {
+            warned += 1;
+            // Walk straight away from the root.
+            Input::aimed(Input::S, toward(me, root))
+        } else if near > Fx::ratio(1, 2) && !left {
+            Input::aimed(Input::W, toward(me, root))
+        } else {
+            left = true;
+            Input::aimed(0, 0)
+        };
+        let bursting = t.doing() == Doing::Burst;
+        w.advance([i]);
+        hurt |= bursting && w.players[0].health < hp;
+        let _ = n;
+    }
+    println!("leaving on the warning: bursts seen for {warned} frames, hurt {hurt}");
+    assert!(warned > 0, "it never came up under them");
+    assert!(!hurt, "a Recruit who stepped out on the warning was hit");
+}
+
+/// The lake swimmer: the quarry on the west shore, the Recruit swimming east
+/// across the deep water. Printed, not judged beyond "it never stands on a
+/// root": the swim never goes near its root.
+#[test]
+fn the_swimmer_and_the_root() {
+    let mut lake = world();
+    lake.players[0].pos = at_map(&lake, -100, 420);
+    lake.bred.live[0] = quarry::born(at_map(&lake, -160, 420), 7, 1);
+    let east = at_map(&lake, 60, 420);
+    let mut w = lake;
+    let mut blows = 0;
+    let mut kinds = std::collections::BTreeMap::new();
+    for n in 0..60 * 75 {
+        let hp = w.players[0].health;
+        let i = Input::aimed(Input::W | Input::SHIFT, toward(w.players[0].pos, east));
+        w.advance([i]);
+        blows += (w.players[0].health < hp) as u32;
+        let t = Tail::of(&w.bred.live[0]);
+        *kinds.entry(format!("{:?}", t.doing())).or_insert(0u32) += 1;
+        if n % 300 == 0 || (blows > 0 && w.players[0].health < hp) {
+            println!(
+                "hp {} t={}s me=({:.0},{:.0}) root=({:.0},{:.0}) {:?} d={:.0}",
+                w.players[0].health,
+                n / 60,
+                metres(w.players[0].pos.x),
+                metres(w.players[0].pos.z),
+                metres(w.bred.live[0].pos().x),
+                metres(w.bred.live[0].pos().z),
+                t.doing(),
+                metres(wide_flat_dist(w.players[0].pos, w.bred.live[0].pos()))
+            );
+        }
+    }
+    println!("swimmer: blows {blows}, states {kinds:?}");
+    // Not the root's hole: he is never within `ROOT` of it. He is 15 to 18 m
+    // off a root on the bank 3 m above him, and is not reached (open, reported
+    // in docs/context/places/underfall.md).
+    assert!(w.players[0].health > 0);
 }
 
 // ---------------------------------------------------------------------------

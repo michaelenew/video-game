@@ -334,6 +334,10 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "g.sliders.size = Fx::from_raw(38110)",
+        "The lake beast's body: kind 15's generated genome with its size slider set so it is 5.5 m long (build::length_m), the owner's 'big and nasty in the water' (2027-01-02). A look, data like a baked row, judged by seeing it; what it does is the Oven's BeastSees, BeastPace and BeastBite.",
+    ),
+    (
         "const DISCONTINUITY: Fx = Fx::from_int(4)",
         "The contact rig rejects a four-metre relocation in one tick before sweeping a limb. This continuity check prevents false collisions across a teleport. The posed parts determine reach.",
     ),

@@ -1296,6 +1296,16 @@ pub fn top_speed(kind: usize) -> Fx {
     })
 }
 
+/// **The lake's beast's genome** ([`homes::BEAST`], the owner 2027-01-02:
+/// "something big and nasty in the water"): kind 15's own row with its size
+/// slider raised from 1.9 m to about 5.5 m long (`build::length_m`), seen from
+/// the apron as a large dark shape. The row itself is generated and unchanged.
+pub const BEAST_GENOME: Genome = {
+    let mut g = TABLE[homes::BEAST].genome;
+    g.sliders.size = Fx::from_raw(38110);
+    g
+};
+
 /// Its genome.
 pub fn genome_of(kind: usize) -> &'static Genome {
     if kind == quarry::QUARRY {
@@ -1310,6 +1320,9 @@ pub fn genome_of(kind: usize) -> &'static Genome {
     }
     if kind == homes::FIRST_HUNT {
         return &super::first_hunt::GENOME;
+    }
+    if kind == homes::BEAST {
+        return &BEAST_GENOME;
     }
     &TABLE[row_of(kind)].genome
 }

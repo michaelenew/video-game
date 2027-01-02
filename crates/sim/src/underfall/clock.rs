@@ -82,6 +82,8 @@ pub const RETURN: u32 = 1800;
 /// is let go, metres.
 pub const SPAWN: i32 = 70;
 pub const GONE: i32 = 140;
+/// A fighter this close to its root, looming, is dived under, metres.
+pub const ROOT: i32 = 5;
 /// A record this far from everybody may be put to sleep to make room.
 pub const EVICT: i32 = 100;
 /// The most its root may rise in a frame (about seventy degrees at its
@@ -332,6 +334,22 @@ impl World {
                 self.lay_the_hunt(here, me, origin, seed, seats);
             }
             return;
+        }
+        // **Nobody may live on its root**: its blows do not reach the ground by
+        // it, so a fighter who walks up and stands there is never touched.
+        // Looming, with a fighter within [`ROOT`] of it, it dives and comes
+        // up under them, with the burst's own warning: a Recruit who sees it
+        // and steps out takes nothing. (The first hunt is not the clock's.)
+        if let Some(s) = ours {
+            for i in 0..present {
+                let p = &self.players[i];
+                if p.health > 0
+                    && !here.on_upper(p.pos)
+                    && quarry::dive_under(&mut self.bred.live[s], p.pos, Fx::from_int(ROOT))
+                {
+                    break;
+                }
+            }
         }
         if age < hunt_from() {
             return;

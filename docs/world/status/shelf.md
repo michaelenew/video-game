@@ -36,3 +36,5 @@
 - Engine lead (12-23): a short bred creature cannot be hit by a left click (row 11, 0.38 m tall: 0 damage from every class at 1.2 to 3 m). Likely, not checked: `state.rs`, the `aim::Kind::Swing` arm asks `aim::swing_stands` only when `scene.critters.any()`. Case in shelf-r4/results.md.
 - Systems (12-23): no way to heal on the roof; four walkers asked.
 - Look lead (12-23): bones as bone, the ring's lumps as broken rock, a soft edge to the seep, the southern hunter lost against the pines (shelf-r4/results.md).
+
+- Lake beast (2027-01-02): the near grazer (first animal met on the lid, `shelf/open/fauna.rs` `HOMES[0]`, `MILD`) was kind 15 (1.9 m). Kind 15 is now the Underfall's 5.5 m lake beast (`breed::world::BEAST_GENOME`, global), so the near grazer is kind 18 (a 2.5 m land scavenger, the nearest Medium Land Underfall row that is not a wall clinger or already on the lid; none grazes). Same spot, same `MILD` rule (stands until struck). Its health, attacks and look differ from the filter feeder's; the Shelf tests that click or watch it (`tests/shelf.rs`) were re-run against it. Not seen in the game.

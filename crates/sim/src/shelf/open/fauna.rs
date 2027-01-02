@@ -58,7 +58,7 @@ pub const AMBLE: i32 = 35;
 
 pub const HOMES: [Home; 9] = [
     // By the climb-out: tall enough to hit, and [`MILD`].
-    at("the near grazer", 15, (-75, 580), (5, 1500), FAR),
+    at("the near grazer", 18, (-75, 580), (5, 1500), FAR),
     // The great grazer, six metres tall.
     at("the tall grazer", 28, (-92, 522), (9, 3600), FAR),
     // What guards the great bones toward the mountain, and comes for you.
@@ -79,7 +79,11 @@ pub const HOMES: [Home; 9] = [
 ];
 
 /// **The kind that starts no fight**, the first animal met: it stands until it
-/// is struck, and then fights back. It is a filter feeder, but its fear gene is
+/// is struck, and then fights back. It was kind 15 (1.9 m) until 2027-01-02,
+/// when 15 became the Underfall's 5.5 m lake beast (`breed::beast`), so it is
+/// now kind 18 (2.5 m, a land scavenger, the nearest Medium Land body of the
+/// Underfall's rows to 1.9 m that is not a wall clinger or already on the lid; none
+/// of them grazes). It used to be a filter feeder, whose fear gene is
 /// `Fight` and what a kind eats is nothing its mind is told, so it rushed
 /// whoever moved near it (three walkers of three, 2026-12-23). The one
 /// of its kind on the basin's floor still does, and so do the other feeders
