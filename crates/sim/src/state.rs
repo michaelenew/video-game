@@ -15109,8 +15109,11 @@ fn hash_player(h: &mut Fnv, p: &Player) {
     if p.becoming != 0 {
         h.write_u32(0x6265_6300 | p.becoming as u32);
     }
-    // Only while a rest is under way or lately taken, so no other hash moves.
-    if p.rest != 0 || p.rested != 0 || p.bruised != 0 {
+    // Only while a rest is under way or lately taken, so no other hash moves:
+    // `bruised` is set by any wound in any arena, so it alone must not
+    // open this (it is in the snapshot regardless; it is a pure function of
+    // the hits taken, so a peer cannot drift on it without drifting on health).
+    if p.rest != 0 || p.rested != 0 {
         h.write_u32(0x7265_7300 | p.rested as u32);
         h.write_u32(p.rest as u32 | (p.bruised as u32) << 8);
     }
