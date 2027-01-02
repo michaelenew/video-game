@@ -24,12 +24,6 @@ pub(crate) use sim::wreck::{Camp, hurt_enough};
 
 fn say(b: Broke) -> String {
     match b {
-        Broke::Weapon(Weapon::Spear) => {
-            "the spear's shaft splinters in your hands; you are bare-handed".into()
-        }
-        Broke::Weapon(Weapon::Maul) => {
-            "the maul's head works loose and flies off; you are bare-handed".into()
-        }
         Broke::Armour(Armour::Jerkin) => "the jerkin splits at the seams and falls off".into(),
         Broke::Armour(Armour::Mail) => "the mail coat's rings pop; you shrug it off".into(),
     }
@@ -62,14 +56,10 @@ fn armour_word(kit: Carry) -> &'static str {
 /// What a piece does, in the Oven's numbers, before it is taken.
 fn does(p: Piece) -> String {
     match p {
-        Piece::Weapon(Weapon::Spear) => format!(
-            "lmb becomes a spear, reach 3.4 m, ~{} landed blows then it splinters",
-            t::salvage_spear_blows()
-        ),
-        Piece::Weapon(Weapon::Maul) => format!(
-            "lmb becomes a maul, heavy three-hit string, ~{} landed blows then it comes apart",
-            t::salvage_maul_blows()
-        ),
+        Piece::Weapon(Weapon::Spear) => "lmb becomes a spear, reach 3.4 m; it never breaks".into(),
+        Piece::Weapon(Weapon::Maul) => {
+            "lmb becomes a maul, heavy three-hit string; it never breaks".into()
+        }
         Piece::Armour(Armour::Jerkin) => format!(
             "turns {}% of every hit, ~{} damage then it splits; no dodge cost",
             t::salvage_jerkin_soak(),
@@ -149,11 +139,7 @@ impl Session {
                 at,
                 match n {
                     Note::Broke(b) => say(b),
-                    Note::Cracked if screen => "your weapon has cracked".into(),
                     Note::Turned { .. } if screen => "your armour takes part of the blow".into(),
-                    Note::Cracked => {
-                        "your weapon is cracked: about 5 more blows and it is gone".into()
-                    }
                     Note::Turned { back, of } => {
                         format!("your armour turns {back} of the {of} that would have landed")
                     }
@@ -528,14 +514,10 @@ impl Session {
                 kit.salves()
             );
         }
-        let (w, a) = kit.left();
-        let weapon = match (kit.weapon(), w) {
-            (Some(Weapon::Spear), Some(l)) => {
-                format!("guard's spear on lmb (~{l} blows left; reach 3.4 m)")
-            }
-            (Some(Weapon::Maul), Some(l)) => {
-                format!("wheelwright's maul on lmb (~{l} blows left; heavy, slow)")
-            }
+        let a = kit.armour_left();
+        let weapon = match kit.weapon() {
+            Some(Weapon::Spear) => "guard's spear on lmb (whole; reach 3.4 m)".to_string(),
+            Some(Weapon::Maul) => "wheelwright's maul on lmb (whole; heavy, slow)".to_string(),
             _ => format!(
                 "bare hands on lmb (one swing a {:.1}s)",
                 t::salvage_hand_rest() as f32 / 60.0
@@ -607,13 +589,13 @@ impl Session {
                 kit.salves()
             );
         }
-        let (w, a) = kit.left();
-        let weapon = match (kit.weapon(), w) {
-            (Some(k), Some(l)) => format!(
-                "{} {l} blows left",
+        let a = kit.armour_left();
+        let weapon = match kit.weapon() {
+            Some(k) => format!(
+                "{} (whole)",
                 if k == Weapon::Spear { "spear" } else { "maul" }
             ),
-            _ => "bare hands".to_string(),
+            None => "bare hands".to_string(),
         };
         let armour = match (kit.armour(), a) {
             (Some(k), Some(l)) => format!(

@@ -73,20 +73,19 @@ fn bare_hands_are_slow_and_a_weapon_is_not() {
 }
 
 #[test]
-fn a_weapon_wears_by_blows_that_land_not_by_swings() {
+fn a_weapon_never_breaks_however_many_blows_land() {
     let mut c = Carry::NONE;
     c.take(Piece::Weapon(Weapon::Maul)).unwrap();
     for _ in 0..1000 {
         assert_eq!(c.press(Input::LEFT), Input::MIDDLE);
     }
     assert_eq!(c.weapon(), Some(Weapon::Maul), "whiffs cost nothing");
-    let mut broke = None;
-    for _ in 0..t::salvage_maul_blows() {
-        broke = broke.or(c.landed_blow());
+    // The owner, 2027-01-02: "No breaking weapons, ever."
+    for _ in 0..1000 {
+        c.landed_blow();
     }
-    assert_eq!(broke, Some(Broke::Weapon(Weapon::Maul)));
-    assert_eq!(c.weapon(), None);
-    assert_eq!(c, Carry::NONE.kept_through_death(), "bare hands again");
+    assert_eq!(c.weapon(), Some(Weapon::Maul), "it is whole");
+    assert_eq!(c.kept_through_death().weapon(), Some(Weapon::Maul));
 }
 
 #[test]
@@ -731,32 +730,18 @@ fn a_fight_in_armour_with_mends_replays_and_rolls_back() {
     assert_eq!(e, c);
 }
 
-/// **Does the spear's wear go with the Recruit to Harrowgate?** (the fights
-/// lead's question, 2027-01-02.) The road to the camp and a wake after defeat
-/// both keep the kit through `kept_through_death` (`World::stand_on_camp_road`),
-/// so: yes. Blows landed at the Underfall are still counted at the first
-/// hunt, a spear that broke there is still gone, and a Recruit who never took
-/// one arrives with bare hands (the poke).
+/// **The spear goes to Harrowgate whole** (the owner, 2027-01-02: "No breaking
+/// weapons, ever."): `stand_on_camp_road` keeps the kit through
+/// `kept_through_death`, and no count of blows landed breaks it. A Recruit who
+/// never took one arrives with bare hands (the poke); nothing is given.
 #[test]
-fn the_spears_wear_goes_to_the_first_hunt_and_an_empty_hand_stays_empty() {
+fn the_spear_goes_to_the_first_hunt_whole_and_an_empty_hand_stays_empty() {
     let mut c = Carry::NONE;
     c.take(Piece::Weapon(Weapon::Spear)).unwrap();
-    let blows = t::salvage_spear_blows();
-    for _ in 0..blows - 5 {
-        assert_eq!(c.landed_blow(), None);
+    for _ in 0..500 {
+        c.landed_blow();
     }
-    let there = c.kept_through_death();
-    assert_eq!(there.weapon(), Some(Weapon::Spear), "it is carried");
-    assert_eq!(there, c, "and so is its wear: {} of {blows}", blows - 5);
-    let mut broke = None;
-    let mut left = 0;
-    let mut there = there;
-    while broke.is_none() {
-        broke = there.landed_blow();
-        left += 1;
-    }
-    assert_eq!(left, 5, "five blows are all it has left at Harrowgate");
-    assert_eq!(there.weapon(), None);
+    assert_eq!(c.kept_through_death().weapon(), Some(Weapon::Spear));
     assert_eq!(
         Carry::NONE.kept_through_death().weapon(),
         None,

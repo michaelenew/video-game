@@ -7107,14 +7107,6 @@ pub fn slope_round() -> bool {
 pub fn salvage_hand_rest() -> i32 {
     oven::scalar(Scalar::SalvageHandRest)
 }
-/// Blows that land before a looted spear's shaft splinters.
-pub fn salvage_spear_blows() -> i32 {
-    oven::scalar(Scalar::SalvageSpearBlows)
-}
-/// Blows that land before a looted maul's head works loose.
-pub fn salvage_maul_blows() -> i32 {
-    oven::scalar(Scalar::SalvageMaulBlows)
-}
 /// Percent of every hit a jerkin turns.
 pub fn salvage_jerkin_soak() -> i32 {
     oven::scalar(Scalar::SalvageJerkinSoak)
