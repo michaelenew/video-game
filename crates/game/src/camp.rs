@@ -107,7 +107,7 @@ pub struct Camp {
     fire: Option<Entity>,
     plate: Option<Entity>,
     guides: [Option<Entity>; 2],
-    trail: [Option<Entity>; guidance::SPARKS],
+    way: [Option<Entity>; sim::harrow::way::LIGHTS],
     roots: [Option<Entity>; PEOPLE],
     joints: [Option<[Entity; JOINT_COUNT]>; PEOPLE],
     /// The ground under each and under the fire, map metres, once asked.
@@ -233,7 +233,7 @@ pub fn spawn(
         .spawn((Transform::default(), Visibility::Hidden))
         .id();
     here.fire = Some(fire);
-    (here.guides, here.trail) = guidance::spawn(&mut commands, &mut meshes, &mut materials);
+    (here.guides, here.way) = guidance::spawn(&mut commands, &mut meshes, &mut materials);
     // One loose scute with a warm broken edge. It belongs to the kill,
     // independently of the fire and the model's asynchronously loaded skin.
     let scute = meshes.add(Sphere::new(0.60).mesh().ico(1).unwrap());
@@ -565,7 +565,6 @@ fn grounds(w: &sim::World) -> [f32; PEOPLE + 1] {
 #[allow(clippy::too_many_arguments, clippy::type_complexity)] // a Bevy system
 pub fn update(
     sim: Res<crate::Sim>,
-    voice: Res<crate::voice::Voice>,
     storey: Res<crate::storey::Storey>,
     time: Res<Time>,
     mut here: ResMut<Camp>,
@@ -580,16 +579,13 @@ pub fn update(
     let field = sim.cur.harrow_hunt_laid() && sim.cur.standing_course().is_none();
     let shown = field || (sim.camp.is_some() && sim::underfall::is(sim.cur.arena) && storey.bowl());
     let me = sim.local_player();
-    let signals = guidance::signals(&sim.cur, me, voice.invited());
-    let gesture = guidance::gesture(&sim.cur, me, voice.gesture(sim.cur.frame), signals[1]);
-    let trail = gesture
-        .as_ref()
-        .map_or([None; guidance::SPARKS], |g| g.trail);
+    let signals = guidance::signals(&sim.cur, me);
+    let way = guidance::way(&sim.cur, me);
     for (id, signal) in here
         .guides
         .into_iter()
         .zip(signals)
-        .chain(here.trail.into_iter().zip(trail))
+        .chain(here.way.into_iter().zip(way))
     {
         let Some(id) = id else {
             continue;

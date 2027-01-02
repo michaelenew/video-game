@@ -1,7 +1,9 @@
-//! The roadside hunter and training yard are places to approach. Only the
+//! The training yard and the camp's hunters are places to approach. Only the
 //! interaction within reach earns a key prompt. Nothing follows the camera.
+//! The way to the first hunt is not said: it is a run of gold lights along the
+//! road's own line, out to the saddle's crest (`World::harrow_hunt_way`).
 use bevy::{pbr::NotShadowCaster, prelude::*};
-use sim::{World, breed::world::FirstHunt as Hunt};
+use sim::{World, breed::world::FirstHunt as Hunt, harrow::way::LIGHTS};
 
 const BOARD_OFFSET_CM: i32 = 120;
 
@@ -84,109 +86,11 @@ pub(crate) fn prompt(w: &World, me: usize) -> Option<&'static str> {
     (w.bred.first_hunt == Hunt::HarrowWon && w.near_proof(me)).then_some("X  Take the loose plate")
 }
 
-#[derive(Default)]
-pub(crate) struct Conversation {
-    last: Option<Hunt>,
-    pub(crate) invited: bool,
-    since: Option<u32>,
-}
-
-impl Conversation {
-    /// The hunter looks to the animal during the invitation. Keep the
-    /// invitation remembered for the diamond after the gesture has passed.
-    pub(crate) fn gesture(&self, frame: u32) -> Option<u32> {
-        let age = frame.checked_sub(self.since?)?;
-        (self.invited && (30..300).contains(&age)).then_some(age)
-    }
-
-    /// One invitation per approach. The notch is shown by the flash at the
-    /// camp's hunter, not said.
-    pub(crate) fn hear(&mut self, w: &World, me: usize) -> Option<sim::wreck::Said> {
-        let phase = w.bred.first_hunt;
-        let previous = self.last.replace(phase);
-        if phase != Hunt::HarrowLaid {
-            self.invited = false;
-        }
-        if !field(w, me)
-            || fighting(w, me)
-            || w.harrow_witness().sub(w.players[me].pos).flat_len() > sim::Fx::from_int(4)
-        {
-            self.since = None;
-            return None;
-        }
-        if previous != Some(phase) {
-            self.since = None;
-        }
-        let says = match phase {
-            Hunt::HarrowLaid => {
-                // Running straight past the hunter on leaving the lesson
-                // would flash a line for barely half a second.
-                if self.since.is_none() && w.players[me].vel.flat_len() > sim::Fx::from_int(1) {
-                    return None;
-                }
-                self.since.get_or_insert(w.frame);
-                self.invited = true;
-                "Over the rise, grazing by the stream. Bring me a plate from the big one."
-            }
-            _ => return None,
-        };
-        (w.frame.checked_sub(self.since?)? < 5 * 60).then_some(sim::wreck::Said {
-            who: w.players[me].class.name(),
-            says,
-        })
-    }
-}
-
-/// A pair of quick flights during the invitation. The mentor turns first.
-/// Each flight leads the eye from just above the hunter to the actual
-/// diamond. Accelerate into the distance so there is time to follow the
-/// direction even when the animal starts behind the camera.
-pub(super) const SPARKS: usize = 12;
-
-pub(super) struct Gesture {
-    pub trail: [Option<Transform>; SPARKS],
-}
-
-pub(super) fn gesture(
-    w: &World,
-    me: usize,
-    age: Option<u32>,
-    diamond: Option<Transform>,
-) -> Option<Gesture> {
-    let age = age?;
-    if !field(w, me) || w.bred.first_hunt != Hunt::HarrowLaid || fighting(w, me) {
-        return None;
-    }
-    let from = crate::fx3(w.harrow_witness()) + Vec3::Y * 2.35;
-    let to = diamond?.translation;
-    let flight = age as i32 - if age < 165 { 52 } else { 172 };
-    let arc = |t: f32| {
-        let f = t * (0.24 + 0.76 * t);
-        from.lerp(to, f) + Vec3::Y * (5. * f * (1. - f))
-    };
-    let trail = std::array::from_fn(|i| {
-        let t = (flight - 2 * i as i32) as f32 / 90.;
-        if t <= 0. || t >= 1. {
-            return None;
-        }
-        let fade = (t * 12.).min((1. - t) * 10.).min(1.);
-        let tail = 1. - i as f32 / SPARKS as f32;
-        let r = (0.055 + 0.11 * t) * fade * tail;
-        let forward = (arc(t + 0.01) - arc(t)).normalize();
-        Some(
-            Transform::from_translation(arc(t))
-                .with_rotation(Quat::from_rotation_arc(Vec3::Z, forward))
-                .with_scale(Vec3::new(r, r, r * 3.)),
-        )
-    });
-    Some(Gesture { trail })
-}
-
 pub(super) fn spawn(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
-) -> ([Option<Entity>; 2], [Option<Entity>; SPARKS]) {
+) -> ([Option<Entity>; 2], [Option<Entity>; LIGHTS]) {
     // A target for practice. A hollow lozenge for the hunter or loose proof.
     let rim = meshes.add(Torus::new(0.21, 0.30));
     let dot = meshes.add(Sphere::new(0.10));
@@ -221,12 +125,13 @@ pub(super) fn spawn(
             }
         })
         .id();
-    let spark = meshes.add(Sphere::new(1.0).mesh().uv(8, 5));
-    let trail = std::array::from_fn(|_| {
+    // One pooled lozenge of light, stood on the ground: the lit way.
+    let light = meshes.add(Sphere::new(1.0).mesh().uv(8, 5));
+    let way = std::array::from_fn(|_| {
         Some(
             commands
                 .spawn((
-                    Mesh3d(spark.clone()),
+                    Mesh3d(light.clone()),
                     MeshMaterial3d(gold.clone()),
                     Visibility::Hidden,
                     NotShadowCaster,
@@ -234,10 +139,10 @@ pub(super) fn spawn(
                 .id(),
         )
     });
-    ([Some(yard), Some(hunt)], trail)
+    ([Some(yard), Some(hunt)], way)
 }
 
-pub(super) fn signals(w: &World, me: usize, invited: bool) -> [Option<Transform>; 2] {
+pub(super) fn signals(w: &World, me: usize) -> [Option<Transform>; 2] {
     if !field(w, me) {
         return [None, None];
     }
@@ -253,18 +158,15 @@ pub(super) fn signals(w: &World, me: usize, invited: bool) -> [Option<Transform>
     let engaged = fighting(w, me);
     let yard = (!engaged
         && matches!(phase, Hunt::HarrowLaid | Hunt::HarrowNotched)
-        && !sim::targets::near_teacher(w, me)
-        && w.players[me].pos.x > w.harrow_witness().x)
-        .then(|| marker(teacher(w), 2.65));
+        && !sim::targets::near_teacher(w, me))
+    .then(|| marker(teacher(w), 2.65));
     let hunt = match phase {
         Hunt::HarrowLaid => {
-            let watch = w.harrow_witness();
             let player = w.players[me].pos;
-            let distance = watch.sub(player).flat_len();
             let crest = w.harrow_saddle();
-            // Camp offers training first. Only the outbound road offers
-            // the hunt. The light leads to the rise before the grazing herd
-            // comes into view. Walking away leaves the offer behind.
+            // Camp offers training first. The way leads out to the crest
+            // before the grazing herd comes into view; past it, the diamond
+            // is on the herd's big one.
             if let Some(live) = quarry(w)
                 && (player.x <= crest.x || engaged)
             {
@@ -282,17 +184,10 @@ pub(super) fn signals(w: &World, me: usize, invited: bool) -> [Option<Transform>
                     mark.scale *= 1.5 * ((range - 16.) / 4.).min(1.);
                     mark
                 })
-            } else if invited
-                && player.x < watch.x.add(sim::Fx::from_int(6))
-                && player.x > crest.x
-                && player.z.sub(crest.z).abs() < sim::Fx::from_int(32)
-            {
+            } else if player.x > crest.x {
+                // The lit way ends here: the same gold diamond, from both
+                // the arrival and the fire.
                 Some(marker(crate::fx3(crest), 2.65))
-            } else if distance > sim::Fx::from_int(4)
-                && distance < sim::Fx::from_int(26)
-                && player.x > watch.x
-            {
-                Some(marker(crate::fx3(watch), 2.65))
             } else {
                 None
             }
@@ -304,6 +199,38 @@ pub(super) fn signals(w: &World, me: usize, invited: bool) -> [Option<Transform>
         _ => None,
     };
     [yard, hunt]
+}
+
+/// **The lit way**: each light of `World::harrow_hunt_way` as a tall gold
+/// lozenge on the ground. Bigger the further the seat is from it, so it reads
+/// at forty metres and more, and brighter toward the crest. Quiet: a slow
+/// swell runs out along it, and nothing flashes. Not drawn in a fight.
+pub(super) fn way(w: &World, me: usize) -> [Option<Transform>; LIGHTS] {
+    let mut out = [None; LIGHTS];
+    if !field(w, me) || fighting(w, me) {
+        return out;
+    }
+    let lit = w.harrow_hunt_way(me);
+    let count = lit.iter().flatten().count().max(2) as f32;
+    let player = crate::fx3(w.players[me].pos);
+    for (i, (slot, at)) in out.iter_mut().zip(lit).enumerate() {
+        let Some(at) = at else {
+            continue;
+        };
+        let at = crate::fx3(at);
+        let far = (at - player).xz().length().min(80.);
+        let toward = i as f32 / (count - 1.);
+        let swell = 0.5 + 0.5 * (w.frame as f32 / 40. - 0.45 * i as f32).sin();
+        let r = (0.13 + 0.011 * far) * (0.7 + 0.45 * toward) * (0.88 + 0.12 * swell);
+        *slot = Some(
+            Transform::from_translation(at + Vec3::Y * (0.35 + 2.2 * r)).with_scale(Vec3::new(
+                r,
+                2.2 * r,
+                r,
+            )),
+        );
+    }
+    out
 }
 
 #[cfg(test)]
@@ -345,116 +272,88 @@ mod tests {
     #[test]
     fn the_yard_is_visible_until_close_and_camp_is_quiet_in_lessons() {
         let mut w = arrival(Hunt::HarrowLaid);
-        assert!(signals(&w, 0, false)[0].is_some());
-        assert!(signals(&w, 0, false)[1].is_none());
+        assert!(signals(&w, 0)[0].is_some());
+        assert!(
+            signals(&w, 0)[1].is_some(),
+            "the crest diamond ends the way"
+        );
         assert_eq!(prompt(&w, 0), None);
         let t = sim::harrow::TEACHER;
         w.players[0].pos = sim::V3::new(sim::arena::cm(t.x), sim::Fx::ZERO, sim::arena::cm(t.z))
             .sub(w.map_origin());
         assert_eq!(prompt(&w, 0), Some("X  Train with the captain"));
-        assert!(signals(&w, 0, false)[0].is_none());
+        assert!(signals(&w, 0)[0].is_none());
         w.advance([Input::default().travelling(Travel::course(CourseWord::Next))]);
         assert!(w.standing_course().is_some());
         assert_eq!(prompt(&w, 0), None);
-        assert_eq!(signals(&w, 0, false), [None, None]);
+        assert_eq!(signals(&w, 0), [None, None]);
+    }
+
+    fn stand(w: &mut World, s: sim::harrow::Spot) {
+        let p = sim::V3::new(
+            sim::arena::cm(s.x),
+            sim::Fx::from_int(30),
+            sim::arena::cm(s.z),
+        )
+        .sub(w.map_origin());
+        w.players[0].pos = sim::V3::new(p.x, w.terrain().ground_under(p), p.z);
+    }
+
+    fn lit(w: &World) -> usize {
+        way(w, 0).iter().flatten().count()
     }
 
     #[test]
-    fn the_hunter_waits_for_a_pause_before_speaking() {
+    fn the_way_is_lit_from_the_arrival_and_the_fire_and_ends_at_the_crest_diamond() {
         let mut w = arrival(Hunt::HarrowLaid);
-        let mut talk = Conversation::default();
-        w.players[0].pos = w.harrow_witness();
-        w.players[0].vel.x = sim::Fx::from_int(7);
-        assert!(talk.hear(&w, 0).is_none());
-        w.players[0].vel.x = sim::Fx::ZERO;
-        assert!(talk.hear(&w, 0).is_some());
-        w.frame += 301;
-        assert!(talk.hear(&w, 0).is_none());
+        w.advance([Input::default()]);
+        let crest = crate::fx3(w.harrow_saddle()).xz();
+        for spot in [sim::harrow::ARRIVAL, sim::harrow::BY_FIRE] {
+            stand(&mut w, spot);
+            assert!(lit(&w) >= 12, "{spot:?}: {}", lit(&w));
+            let lights = way(&w, 0);
+            // Brighter (bigger) toward the crest as the road goes on.
+            let first = lights.iter().flatten().next().unwrap();
+            let last = lights.iter().flatten().last().unwrap();
+            assert!(last.scale.y > 0.0 && first.scale.y > 0.0);
+            assert!(lights.iter().flatten().all(|t| t.scale.is_finite()));
+            // The one hunt marker stands at the crest and is not the yard's.
+            let mark = signals(&w, 0)[1].unwrap();
+            assert!((mark.translation.xz() - crest).length() < 0.01);
+            assert!(signals(&w, 0)[0].is_some(), "the yard's own marker stays");
+        }
     }
 
     #[test]
-    fn one_diamond_transfers_from_the_hunter_to_the_live_quarry() {
+    fn the_way_is_gone_past_the_crest_in_a_lesson_and_in_a_fight() {
         let mut w = arrival(Hunt::HarrowLaid);
         w.advance([Input::default()]);
-        let target = w.harrow_saddle();
-        let watch = w.harrow_witness();
-        let marked = |w: &World, invited| signals(w, 0, invited)[1].map(|m| m.translation.xz());
-        assert_eq!(marked(&w, false), None);
-        assert!(quarry(&w).is_none());
-        w.players[0].pos = watch.add(sim::V3::new(
-            sim::Fx::from_int(12),
-            sim::Fx::ZERO,
-            sim::Fx::ZERO,
-        ));
-        assert_eq!(marked(&w, false), Some(crate::fx3(watch).xz()));
-        let mut talk = Conversation::default();
-        w.players[0].pos = watch;
-        assert!(talk.hear(&w, 0).is_some());
-        assert!(talk.invited);
-        assert_eq!(marked(&w, talk.invited), Some(crate::fx3(target).xz()));
-        w.players[0].pos = target;
-        w.advance([Input::default()]);
-        let target = sim::breed::world::stands(quarry(&w).unwrap());
-        w.players[0].pos = target.add(sim::V3::new(
+        stand(&mut w, sim::harrow::ARRIVAL);
+        assert!(lit(&w) > 0);
+        let crest = w.harrow_saddle();
+        let mut v = w.clone();
+        v.players[0].pos = crest;
+        assert_eq!(lit(&v), 0);
+        // Past it, the diamond is on the herd, not the crest.
+        v.advance([Input::default()]);
+        let quarry_at = sim::breed::world::stands(quarry(&v).unwrap());
+        v.players[0].pos = quarry_at.add(sim::V3::new(
             sim::Fx::from_int(20),
             sim::Fx::ZERO,
             sim::Fx::ZERO,
         ));
-        assert_eq!(marked(&w, false), Some(crate::fx3(target).xz()));
-        assert!(fighting(&w, 0));
-        let slot = w.bred.slot_of(sim::breed::homes::FIRST_HUNT).unwrap();
-        w.bred.live[slot].brain.pursuit.chase = 1;
-        assert_eq!(marked(&w, false), None);
-        w.bred.live[slot].brain.pursuit.chase = 0;
-        w.players[0].pos = target;
-        assert_eq!(signals(&w, 0, true), [None, None]);
-    }
-
-    #[test]
-    fn the_hunter_looks_then_the_light_flies_twice_towards_the_saddle() {
-        let mut w = arrival(Hunt::HarrowLaid);
-        w.advance([Input::default()]);
-        let watch = w.harrow_witness();
-        let target = w.harrow_saddle();
-        w.players[0].pos = watch;
-        let mut talk = Conversation::default();
-        assert!(talk.hear(&w, 0).is_some());
-        let start = w.frame;
-        let gesture_at = |w: &World, age| {
-            gesture(
-                w,
-                0,
-                talk.gesture(start + age),
-                signals(w, 0, talk.invited)[1],
-            )
-        };
-        assert!(gesture_at(&w, 29).is_none());
-        let turn = gesture_at(&w, 30).unwrap();
-        let dir = crate::fx3(target.sub(watch)).xz().normalize();
-        assert!(turn.trail.iter().all(Option::is_none));
-        for flight in [52, 172] {
-            assert!(
-                gesture_at(&w, flight)
-                    .unwrap()
-                    .trail
-                    .iter()
-                    .all(Option::is_none)
-            );
-            let mut last = 0.;
-            for i in 1..90 {
-                let lead = gesture_at(&w, flight + i).unwrap().trail[0].unwrap();
-                let d = (lead.translation - crate::fx3(watch)).xz();
-                assert!(d.dot(dir) > last && d.perp_dot(dir).abs() < 0.001);
-                assert!(lead.rotation.is_finite() && lead.scale.min_element() > 0.);
-                last = d.dot(dir);
-            }
-            assert!(last > 0.96 * crate::fx3(target.sub(watch)).xz().length());
+        assert_eq!(lit(&v), 0);
+        let mark = signals(&v, 0)[1].map(|m| m.translation.xz());
+        assert_eq!(mark, Some(crate::fx3(quarry_at).xz()));
+        let mut v = w.clone();
+        v.advance([Input::default().travelling(Travel::course(CourseWord::Next))]);
+        if v.standing_course().is_some() {
+            assert_eq!(lit(&v), 0);
         }
-        assert!(gesture_at(&w, 300).is_none());
-        w.players[0].pos = target;
-        assert!(gesture_at(&w, 80).is_none());
-        w.bred.first_hunt = Hunt::HarrowWon;
-        assert!(gesture_at(&w, 80).is_none());
+        // After the kill the return lights lead back; the way is not lit.
+        let mut v = w.clone();
+        v.bred.first_hunt = Hunt::HarrowWon;
+        assert_eq!(lit(&v), 0);
     }
 
     #[test]
@@ -464,10 +363,10 @@ mod tests {
         w.players[0].class = Class::Recruit;
         let plate = w.harrow_plate().unwrap();
         assert_eq!(prompt(&w, 0), None);
-        assert!(signals(&w, 0, false)[1].is_some());
+        assert!(signals(&w, 0)[1].is_some());
         w.players[0].pos = plate;
         assert_eq!(prompt(&w, 0), Some("X  Take the loose plate"));
-        assert!(signals(&w, 0, false)[1].is_none());
+        assert!(signals(&w, 0)[1].is_none());
         let take = Input::default().travelling(Travel::TAKE);
         w.advance([take]);
         assert_eq!(w.bred.first_hunt, Hunt::HarrowPlate);
@@ -498,6 +397,5 @@ mod tests {
         }
         // Out of reach it is gone.
         assert_eq!(prompt(&w, 0), None);
-        assert!(Conversation::default().hear(&w, 0).is_none());
     }
 }

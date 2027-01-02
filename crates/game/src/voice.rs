@@ -1,13 +1,12 @@
 //! **A voice on the screen**: the dying hunter's orders
 //! (`sim::underfall::orders`), and the camp's at the top of the climb, the
-//! captain and five hunters (`sim::underfall::camp`), then the roadside
-//! hunter in Harrowgate. The summit choice shows its key below the words.
+//! captain and five hunters (`sim::underfall::camp`). The summit choice shows its key below the words.
 //! A black fade rises from the bottom edge across the whole width, the speaker's name
 //! stands over the words, and while it shows nothing else talks: whatever
 //! carries [`Hushed`] is hidden until the line is done.
 //!
-//! The fade uses the picture's clock. Both `sim::wreck::Camp::saying` and
-//! `crate::camp::guidance::Conversation` follow the simulation clock.
+//! The fade uses the picture's clock; `sim::wreck::Camp::saying` follows the
+//! simulation clock.
 
 use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
@@ -49,7 +48,6 @@ const STEPS: u32 = 256;
 
 #[derive(Resource, Default)]
 pub struct Voice {
-    road: crate::camp::guidance::Conversation,
     /// How far the fade is in, 0 to 1.
     level: f32,
     /// Whose name stands over the words.
@@ -57,14 +55,6 @@ pub struct Voice {
 }
 
 impl Voice {
-    pub(crate) fn invited(&self) -> bool {
-        self.road.invited
-    }
-
-    pub(crate) fn gesture(&self, frame: u32) -> Option<u32> {
-        self.road.gesture(frame)
-    }
-
     /// Somebody is being heard, or their words are still fading.
     pub fn speaking(&self) -> bool {
         self.level > 0.0
@@ -266,8 +256,7 @@ pub fn update(
     mut hushed: Query<&mut Visibility, With<Hushed>>,
 ) {
     let camp = sim.camp.as_ref();
-    let road = voice.road.hear(&sim.cur, sim.local_player());
-    let says = camp.and_then(|c| c.saying(&sim.cur)).or(road);
+    let says = camp.and_then(|c| c.saying(&sim.cur));
     // Maren hushes the action row while the player can still use X.
     // Put that one live interaction in her prompt slot until control
     // of the line passes back to the tiles.
