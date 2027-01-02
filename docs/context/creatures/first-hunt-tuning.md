@@ -89,3 +89,11 @@ beginner 0/8 (dies at 81 s), normal 0/8 (dies at 146 s, 22 openings used), exper
 250 s with 40 openings, 362 HP lost. So as tuned the animal is not a Recruit's fight: it is
 a class's fight, as the owner said. Not yet tabled: the Recruit with two class hunters
 beside them (the harness seats one scripted fighter; a second plan is owed).
+
+## Pictures at 8dfc57f, from the fighter's own camera (2027-01-02)
+
+In `docs/world/first-hour/first-hunt/fights-lead/` (README there has the commands; a scripted pilot's tape replayed in the game, nothing composited; the build took 5 min). My reading, at full size:
+warning: the violet lane reads, but from the pilot's usual distance the animal is a small figure and the head drop is not visible (01); the rear slam rearing (02b) and stomp lift read well.
+turned vs full blow (03 vs 04): told apart by the ANIMAL's posture (head high, frill up and tall, against head low, frill down), not by the hit mark, which is a thin arc in one and a bigger ring in the other: the glance itself still has no sign of its own.
+opening (05): head and frill lowered, reads. step back (08): it walks away head up, frill up, reads.
+cap snap (07b): NOT readable; the frill change across the three frames is a small lean and the Elementalist's own body ghost and pillar sit on it. A snap a fresh player can see needs a bigger drawn change.
