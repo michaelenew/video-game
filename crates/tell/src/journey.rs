@@ -753,6 +753,8 @@ fn summit(class: Class, watch: bool, companion: bool) -> Result<Run, String> {
         watch_bank(&mut s, &mut log)?;
     }
     arm(&mut s, &mut log, "spear")?;
+    // Stepping to it turned the look; the fall has to be on the screen again.
+    s.run("look round");
     go(&mut s, "go waterfall 120s")?;
     let apron = sim::underfall::layout::APRON;
     go(
@@ -1040,7 +1042,10 @@ pub fn ledger(log: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::ledger;
+    use super::{Run, ledger};
+    use sim::breed::world::FirstHunt;
+    use sim::replay::{Camp, Tape};
+    use sim::{Class, Input};
 
     const LOG: &str = "Story.\n   0.0s  I wake in the Underfall as a Recruit. I am alone.\n 100.0s  I reach the first step by the waterfall at (1, 2, 3).\n 400.0s  The last lift carries me up. I step onto the roof.\n 500.0s  I hear the captain out and go with the column, still a Recruit.\n 620.0s  I pass the hunter on the west road. At the crest the quarry is 30.0 m away.\n 700.0s  I keep walking into attacks. I fall and the game advises me to try again.\n 705.0s  Back on my feet at (1, 2, 3).\n 800.0s  I take the loose plate by the kill.\n 830.0s  I become the Champion.\n 830.0s  The Champion cuts the first notch in my token.\n";
 
@@ -1073,5 +1078,46 @@ mod tests {
             })
             .sum();
         assert_eq!(sum, secs("13:50"), "{text}");
+    }
+
+    /// The word, the class and the notch are one frame, and it is the frame the
+    /// world says `became` on, read off the tape alone.
+    #[test]
+    fn the_class_is_told_on_the_frame_the_world_says_it() {
+        for class in sim::class::MOVERS {
+            let w = sim::harrow::start::recruit_with_plate_start(class).world();
+            let mut save = Camp::arrival(&w, &[]).expect("a Recruit's camp");
+            let mut tape = Tape::begin(&w, "test");
+            tape.start = sim::harrow::start::recruit_with_plate_start(class);
+            let mut r = Run {
+                books: regions::Ledger::for_tape(&tape, &w, false),
+                w,
+                tape,
+                log: String::new(),
+                class,
+                taken: false,
+                companion: false,
+            };
+            r.choose(&mut save).unwrap_or_else(|e| panic!("{e}"));
+            assert_eq!(r.w.players[0].class, class);
+            let start = r.tape.world().unwrap();
+            let mut books = regions::Ledger::for_tape(&r.tape, &start, false);
+            let mut told = Vec::new();
+            let mut see = |_: &_, _: [Input; sim::state::MAX_PLAYERS], w: &sim::World| {
+                if let Some(c) = w.became(0) {
+                    assert_eq!(w.bred.first_hunt, FirstHunt::HarrowNotched);
+                    told.push((c, w.frame));
+                }
+            };
+            r.tape.play(&mut books, &mut see).unwrap();
+            let [(became, frame)]: [(Class, u32); 1] = told.try_into().unwrap();
+            assert_eq!(became, class);
+            let line = format!(
+                "{:6.1}s  I become the {}.",
+                super::seconds(frame),
+                class.name()
+            );
+            assert!(r.log.contains(&line), "{line} missing in {}", r.log);
+        }
     }
 }

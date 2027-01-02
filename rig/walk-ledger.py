@@ -5,7 +5,7 @@
 
 One row a log, the minutes of game time (frames / 60, as the rig counts them) spent in each
 stretch of the first hour, from events the log shows. A stretch not reached is "-". A walk that
-starts in the camp (`start harrowgate ...`) has no stretches before the camp. The same stretches
+starts in the camp (`start harrowgate ...`, `recruit_camp`, `recruit_hunt`, `recruit_hunter ...`) has no stretches before the camp. The same stretches
 are printed for the scripted pilot by `tell journey <class>` (its "LEDGER" block), so a change to
 the first hour is read against the owner's 45-55 minutes to the class advancement (docs/context/intent/
 first-hour-length.md).
@@ -14,10 +14,14 @@ Stretches (each ends at the event named):
   wreck      wake -> first frame more than 40 m from where it woke (the wagon and its loot)
   walk       -> first frame 530 m or more along the fall's approach (z >= 530)
   climb      -> first frame at the top of the fall (y >= 188): the lifts and the stones
-  summit     -> the class taken ("You travel with the hunters to Harrowgate")
-  camp       -> the first sight of the quarry (b65) in camp: lessons, wandering, finding it
+  summit     -> leaving the top with the column ("the relief party reaches Harrowgate"), still a Recruit
+  camp       -> the first sight of the quarry (b65) in camp: wandering, finding it
   hunt       -> the quarry plate lifted
-  plate      -> the hunter's notch ("cuts a notch")
+  plate      -> the class taken at a camp hunter ("You become the <Class>.")
+  notch      -> the hunter's notch ("cuts a notch"), the same press as the class since 2027-01-02, so 0:00
+`choice@` is not a stretch: it is the game time of the class taken, which is what the owner's 45-55
+minutes are measured to. Logs of the order before 2027-01-02 still read: there the class was taken at the
+summit ("You travel with the hunters to Harrowgate" ends `summit` and is the choice) and `plate` ends at the notch.
 Also counted per stretch: THREATS (a creature's wind-up within 15 m, the moments a tester had to act to
 avoid harm; one per `ev ... windup ... d<m>` line; the screen-only mode scrubs that line, so its walks
 count '-') and BLOWS taken (`ev hit`, or 'you are struck' in screen mode). Also counted: deaths (`ev dead` / 'you died'), and the first frame of a lesson ("(N left)").
@@ -28,7 +32,10 @@ import sys
 
 STATUS = re.compile(r"^\s+t=(\d+) \S.*? @(-?[\d.]+),(-?[\d.]+) y(-?[\d.]+)")
 HEADER = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z (\S+)")
-NAMES = ["wreck", "walk", "climb", "summit", "camp", "hunt", "plate"]
+NAMES = ["wreck", "walk", "climb", "summit", "camp", "hunt", "plate", "notch"]
+BEFORE_CAMP = NAMES[:4]
+OLD_ORDER = "travel with the hunters to Harrowgate"
+ARRIVED = "the relief party reaches Harrowgate"
 
 
 def mmss(frames):
@@ -59,7 +66,7 @@ def ledger(path):
             continue
         if kind == "CALL" and line.strip().startswith("start ") and not started:
             started = True
-            if "harrowgate" in line:
+            if re.search(r"start (harrowgate|recruit_)", line):
                 in_camp = True
                 ev["__camp_from_start"] = True
             continue
@@ -82,9 +89,11 @@ def ledger(path):
                     ev["walk"] = frame
                 if "climb" not in ev and y >= 188:
                     ev["climb"] = frame
-        if "travel with the hunters to Harrowgate" in line and "summit" not in ev:
-            pending.append("summit")
-            ev["summit"] = frame
+        if (OLD_ORDER in line or ARRIVED in line) and "summit" not in ev and not in_camp:
+            ended = ["summit", "choice"] if OLD_ORDER in line else ["summit"]
+            pending.extend(ended)
+            for name in ended:
+                ev[name] = frame
             in_camp = True
         if in_camp:
             if "camp" not in ev and re.search(r"\bb65\b", line):
@@ -94,12 +103,18 @@ def ledger(path):
             if "You lift the quarry plate" in line and "hunt" not in ev:
                 pending.append("hunt")
                 ev["hunt"] = frame
-            if "cuts a notch" in line and "plate" not in ev:
-                pending.append("plate")
-                ev["plate"] = frame
+            if re.search(r"\bYou become the .+\.", line) and "choice" not in ev:
+                pending.extend(["plate", "choice"])
+                ev["plate"] = ev["choice"] = frame
+            if "cuts a notch" in line and "notch" not in ev:
+                # A log from before the order changed has no class here: the notch ends `plate`.
+                ended = ["notch"] if "plate" in ev else ["plate", "notch"]
+                pending.extend(ended)
+                for name in ended:
+                    ev[name] = frame
         if re.search(r"ev dead\b|you died", line):
             deaths += 1
-        here = next((n for n in NAMES if n not in ev and not (ev.get("__camp_from_start") and n in ("wreck", "walk", "climb", "summit"))), "plate")
+        here = next((n for n in NAMES if n not in ev and not (ev.get("__camp_from_start") and n in BEFORE_CAMP)), "notch")
         w = re.search(r"\bev (?:\+\d+ )?windup .*\bd(\d+)\s*$", line)
         if w and int(w.group(1)) <= 15:
             counts[here][0] += 1
@@ -125,7 +140,7 @@ def rows(path):
     prev = 0
     out = []
     for n in NAMES:
-        if n in ("wreck", "walk", "climb", "summit") and camp_start:
+        if n in BEFORE_CAMP and camp_start:
             out.append(None)
             continue
         f = ev.get(n)
@@ -143,13 +158,14 @@ def main(argv):
     if not paths:
         sys.stderr.write(__doc__)
         return 2
-    head = ["walk"] + NAMES + ["played", "lesson@", "deaths"]
+    head = ["walk"] + NAMES + ["choice@", "played", "lesson@", "deaths"]
     table = [head]
     per = [["walk (threats/blows)"] + NAMES]
     for p in paths:
         r, lesson, deaths, last, camp = rows(p)
         name = re.sub(r"^.*/", "", p)
-        table.append([name] + [mmss(v) for v in r] + [mmss(last), mmss(lesson) if lesson is not None else "-", str(deaths)])
+        choice = ledger(p)[0].get("choice")
+        table.append([name] + [mmss(v) for v in r] + [mmss(choice), mmss(last), mmss(lesson) if lesson is not None else "-", str(deaths)])
         cnt = ledger(p)[0]["__counts"]
         screen = ledger(p)[0]["__screen"]
         per.append([name] + [cell(cnt[n], screen) for n in NAMES])
