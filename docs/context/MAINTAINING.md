@@ -89,8 +89,8 @@ The catalogue is [components/README.md](components/README.md); the entries are i
   narrative and points at the id.
 - Run `python3 scripts/components.py gen` after editing entries (it rewrites the README list); `check-context.py`
   fails on a stale list, a missing kind, state or pointer, an id that does not resolve, and a stream with no `uses:`.
-  It also counts the top-level modules no entry covers; that count becomes a hard failure at the end of the
-  first sweep.
+  **A top-level module (`crates/*/src/<name>`) that no entry covers is a hard failure** (from 2027-01-02, when the
+  first sweep covered them all): the message says which file to put the entry in.
 
 ## How the index is shaped
 

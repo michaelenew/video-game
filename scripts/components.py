@@ -113,7 +113,7 @@ def uncovered(entries):
     return out
 
 
-def check(hard_modules=False, quiet=False):
+def check(quiet=False):
     entries, bad = parse()
     for e in entries.values():
         where = f"{e['rel']}:{e['line']} {e['id']}"
@@ -153,12 +153,15 @@ def check(hard_modules=False, quiet=False):
         for name in {f for f in os.listdir(DIR) if f.startswith("index-")} - set(want):
             bad.append(f"docs/context/components/{name}: no longer generated: delete it")
     gap = uncovered(entries) if entries else []
-    if gap:
-        msg = f"{len(gap)} top-level modules no component entry covers (e.g. {gap[0]})"
-        if hard_modules:
-            bad.append("components: " + msg)
-        elif not quiet:
-            print("components: (soft, until the sweep is done) " + msg)
+    for m in gap[:12]:
+        bad.append(
+            f"components: {m} has no component entry. Add one in the same commit: copy the template in "
+            "docs/context/components/README.md into docs/context/components/<kind>.md (system.md for rules and machinery, "
+            "look.md for drawing, tool.md for tools, creature.md, place.md, data.md ...; a new part file <kind>-<part>.md "
+            f"is fine), with `- lives: `{m}``, its own `- state:`, `- needs:` and `- used by:`; then `python3 scripts/components.py gen`."
+        )
+    if len(gap) > 12:
+        bad.append(f"components: ... and {len(gap) - 12} more modules with no entry (`python3 scripts/components.py uncovered`)")
     return bad, len(entries)
 
 
@@ -292,7 +295,7 @@ def main(argv):
     if cmd == "why" and len(rest) == 1:
         return cmd_why(rest[0])
     if cmd == "check":
-        bad, n = check(hard_modules="--modules" in rest)
+        bad, n = check()
         for b in bad:
             print(b)
         print(f"components: {'FAIL' if bad else 'PASS'}: {n} entries, {len(bad)} faults")
