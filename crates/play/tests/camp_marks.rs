@@ -45,12 +45,42 @@ fn the_veterans_the_captain_and_the_ring_are_in_the_testers_picture() {
         sim::arena::cm(sim::harrow::TEACHER.z),
     )
     .sub(s.world().map_origin());
+    // From 15 m: at the start he is 54 m off and a 1 m figure is not told
+    // at that range (the game's captain is found by his coat from 8 to 15 m).
+    let mut near = board;
+    near.x = near.x.add(sim::Fx::from_int(15));
+    near.y = s.world().players[0].pos.y;
+    s.world_mut().players[0].pos = near;
     let yaw = yaw_to(&s, board);
     s.run(&format!("look {yaw:.0} 0"));
     let text = s.run("obs");
     assert!(text.contains("the captain, who teaches"), "{text}");
-    // A Recruit has no lesson: no ring. A class with one is shown it.
-    assert!(!text.contains("a blue ring floating"), "{text}");
+    // A Recruit has a lesson now (first_cuts): the ring is over the board too.
+    assert!(text.contains("a blue ring floating"), "{text}");
+    // A Recruit within 7 m of a veteran is shown their move (`Held::Fx`).
+    let hunter = sim::harrow::camp::HUNTERS[0].body;
+    let mut at = sim::V3::new(
+        sim::arena::cm(hunter.0 + 300),
+        sim::Fx::ZERO,
+        sim::arena::cm(hunter.1),
+    )
+    .sub(s.world().map_origin());
+    at.y = s.world().players[0].pos.y;
+    s.world_mut().players[0].pos = at;
+    let yaw = yaw_to(
+        &s,
+        at.sub(sim::V3::new(
+            sim::Fx::from_int(3),
+            sim::Fx::ZERO,
+            sim::Fx::ZERO,
+        )),
+    );
+    s.run(&format!("look {yaw:.0} 0"));
+    let text = s.run("obs");
+    assert!(
+        text.contains("a bright set piece thrown by the veteran"),
+        "{text}"
+    );
     let mut s = screen();
     s.run("start recruit_hunter champion");
     let taken = s.run("take");
@@ -93,8 +123,8 @@ fn the_games_camp_marks_are_the_ones_the_picture_knows() {
     assert_eq!(
         held,
         [
-            "Bandage", "Blood", "Book", "Cloak", "Dark", "Light", "Orbit", "Pool", "Post", "Roll",
-            "Scarf", "Shadow", "Sword"
+            "Bandage", "Blood", "Book", "Cloak", "Dark", "Fx", "Light", "Orbit", "Pool", "Post",
+            "Roll", "Scarf", "Shadow", "Sword"
         ],
         "{note}"
     );

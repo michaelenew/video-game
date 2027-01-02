@@ -1063,6 +1063,10 @@ pub const SECTIONS: &[Section] = &[
                 "What the creature builder makes of the cast: every creature rebuilt from its genome beside its hand-written table (legs, hips, length, span, every move with its frames and damage, what it drops), and the verdict on each. `feathers <seed>` watches a Ridgeback given a Galewing's feathers generation by generation, `mantis <seed>` one given a Mantis's claw, `drift <seed>` every creature forty generations alone, `herd <seed>` the biggest Ridgebacks bred to each other. `moves [name]` measures every move against the bestiary contract (its tell, how much and how early the silhouette moves, the lane and range its hit reaches, its answer, and the kit's totals: unanswerable, safe, lookalike windups, ranges covered); `gaits` lists every creature's gaits by speed. `film` and `strides` take a creature by name, or `<name>+spades` for it standing on a digger's forelimbs (a burrower).",
             ),
             e(
+                "python3 scripts/components.py find <word>... | why <id> | gen | check | uncovered [crate...] | links",
+                "The component catalogue (docs/context/components/): `find` looks up what already exists before anything is built, `why <id>` traces what a component needs and what uses it, `gen` rewrites docs/context/components/README.md, `check` is the catalogue's hard rules (check-context.py runs it), `uncovered` lists top-level modules no entry covers yet, and `links` is a soft audit of needs / used-by links the code never shows.",
+            ),
+            e(
                 "python3 scripts/breed-motion.py [--gaits] <outdir> <name>...",
                 "Draw how crossbred creatures move: moves_<name>.png is every move from rest through its tell, the strike (red spheres: what it hits; orange rings: where it will land) and the held punish window to recovered; with --gaits, gaits_<name>.png is every gait's cycle with its footfall diagram. Runs `breedcheck -- film` and `-- strides` itself. Needs Pillow.",
             ),
