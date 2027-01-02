@@ -29,7 +29,7 @@ Each `look` module is a pure function from a few numbers to a colour, with no en
 - state: BUILT (last touched 2026-12-31); drawn by `game::hitfx`, `game::flash` and the creature modules (worker B); baked bred skins are `creature-skins`
 - lives: `crates/look/src/brackenmaw.rs`; `crates/look/src/waders.rs`; `crates/look/src/magic.rs`; `crates/look/src/morsel.rs`; `crates/look/src/flash.rs`; `crates/look/src/hit.rs`
 - needs: brackenmaw, lakestilts, morph-creature
-- used by: hit-body-fx, creature-skins, advancement-flash, floor-signs-telegraphs
+- used by: hit-body-fx, creature-skins, floor-signs-telegraphs
 - try: `cargo run -p look --example palettes`
 
 ### look-class-colours
@@ -38,8 +38,8 @@ Each `look` module is a pure function from a few numbers to a colour, with no en
 - kind: look
 - state: BUILT (last touched 2026-12-31); the Bulwark has none (not a mover, `kit-bulwark`)
 - lives: `crates/look/src/class.rs`; `crates/look/src/marks.rs`; `crates/look/src/introcast.rs`; `crates/look/src/hunter.rs`; [0040](../../design/exploration/0040_reaver_setups_and_cash_ins.md)
-- needs: move-tables, kit-reaver
-- used by: intro-cutscene, dying-hunter-drawn, class-advancement, camp-drawn, eye-draws-things
+- needs: move-tables, kit-reaver (conceptual: colours the Reaver's marks, no code link)
+- used by: intro-cutscene, dying-hunter-drawn, class-advancement, eye-draws-things, advancement-flash
 - try: `cargo run -p look --example palettes`
 
 ### look-targets
@@ -68,6 +68,6 @@ Each `look` module is a pure function from a few numbers to a colour, with no en
 - kind: look
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/look/src/camp.rs`; `crates/look/src/party.rs`
-- needs: harrowgate-camp, underfall-summit-camp
-- used by: harrowgate-training-yard
+- needs: harrowgate-camp (conceptual: colours for the camp's ground, named by place not by code), underfall-summit-camp
+- used by: harrowgate-training-yard, camp-drawn
 - try: `cargo run -p look --example atlas`

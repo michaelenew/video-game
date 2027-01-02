@@ -8,7 +8,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2026-12-31). A shader that fails to compile is silent (the thing vanishes, its outline stays): check a change by screenshot or `--features bevy/bevy_log`
 - lives: `crates/game/src/paint.rs`; `crates/game/src/shapes.rs`; [render-side rules](../../../CLAUDE.md); [code map: surfaces](../code/game/world.md)
-- needs: pipeline-warm-up
+- needs: watercolour-wash (paint.rs hands wash::surface_defs to its shader)
 - used by: forms-drawn, land-drawn, arenas-drawn, town-drawn, pass-breaker-drawn
 - try: any game run; `python3 scripts/components.py why paint-material`; a shader change: screenshot via `./scripts/shot.sh`
 
@@ -19,7 +19,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (last touched 2026-12-31), design exploration 0020; the baked sheets stay as fallback (`--exact 0`). Not verified: which looks ship on by default (`--pretty` turns the brushed look on)
 - lives: `crates/game/src/splats.rs`; `crates/game/src/governor.rs`; [painting design](../../design/painting.md); [0020 brush splats](../../design/exploration/0020_brush_splats.md)
 - needs: paint-material, watercolour-wash
-- used by: pretty-switch
+- used by: pretty-switch (conceptual: pretty.rs is only the switch that turns the brush on), painted-cast (conceptual: same painted look)
 - try: `./scripts/cargo.sh run --release -p game -- --look wash` ; `--exact` for the reference
 
 ### watercolour-wash
@@ -28,8 +28,8 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2026-12-31); the looks are tried with `--look`, and `--pretty` picks the best so far
 - lives: `crates/game/src/wash.rs`; [painting design](../../design/painting.md)
-- needs: paint-material, brush-splats
-- used by: pretty-switch, painted-cast
+- needs: brush-splats, pretty-switch (wash.rs reads pretty::on)
+- used by: pretty-switch (conceptual: the look reads pretty::on, pretty.rs does not call it), painted-cast (conceptual: same painted look, brushwork.rs does not call wash), paint-material
 - try: `./scripts/cargo.sh run --release -p game -- --look wash`
 
 ### painted-cast
@@ -38,8 +38,8 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2026-12-31), exploration 0025; owner rules for a character are in cast-look. Not verified whether it is on in the ordinary run
 - lives: `crates/game/src/brushwork.rs`; [0025 painted in motion](../../design/exploration/0025_painted_in_motion.md); [cast look](../../design/cast-look.md)
-- needs: class-models-drawn, brush-splats
-- used by: pretty-switch
+- needs: class-models-drawn, brush-splats (conceptual: same painted look, brushwork.rs does not call splats), pretty-switch (brushwork.rs reads pretty::on)
+- used by: pretty-switch (conceptual: the look reads pretty::on, pretty.rs does not call it)
 - try: `./scripts/cargo.sh run --release -p game -- --painted-cast`
 
 ### pretty-switch
@@ -48,8 +48,8 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2026-12-31); the owner 2026-10-23 asked for one switch
 - lives: `crates/game/src/pretty.rs`
-- needs: brush-splats, watercolour-wash, painted-cast, grown-body-parts
-- used by: 
+- needs: brush-splats (conceptual: the switch stands for it, the look reads pretty::on, not the reverse), watercolour-wash (conceptual: the switch stands for it, the look reads pretty::on, not the reverse), painted-cast (conceptual: the switch stands for it, the look reads pretty::on, not the reverse), grown-body-parts
+- used by: painted-cast, watercolour-wash
 - try: `./scripts/cargo.sh run --release -p game -- --pretty`
 
 ### outline-pass
@@ -58,8 +58,8 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2026-12-31); not available on WebGL2 per the code map
 - lives: `crates/game/src/outline.rs`; [code map: passes](../code/game/world.md)
-- needs: paint-material
-- used by: first-hunt, underfall-bowl
+- needs: paint-material (conceptual: the pass inks what paint-material meshes leave in depth, no code link)
+- used by: first-hunt
 - try: any desktop game run
 
 ### see-through-window
@@ -68,8 +68,8 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2026-12-31); weapon fade for the model classes is OWED (engine/camera.md)
 - lives: `crates/game/src/window.rs`; `crates/view/src/through.rs`; [camera](../engine/camera.md)
-- needs: camera-rig, pass-breaker-drawn
-- used by: pass-breaker-drawn, class-models-drawn
+- needs: camera-rig (conceptual: window.rs reads the main camera's transform, not the rig)
+- used by: pass-breaker-drawn, class-models-drawn (conceptual: the window is cut round the fighters it draws, models.rs does not call it)
 - try: `cargo test -p view through` (not verified as the test name)
 
 ### pipeline-warm-up
@@ -89,7 +89,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (last touched 2027-01-02); reason and figures in architecture.md (the software renderer)
 - lives: `crates/game/src/still.rs`; [architecture](../../design/architecture.md)
 - needs: paint-material, distance-streaming
-- used by: valley, first-hunt
+- used by: valley (conceptual: the game draws the valley's casters into it, the sim place does not read it), first-hunt
 - try: not verified; `--profile` reads frame cost
 
 ### one-lamp-lighting
@@ -108,8 +108,8 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2026-12-31); `look::cave` says what the light is, these only place it
 - lives: `crates/game/src/cave.rs`; `crates/game/src/crystal.rs`; `crates/game/src/lightwell.rs`; `crates/game/src/climblight.rs`; [light plan](../../world/roof/light-plan.md)
-- needs: underfall-pit-roof, one-lamp-lighting
-- used by: underfall, underfall-climb, intro-cutscene
+- needs: underfall-pit-roof, underfall, underfall-climb
+- used by: none
 - try: `./scripts/cargo.sh run --release -p game -- --novice` (the Underfall in the real game)
 
 ### first-frame-scale
@@ -119,7 +119,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (last touched 2026-12-31), from a cold-viewer misreading of the Lip
 - lives: `crates/game/src/scale.rs`; [lip views](../../world/lip/brief.md)
 - needs: underfall-bowl
-- used by: underfall
+- used by: none
 - try: first Underfall frame, any `--novice` start
 
 ### river-drawn
@@ -129,7 +129,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (last touched 2026-12-31); "the river" is named in engine/open-work.md as an OWED load saving
 - lives: `crates/game/src/river.rs`; `crates/game/src/river.wgsl`
 - needs: underfall-bowl
-- used by: underfall-bowl
+- used by: underfall-bowl (conceptual: the river is drawn where the bowl is, the sim place does not read it)
 - try: any bowl start: `./scripts/cargo.sh run --release -p game -- --novice`
 
 ### falls-drawn
@@ -138,8 +138,8 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/game/src/greatfall.rs`; `crates/game/src/falls.rs`; [fall-view round](../../world/fall-view/README.md); [fallgoal round](../../world/fallgoal/README.md)
-- needs: arenas-and-dev-rooms, underfall-pit-roof
-- used by: underfall
+- needs: arenas-and-dev-rooms, underfall-pit-roof, underfall
+- used by: none
 - try: not verified
 
 ### splash-drawn
@@ -149,7 +149,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/game/src/splash.rs`; `crates/view/src/splash.rs`
 - needs: hit-resolution
-- used by: underfall-lake-crossing
+- used by: underfall-lake-crossing (conceptual: the splashes are drawn at the lake, the sim place does not read it)
 - try: not verified
 
 ### distance-streaming
@@ -158,8 +158,8 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2026-12-31); page cover lifts in 70 s on a machine with no graphics card (engine.md, 2026-12-27)
 - lives: `crates/game/src/stream.rs`; `crates/game/src/load.rs`; `crates/game/src/opening.rs`; [atlas](../../design/atlas.md); [engine](../engine.md); [0028 distant detail](../../design/exploration/0028_distant_detail.md)
-- needs: atlas-plan, terrain-queries, world-shift-rule, land-drawn
-- used by: valley, intro-scene-opening
+- needs: atlas-plan, terrain-queries, world-shift-rule, land-drawn, valley
+- used by: intro-scene-opening
 - try: `./scripts/cargo.sh run --release -p game -- --profile`
 
 ### land-drawn

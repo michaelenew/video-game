@@ -19,7 +19,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (last touched 2026-12-31); the weapon fade near a wall is OWED for the model classes (camera.md)
 - lives: `crates/view/src/arms.rs`; `crates/view/tests/arms.rs`
 - needs: kit-champion, overlay-hitbox-rule
-- used by: class-models-drawn
+- used by: class-models-drawn (conceptual: a part of the Champion look drawn from swing.rs)
 - try: `cargo test -p view --test arms`
 
 ### blood-mage-scythe-drawn
@@ -29,7 +29,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/view/src/scythe.rs`
 - needs: kit-blood-mage
-- used by: class-models-drawn
+- used by: class-models-drawn (conceptual: placed by main.rs and swing.rs not by models.rs)
 - try: Blood mage in game
 
 ### dual-mage-wings-drawn
@@ -39,7 +39,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/view/src/wings.rs`; `crates/view/tests/wings.rs`
 - needs: kit-dual-mage
-- used by: class-models-drawn
+- used by: class-models-drawn (conceptual: drawn from main.rs beside the model)
 - try: `cargo test -p view --test wings`
 
 ### champion-bear-drawn
@@ -98,8 +98,8 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/game/src/fx.rs`; [0024](../../design/exploration/0024_a_character_done_properly.md)
-- needs: kit-elementalist, kit-blood-mage
-- used by: glide-pods-stopgap
+- needs: kit-elementalist (conceptual: draws her elements - reads no kit module), kit-blood-mage (conceptual: draws her elements - reads no kit module)
+- used by: none
 - try: Elementalist in game
 
 ### glide-pods-stopgap
@@ -118,7 +118,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/game/src/glint.rs`
-- needs: floor-signs-telegraphs
+- needs: floor-signs-telegraphs (conceptual: both read Monster::telegraph, glint.rs does not call the signs)
 - used by: 
 - try: a hunt with a creature circling out of view (not verified)
 
@@ -129,7 +129,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (last touched 2027-01-02); owner's rule: no words (recovery.md)
 - lives: `crates/game/src/recovery_cue.rs`; `crates/view/src/cue.rs`; [recovery intent](../intent/recovery.md)
 - needs: knockdown-recovery, knockdown-fall
-- used by: knockdown-recovery
+- used by: knockdown-recovery (conceptual: a stream part)
 - try: a knockdown in the first hunt (not verified)
 
 ### camp-rest-drawn
@@ -148,7 +148,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/game/src/meal.rs`; `crates/game/src/morph_pop.rs`; `crates/view/src/meal_camera.rs`
-- needs: morph-creature, camera-rig
+- needs: morph-creature, camera-rig (conceptual: meal_camera::focus works along the rig's boom arm, passed in by main.rs)
 - used by: morph-companion
 - try: feed a morph a trophy in game (not verified)
 

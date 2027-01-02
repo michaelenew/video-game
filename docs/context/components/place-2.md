@@ -8,8 +8,8 @@ Entries of kind `place`, continued from [place.md](place.md); format in [the cat
 - kind: place
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/sim/src/versus.rs`; `crates/sim/src/arena/stages.rs`; `crates/sim/src/arena/hills/mod.rs`; `crates/sim/src/arena/kilnworks.rs`; `crates/sim/tests/versus.rs`; [versus design](../../design/versus.md)
-- needs: fight-space-rule, drifts-rule
-- used by: none
+- needs: fight-space-rule (conceptual: sized to it and held to it by a test), drifts-rule
+- used by: arenas-drawn, capture-discs-drawn
 - try: `./scripts/versus-check.sh`; `cargo run --release -p sim --bin fightspace`
 
 ### arenas-and-dev-rooms
@@ -28,6 +28,6 @@ Entries of kind `place`, continued from [place.md](place.md); format in [the cat
 - kind: place
 - state: BUILT (last touched 2026-12-31); older than the challenge courses
 - lives: `crates/sim/src/course.rs`; `crates/sim/src/arena/climb.rs`; `crates/sim/src/coursecheck.rs`; [courses design](../../design/courses.md)
-- needs: terrain-asks-rule
+- needs: terrain-asks-rule, movement-envelope (conceptual: sized from its numbers)
 - used by: movement-check-tools
 - try: `cargo run --release -p sim --bin courses`

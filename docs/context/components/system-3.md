@@ -9,5 +9,5 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - state: BUILT (last touched 2027-01-02); the Recruit earns a class by handing the plate to a camp hunter (step A, on the line); not verified against every row.
 - lives: `crates/sim/src/advance.rs`; `crates/sim/tests/advance.rs`; [plan](../../world/first-hour/class-advancement.md); [0039 class advancement](../../design/exploration/0039_class_advancement.md)
 - needs: world-snapshot
-- used by: class-advancement, advancement-flash, first-hunt
+- used by: class-advancement, advancement-flash, first-hunt, recruit-first-job (conceptual: an aim of the stream, not a code use)
 - try: `start recruit_hunter champion` in `play`, then `take`; `./scripts/test-all.py -p sim --only advance`

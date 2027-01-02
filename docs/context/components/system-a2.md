@@ -29,7 +29,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - state: BUILT (last touched 2026-12-31); `tests/glide.rs`; its look is `look-lights-and-pods`
 - lives: `crates/sim/src/glide.rs`; `crates/sim/tests/glide.rs`; [trunks23](../../world/trunks23/README.md)
 - needs: terrain-queries, world-snapshot
-- used by: underfall-tree-root, great-wood, eye-draws-things, look-lights-and-pods
+- used by: underfall-tree-root (conceptual: the same pod table laid on the trunk - root.rs does not call it), eye-quick-picture, look-lights-and-pods
 - try: `./scripts/test-all.py -p sim --only glide`
 
 ### world-regions
@@ -48,7 +48,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - kind: system
 - state: PARTLY (last touched 2026-12-31): the field and its wire half exist with tests (`regions/tests/crowd.rs`); that an open world uses it live is not verified
 - lives: `crates/sim/src/crowd.rs`; `crates/net/src/crowd.rs`; `crates/regions/tests/crowd.rs`; [0018 crowds](../../design/exploration/0018_crowds.md)
-- needs: world-regions, net-raw-bytes
+- needs: world-regions
 - used by: net-cells-leaders, regions-ledger-tool
 - try: `./scripts/test-all.py -p regions --only crowd`
 
@@ -59,7 +59,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - state: BUILT (last touched 2026-12-31); wire half in `net::group`; `tests/groups.rs` (sim and net) and `net/tests/group_room.rs`
 - lives: `crates/sim/src/group.rs`; `crates/net/src/group.rs`; `crates/sim/tests/groups.rs`; `crates/net/tests/groups.rs`; `crates/net/tests/group_room.rs`; [0029](../../design/exploration/0029_networking_at_scale.md)
 - needs: world-snapshot, net-raw-bytes
-- used by: net-lobby-drop-in, net-cells-leaders
+- used by: net-lobby-drop-in, net-cells-leaders (conceptual: by design, cells.rs does not use groups)
 - try: `./scripts/test-all.py -p net --only groups,group_room`
 
 ### tutorial-halls
@@ -68,8 +68,8 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - kind: system
 - state: BUILT (last touched 2026-12-31); used by game (9), sim (9), play (4); `tests/tutorial.rs`, `halls_together.rs`; how they play in the first hour is `class-courses`
 - lives: `crates/sim/src/tutorial`; `crates/sim/tests/tutorial.rs`; `crates/sim/tests/halls_together.rs`
-- needs: terrain-queries, move-tables, class-advance-table
-- used by: class-courses, harrowgate-training-yard, play-text-game
+- needs: terrain-queries, move-tables
+- used by: class-courses, play-text-game
 - try: `./scripts/test-all.py -p sim --only tutorial,halls_together`
 
 ### shaped-curves
@@ -79,7 +79,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - state: BUILT (last touched 2026-12-31); small (3 sim users); `tests/curve.rs`; not the animation `ease` module (that is `anim-bake-intent`)
 - lives: `crates/sim/src/curve.rs`; `crates/sim/tests/curve.rs`
 - needs: oven-baked-tuning
-- used by: kit-elementalist, feel-properties-rule
+- used by: kit-elementalist, feel-properties-rule (conceptual: feel tests must survive curve tuning, feel.rs does not name the curves)
 - try: `./scripts/test-all.py -p sim --only curve`
 
 ### keyed-bake

@@ -19,7 +19,7 @@ One entry per piece, each with its own state. Format: [README](README.md). Writt
 - state: BUILT (last touched 2026-12-31); used by sim (13 files), view (9), eye, hunt, play, regions, sound; `tests/air_camera.rs` and `eye_bubble.rs` hold it
 - lives: `crates/sim/src/camera.rs`; `crates/sim/tests/air_camera.rs`; `crates/sim/tests/eye_bubble.rs`; [camera page](../engine/camera.md)
 - needs: terrain-queries
-- used by: aiming, camcheck-tool, eye-quick-picture, play-sight-modes, camera-rig
+- used by: aiming, eye-quick-picture, play-sight-modes, camera-rig
 - try: `cargo run -p view --example camcheck`; `./scripts/test-all.py -p sim --only air_camera,eye_bubble`
 
 ### creature-climb
@@ -29,7 +29,7 @@ One entry per piece, each with its own state. Format: [README](README.md). Writt
 - state: BUILT (last touched 2026-12-31); used by sim (15 files), game, eye, hunt; a fighter's own climbing (ledges, wall-jump) is NOT this, see `jump-courses`
 - lives: `crates/sim/src/climb.rs`; `crates/sim/tests/ledge.rs`; `crates/sim/tests/ledge_fall.rs`; `crates/sim/tests/ledges.rs`
 - needs: terrain-queries, world-snapshot
-- used by: bred-moves-and-brain, hand-built-monsters, creature-boxes-drawn
+- used by: bred-moves-and-brain, hand-built-monsters
 - try: `./scripts/test-all.py -p sim --only ledge,ledge_fall,ledges`
 
 ### floor-hazards
@@ -59,7 +59,7 @@ One entry per piece, each with its own state. Format: [README](README.md). Writt
 - state: BUILT (last touched 2027-01-02); `tests/debris.rs` and `tests/cataclysm.rs`; the owner-facing look is in the game crate
 - lives: `crates/sim/src/debris.rs`; `crates/sim/tests/debris.rs`; `crates/sim/tests/cataclysm.rs`
 - needs: kit-elementalist, world-snapshot, lingering-effects (inferred from its header)
-- used by: kit-elementalist, sound-cues
+- used by: kit-elementalist
 - try: `./scripts/test-all.py -p sim --only debris,cataclysm`
 
 ### input-controls
@@ -98,6 +98,6 @@ One entry per piece, each with its own state. Format: [README](README.md). Writt
 - kind: system
 - state: STALE header, code BUILT (last touched 2026-12-31): its `//!` still says "the game has no sound", which has not been true since `crates/sound` (it means the game did not *play* sound when it was written); the sim ring is unaffected
 - lives: `crates/sim/src/noise.rs`; `crates/sim/tests/senses.rs`
-- needs: hunt-lore-room, perception-filter
+- needs: hunt-lore-room
 - used by: hand-built-monsters, perception-filter
 - try: `./scripts/test-all.py -p sim --only senses`

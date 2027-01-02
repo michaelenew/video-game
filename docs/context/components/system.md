@@ -9,7 +9,7 @@ One entry per piece, each with its own state. Format and rules: [README](README.
 - state: BUILT (main file last changed 2026-12-31; 0046 steps 1 to 4 built). Its own state, not the intro's: the intro scene that first used it is paused, the plates are not. Used live by the bowl's roof failure and by the `--ambush` and `--heave` trial lines; the owner's ask (2027-01-02) that the pass breaker's ground use it is OWED (ground-break.md says it was not yet used by the pass breaker in the Underfall)
 - lives: `crates/sim/src/heave.rs`; `crates/sim/src/heave/pit.rs`; `crates/sim/tests/heave.rs`; `crates/sim/tests/heave_carry.rs`; `crates/sim/tests/heave_tail.rs`; [design 0046](../../design/exploration/0046_ground_that_breaks.md); [ground-break page](../first-hour/ground-break.md)
 - needs: terrain-queries, world-snapshot, oven-baked-tuning
-- used by: pass-breaker-monster, heave-scenery, heave-bowl-failure, heave-plates-drawn, heave-dust-drawn, intro-crew-script, intro-cutscene, drawn-soil-mesh, pass-breaker-ground (OWED), pass-breaker-gameplay (OWED), underfall-threat (OWED)
+- used by: pass-breaker-monster, heave-scenery, heave-bowl-failure, heave-plates-drawn, heave-dust-drawn, intro-crew-script, intro-cutscene (conceptual: the recorded fight it replays breaks the ground), drawn-soil-mesh, pass-breaker-ground (OWED), pass-breaker-gameplay (OWED), underfall-threat (OWED)
 - try: `./scripts/cargo.sh run --release -p game -- --heave` (`?heave` in the browser); `./scripts/test-all.py -p sim --only heave,heave_carry,heave_tail`
 
 ### heave-scenery
@@ -38,8 +38,8 @@ One entry per piece, each with its own state. Format and rules: [README](README.
 - kind: system
 - state: BUILT (last changed 2026-12-31); held by `tests/burrow.rs` and `quarry_burrow.rs`
 - lives: `crates/sim/src/burrow.rs`; `crates/sim/tests/burrow.rs`; `crates/sim/tests/quarry_burrow.rs`
-- needs: terrain-queries
-- used by: pass-breaker-monster, heave-plates (inferred: same family / the tail's line)
+- needs: none
+- used by: pass-breaker-monster
 - try: `./scripts/test-all.py -p sim --only burrow,quarry_burrow`
 
 ### bred-creatures
@@ -119,7 +119,7 @@ One entry per piece, each with its own state. Format and rules: [README](README.
 - state: BUILT (cart last changed 2026-12-31; irons 2027-01-02). Used by the recorded intro; the live `--ambush` hunt seats no cart; the opening's film is PAUSED per places.md (2026-12-26)
 - lives: `crates/sim/src/cart.rs`; `crates/sim/src/cart_shape.rs`; `crates/sim/tests/cart.rs`; [cart brief](../../world/intro/briefs/cart.md); [trail7 round](../../world/trail7/README.md)
 - needs: terrain-queries, world-snapshot, harpoon-irons
-- used by: intro-crew-script, intro-cutscene, cart-drawn, heave-bowl-failure (the cable falls over the lip)
+- used by: intro-crew-script, intro-cutscene (conceptual: the recorded fight it replays uses the cart), cart-drawn, heave-bowl-failure (the cable falls over the lip)
 - try: `cargo test --release -p sim --test cart` (via `./scripts/cargo.sh`)
 
 ### harpoon-irons
@@ -129,7 +129,7 @@ One entry per piece, each with its own state. Format and rules: [README](README.
 - state: BUILT (last changed 2027-01-02); held by `irons.rs` and `bowl_intro.rs`
 - lives: `crates/sim/src/irons.rs`; `crates/sim/tests/irons.rs`; `crates/sim/tests/bowl_intro.rs`; [cart brief](../../world/intro/briefs/cart.md); [ground-break page, surviving cable](../first-hour/ground-break.md)
 - needs: harpoon-cart, aiming, pass-breaker-monster
-- used by: intro-crew-script, intro-cutscene, cart-drawn, heave-bowl-failure
+- used by: intro-crew-script, intro-cutscene (conceptual: the recorded fight it replays uses the irons), cart-drawn, heave-bowl-failure
 - try: `./scripts/test-all.py -p sim --only irons,bowl_intro`
 
 ### aiming
@@ -139,7 +139,7 @@ One entry per piece, each with its own state. Format and rules: [README](README.
 - state: BUILT (last changed 2026-12-31), enforced by `tests/one_aim.rs`; new abilities change `aim.rs` rather than work around it. The Bulwark is not a mover (irrelevant here)
 - lives: `crates/sim/src/aim.rs`; `crates/sim/tests/one_aim.rs`; `crates/sim/tests/aiming.rs`; [aiming design](../../design/aiming.md); [classes and aim code map](../code/sim-combat/classes-and-aim.md)
 - needs: ray-math, terrain-queries, move-tables
-- used by: kit-champion, kit-reaver, kit-elementalist, kit-blood-mage, kit-dual-mage, kit-recruit, harpoon-irons, bred-moves-and-brain (inferred), floor-signs-telegraphs (inferred)
+- used by: kit-champion, kit-reaver, kit-elementalist, kit-blood-mage, kit-dual-mage, kit-recruit, harpoon-irons, bred-moves-and-brain (inferred)
 - try: `cargo run -p sim --bin frametable` (the `aimed` column); `./scripts/test-all.py -p sim --only one_aim,aiming`
 
 ### ray-math
@@ -169,7 +169,7 @@ One entry per piece, each with its own state. Format and rules: [README](README.
 - state: BUILT (last changed 2026-12-31); [replays design](../../design/replays.md)
 - lives: `crates/sim/src/replay.rs`; `crates/sim/tests/replay_dev.rs`; [replays design](../../design/replays.md)
 - needs: world-snapshot
-- used by: opening-tapes, intro-cutscene, pass-breaker-monster (ambush distance is stored in the start), first-hunt-rules (retry tests / inferred)
+- used by: opening-tapes, intro-cutscene (conceptual: the film plays the recorded fight through opening-tapes, its own files do not name the tape), pass-breaker-monster (ambush distance is stored in the start)
 - try: `cargo run --release -p sim --example bowl_film -- docs/world/intro/scene/bowl.replay /tmp/bowl`
 
 ### oven-baked-tuning

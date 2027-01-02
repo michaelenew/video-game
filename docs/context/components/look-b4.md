@@ -9,7 +9,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/view/src/dodge.rs`; `crates/view/src/lean.rs`; `crates/view/src/ledge.rs`; `crates/view/src/swim.rs`; `crates/view/src/wade.rs`
 - needs: defence-guard-dodge, skeleton-and-ik
-- used by: class-models-drawn
+- used by: class-models-drawn (conceptual: applied to the drawn bodies through view interp)
 - try: `cargo test -p view`
 
 ### wader-poses
@@ -29,7 +29,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (last touched 2027-01-02 for camera; camcheck 2026-12-31); squeezes in across the broken-ground slot is OWED (engine/camera.md)
 - lives: `crates/view/src/camera.rs`; `crates/view/src/camcheck.rs`; [camera history](../engine/camera.md)
 - needs: aiming, terrain-queries, world-shift-rule
-- used by: see-through-window, morph-meal-seen, place-standards-rule
+- used by: see-through-window (conceptual: window.rs reads the main camera's transform, not the rig), morph-meal-seen (conceptual: the meal close-up works along the rig's boom arm), place-standards-rule (conceptual: the standard asks for a camcheck play check), camcheck-tool
 - try: `cargo run -p view --example camcheck`
 
 ### fight-hud
@@ -69,7 +69,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (last touched 2027-01-02)
 - lives: `crates/game/src/voice.rs`; [voice README](../../world/voice/README.md); [offer 10](../../world/systems/offer-10.md)
 - needs: underfall-summit-camp, reading-face
-- used by: intro-cutscene
+- used by: intro-cutscene (conceptual: the film has its own subtitles, voice.rs is not called from it)
 - try: `./scripts/cargo.sh run --release -p game -- --novice`
 
 ### tutorial-panel
@@ -89,7 +89,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/game/src/course_hud.rs`; `crates/game/src/course_hint.rs`; `crates/game/src/course_signs.rs`; `crates/game/src/targets.rs`; `crates/game/src/records.rs`
 - needs: challenge-course-tables, reading-face, one-platform-rule
-- used by: class-courses, jump-courses
+- used by: class-courses, jump-courses (conceptual: drawn over the courses - reads sim targets not sim course)
 - try: a class course from the front door
 
 ### front-door-screens
@@ -98,8 +98,8 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2027-01-02 for front; menu and picker 2026-12-31). A choice is written as settings; nothing here builds a world
 - lives: `crates/game/src/front.rs`; `crates/game/src/menu.rs`; `crates/game/src/picker.rs`; [front door](../../world/front-door/README.md); [built](../../world/front-door/built/README.md)
-- needs: reading-face, player-settings, trophies-and-cairns, online-play
-- used by: camp-before-the-hunt, class-courses, versus-stages
+- needs: reading-face, player-settings, trophies-and-cairns, online-play, versus-stages
+- used by: camp-before-the-hunt, class-courses
 - try: launch the game with no flag
 
 ### trophies-and-cairns

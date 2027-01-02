@@ -119,7 +119,7 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - state: BUILT (last changed 2026-12-31); `MAX_SOLIDS` 64 holds only for an arena fought on alone
 - lives: `crates/sim/src/arena/mod.rs`; `crates/sim/src/arena/relief.rs`; `crates/sim/tests/arena.rs`; `crates/sim/tests/relief.rs`; [maps, valley and arenas](../places/valley-and-arenas.md); [code map: map](../code/sim-world/map.md)
 - needs: atlas-plan, ray-math
-- used by: heave-plates, aiming, harpoon-cart, burrow-surfacing, arena-rim, drifts
+- used by: heave-plates, aiming, harpoon-cart, burrow-surfacing (conceptual: the caller passes it a ground height read from here), arena-rim, drifts
 - try: `./scripts/test-all.py -p sim --only arena,relief`
 
 ### atlas-plan
@@ -179,7 +179,7 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - state: BUILT (both last changed 2027-01-02); weapons never break (owner, 2027-01-02). Trap: `crates/sim/src/underfall/wreck.rs` is only the wagon's solids, not this
 - lives: `crates/sim/src/salvage.rs`; `crates/sim/src/wreck.rs`; `crates/sim/tests/salvage.rs`; `crates/sim/tests/wreck.rs`; [cut C](../../world/systems/cut-c.md); [code map: creatures and things](../code/sim-world/creatures-and-things.md); [brief 01 novice and looting](../../world/systems/brief-01-novice-and-looting.md); [cut A](../../world/systems/cut-a.md); [cut B](../../world/systems/cut-b.md); [bytes plan](../../world/systems/bytes-plan-novice-kit.md)
 - needs: world-snapshot
-- used by: kit-recruit, morph-creature, class-advancement
+- used by: kit-recruit, morph-creature, class-advancement, look-lights-and-pods (conceptual: the beacon lights a kit lying about, no code read)
 - try: `./scripts/test-all.py -p sim --only salvage,wreck`
 
 ### camp-fire-rest

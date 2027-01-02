@@ -19,7 +19,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - state: BUILT (last touched 2026-12-31); a committed fixture `crates/sim/tests/fixtures/envelope.txt` pins it; `play::jump` (via `sim::fightspace::full_jump`) is a separate measure of the same thing
 - lives: `crates/sim/src/envelope.rs`; `crates/sim/src/bin/envelope.rs`; `crates/sim/tests/fixtures/envelope.txt`; [courses design](../../design/courses.md)
 - needs: move-tables, terrain-queries
-- used by: jump-courses, movement-check-tools, tell-verb-sheet
+- used by: jump-courses (conceptual: the courses are sized from its numbers, course.rs does not call it), movement-check-tools, tell-verb-sheet, play-jump-measure (conceptual: a sister measure, jump.rs uses fightspace::full_jump not the envelope)
 - try: `./scripts/cargo.sh run --release -p sim --bin envelope`
 
 ### net-load-tools
@@ -48,7 +48,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - kind: tool
 - state: BUILT (last touched 2026-12-31); the printing tool is `anim-bake-tool`; the committed result is `baked-animation-tables`
 - lives: `crates/anim/src/bake.rs`; `crates/anim/src/ease.rs`; `crates/anim/src/spring.rs`; `crates/anim/src/chain.rs`; `crates/anim/tests/clips.rs`; [animation design](../../design/animation.md)
-- needs: (none)
+- needs: anim-attack-track
 - used by: anim-bake-tool, baked-animation-tables, anim-beast-clips
 - try: `./scripts/test-all.py -p anim`
 
@@ -59,7 +59,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - state: BUILT (last touched 2026-12-31); bins `bake_beast`, `export_beast`, `preview_beast`; which creatures have beast clips is not verified
 - lives: `crates/anim/src/beast`; `crates/anim/src/source.rs`; `crates/anim/src/bin/bake_beast.rs`; `crates/anim/src/bin/export_beast.rs`; `crates/anim/src/bin/preview_beast.rs`
 - needs: anim-bake-intent
-- used by: baked-animation-tables, creature-skins
+- used by: baked-animation-tables (conceptual: beast tables are written beside baked.rs by bake_beast), creature-skins
 - try: `./scripts/cargo.sh run --release -p anim --bin preview_beast`
 
 ### anim-attack-track
@@ -68,8 +68,8 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - kind: tool
 - state: BUILT (last touched 2026-12-31); `anim/src/bin/audit.rs` audits; `overlay-hitbox-rule` is the standing rule
 - lives: `crates/anim/src/track.rs`; `crates/anim/src/bin/audit.rs`
-- needs: anim-bake-intent, hit-resolution
-- used by: anim-bake-tool, overlay-hitbox-rule
+- needs: hit-resolution, overlay-hitbox-rule
+- used by: anim-bake-tool, anim-bake-intent
 - try: `./scripts/cargo.sh run --release -p anim --bin audit`
 
 ### anim-contact-sheets

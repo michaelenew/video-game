@@ -9,7 +9,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/game/src/palette.rs`; `crates/game/src/bake.rs`; [oven knobs](../../design/feel-and-engagement.md)
 - needs: oven-baked-tuning, one-platform-rule
-- used by: oven-knobs-rule
+- used by: oven-knobs-rule (conceptual: the rule names F7 as the way to edit knobs, it is not code that calls it)
 - try: F7 in a game; `cargo run -p sim --bin bake_tuning`
 
 ### animation-hub
@@ -38,7 +38,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: tool
 - state: BUILT (last touched 2026-12-31); never read a speed off a quick build (CLAUDE.md)
 - lives: `crates/game/src/profile.rs`; `./scripts/profile.sh`
-- needs: frame-budget-rule
+- needs: frame-budget-rule (conceptual: it reads frame cost, the rule is enforced by tests not by profile.rs)
 - used by: 
 - try: `./scripts/profile.sh`
 
@@ -58,6 +58,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: tool
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/game/src/trunk_gap.rs`
-- needs: plants-drawn, underfall-growth-table
+- needs: arenas-drawn, underfall-growth-table
 - used by: 
 - try: `cargo test -p game trunk_gap -- --ignored --nocapture`

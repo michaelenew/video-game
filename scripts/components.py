@@ -67,9 +67,22 @@ def parse():
 
 
 def ids(text):
-    """Component ids named in a needs / used by line: leading word of each comma item."""
+    """Component ids named in a needs / used by line: the leading word of each item, items split on commas and
+    semicolons outside parentheses (so `(conceptual: a, b)` annotations may contain either)."""
+    items, depth, cur = [], 0, ""
+    for ch in text or "":
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth = max(0, depth - 1)
+        if ch in ",;" and depth == 0:
+            items.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    items.append(cur)
     found = []
-    for item in re.split(r"[;,]", text or ""):
+    for item in items:
         item = item.strip().strip("`")
         if item:
             found.append(re.split(r"[\s(]", item)[0].strip("`"))
@@ -200,7 +213,7 @@ checks other things), look (how something is drawn), sound, rule (a standing con
 baked sets), **stream** (a workstream: a player outcome; it writes `uses:` for the components it stands on).
 **States:** BUILT, PARTLY, ON BRANCH, PAUSED, OWED, PROPOSED, SCRAP, STALE (as [MAINTAINING](../MAINTAINING.md#how-to-write-an-entry)); a component that
 is real but used by nothing yet is BUILT with an empty `used by`. `needs` and `uses` are checked; `used by` may add a use
-that is OWED. `python3 scripts/components.py check` (run by `check-context.py`) fails on a missing kind, state, pointer or
+that is OWED; a link that is by design or data and not by code is written `id (conceptual: why)`, and a drawn thing is listed as `needs` of the drawer, never as `used by` of what it draws. `python3 scripts/components.py links` audits links the code never shows (a soft report). `python3 scripts/components.py check` (run by `check-context.py`) fails on a missing kind, state, pointer or
 id, and on a stream with no `uses:`."""
 
 

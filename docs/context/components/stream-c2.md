@@ -38,8 +38,8 @@ Workstreams the owner asked for or floated that had no entry of their own. Sourc
 - kind: stream
 - state: OWED (owner 2026-12-28, "QUEUED, not built"; the focus week lists it as small owed item 5 "if it comes cheaply with a landing"); only water answers today (`crates/view/src/splash.rs`, `crates/sim/src/state/water_shots.rs`)
 - lives: [late December](../intent/late-december.md); [focus week](../intent/focus-week.md); `crates/view/src/splash.rs`
-- uses: splash-drawn, creature-contact-traces, hit-resolution, overlay-hitbox-rule, hit-body-fx, element-effects, terrain-queries
-- used by: knockdown-recovery (a thrown body meeting a surface)
+- uses: splash-drawn, creature-contact-traces (conceptual: planned reuse, the stream is not built), hit-resolution, overlay-hitbox-rule, hit-body-fx (conceptual: planned reuse, the stream is not built), element-effects (conceptual: planned reuse, the stream is not built), terrain-queries (conceptual: planned reuse, the stream is not built)
+- used by: knockdown-recovery (conceptual: a thrown body meeting a surface should leave a mark, a wish not code)
 - try: none yet
 
 ### prose-rig-calibration

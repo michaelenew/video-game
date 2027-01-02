@@ -47,7 +47,7 @@
 - state: BUILT (last touched 2027-01-02); trap: `quarryfight` fights the opening's tail, not the first hunt's animal (first-hunt-knockdown.md)
 - lives: `crates/hunt/src/lib.rs`; `crates/hunt/src/bin/bredfight.rs`; `crates/hunt/src/bin/quarryfight.rs`; `crates/hunt/src/bin/opening.rs`; `crates/hunt/examples/underfall_exchange.rs`; [code map](../code/hunt.md)
 - needs: aiming
-- used by: tell-prose-rig, knockdown-recovery, first-hunt, underfall-crossing-fights
+- used by: tell-prose-rig, knockdown-recovery (conceptual: the stream checks its fights with the hunter, no code link), first-hunt, underfall-crossing-fights
 - try: `cargo run -p hunt --bin fight -- --repeats 5`; `cargo run --release -p hunt --bin bredfight -- --kind 65 --by beginner --class champion --repeats 10`
 
 ### tend-morph-reader
@@ -127,7 +127,7 @@
 - state: BUILT 2026-11-02 (module doc)
 - lives: `crates/sim/src/bin/fightspace.rs`; `crates/sim/src/fightspace.rs`; [fight spaces](../../design/fight-spaces.md)
 - needs: fight-space-rule, fight-space-measure
-- used by: versus-stages, place-generator
+- used by: versus-stages (conceptual: it measures the stages - they do not call it), place-generator
 - try: `cargo run --release -p sim --bin fightspace`
 
 ### camcheck-tool
@@ -136,7 +136,7 @@
 - kind: tool
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/view/examples/camcheck.rs`; [camera](../engine/camera.md)
-- needs: terrain-asks-rule
+- needs: terrain-asks-rule, camera-rig
 - used by: place-standards-rule
 - try: `cargo run -p view --example camcheck -- underfall "x,z,from; ..."`
 
@@ -147,7 +147,7 @@
 - state: BUILT (last touched 2026-12-31); fixtures committed under `crates/sim/tests/fixtures/`
 - lives: `crates/sim/src/bin/envelope.rs`; `crates/sim/src/bin/courses.rs`; `crates/sim/src/bin/critcheck.rs`; `crates/sim/src/search.rs`; `crates/sim/tests/fixtures/envelope.txt`
 - needs: bulwark-not-a-mover-rule
-- used by: jump-courses, underfall-climb
+- used by: jump-courses, underfall-climb (conceptual: the climb was sized with the envelope and course checks, no code link)
 - try: `cargo run --release -p sim --bin envelope`; `cargo run --release -p sim --bin courses`
 
 ### bake-tuning-tool
@@ -177,7 +177,7 @@
 - state: PARTLY: built; the committed animal table and nine saved skins have drifted from what the current code writes (streams.md, owner asked whether to re-bake)
 - lives: `crates/sim/src/bin/generate.rs`; `crates/sim/src/bin/breedcheck.rs`; `crates/sim/src/bin/beastcheck.rs`; `scripts/bake-bred.sh`; [creatures](../creatures.md)
 - needs: bred-table, creature-generator
-- used by: bred-creatures, first-hunt
+- used by: bred-creatures (conceptual: bred-creatures reads the table generate writes not the tool), first-hunt
 - try: `cargo run -p sim --bin breedcheck`; `cargo run --release -p sim --bin generate -- --dry`
 
 ### look-sheets-tool

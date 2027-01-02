@@ -9,7 +9,7 @@ Parts of [eye-quick-picture](tool.md#eye-quick-picture) and [tend-morph-reader](
 - state: BUILT (last touched 2027-01-02); `tests/draws.rs`; `examples/shot.rs` writes a picture; NOT the game's renderer (it cannot tell how the game looks lit)
 - lives: `crates/eye/src/raster.rs`; `crates/eye/src/scene.rs`; `crates/eye/tests/draws.rs`; `crates/eye/examples/shot.rs`
 - needs: terrain-queries, camera-eye
-- used by: eye-quick-picture, play-sight-modes, look-eyeview, play-review-strip
+- used by: eye-quick-picture, look-eyeview (conceptual: same idea in look - its own code)
 - try: `./scripts/test-all.py -p eye --only draws`; `cargo run --release -p eye --example shot`
 
 ### eye-draws-things
@@ -29,7 +29,7 @@ Parts of [eye-quick-picture](tool.md#eye-quick-picture) and [tend-morph-reader](
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/eye/src/ground.rs`; `crates/eye/src/growth.rs`; `crates/eye/examples/roof.rs`
 - needs: eye-raster-scene, underfall-growth-table, look-underfall-ground
-- used by: eye-quick-picture, play-sight-modes
+- used by: eye-quick-picture
 - try: `cargo run --release -p eye --example roof`
 
 ### eye-words
@@ -38,7 +38,7 @@ Parts of [eye-quick-picture](tool.md#eye-quick-picture) and [tend-morph-reader](
 - kind: tool
 - state: BUILT (last touched 2026-12-31); `play/tests/eye_unnamed.rs` holds the rule that nothing is named early
 - lives: `crates/eye/src/words.rs`; `crates/play/tests/eye_unnamed.rs`
-- needs: eye-raster-scene
+- needs: eye-quick-picture, eye-draws-things
 - used by: play-sight-modes, play-text-game
 - try: `./scripts/test-all.py -p play --only eye_unnamed`
 
@@ -48,6 +48,6 @@ Parts of [eye-quick-picture](tool.md#eye-quick-picture) and [tend-morph-reader](
 - kind: tool
 - state: BUILT (last touched 2026-12-31); `tests/walk.rs`, `camp.rs`, `offer.rs`
 - lives: `crates/tend/src/walk.rs`; `crates/tend/tests/walk.rs`; `crates/tend/tests/camp.rs`; [morph in play](../../world/systems/morph-in-play.md)
-- needs: morph-creature, egg-and-trophies
+- needs: morph-creature, egg-and-trophies (conceptual: the walk code does not read sim::keep, the eggs are why the morph exists)
 - used by: tend-morph-reader, morph-companion, play-start-scenarios
 - try: `./scripts/test-all.py -p tend`
