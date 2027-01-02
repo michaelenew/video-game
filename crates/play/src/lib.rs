@@ -309,6 +309,21 @@ struct Chain {
 }
 
 /// An error line, the one shape every refusal takes.
+/// An error line's trailing hint ("-- `start underfall novice`") names a scenario of
+/// this tool: taken off, for a screen-only tester, who has only the game's own words.
+fn without_scenarios(text: String) -> String {
+    if !text.contains(" -- `start ") {
+        return text;
+    }
+    text.lines()
+        .map(|l| match l.find(" -- `start ") {
+            Some(at) if l.starts_with("error ") => &l[..at],
+            _ => l,
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 pub(crate) fn err(code: &str, msg: impl std::fmt::Display, hint: &str) -> String {
     format!("error {code}: {msg} -- {hint}")
 }
@@ -2223,6 +2238,13 @@ impl Session {
                 continue;
             }
             let r = self.command(part);
+            // `--sight screen`: a refusal says only what the game shows; a hint that
+            // names a scenario of this tool (`start underfall novice`) is not the game's.
+            let r = if self.screen_on() {
+                without_scenarios(r)
+            } else {
+                r
+            };
             if !r.is_empty() {
                 out.push(r);
             }

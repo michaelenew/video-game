@@ -1710,3 +1710,21 @@ fn a_bar_is_told_to_the_tenth_and_a_big_blow_leaves_its_slice() {
         "{hit}"
     );
 }
+
+#[test]
+fn a_refused_take_names_no_scenario_of_the_tool_to_a_screen_only_tester() {
+    // After the class, `take` again at a hunter: "nothing to take here", which used
+    // to end "-- `start underfall novice`", a scenario of this tool.
+    let mut s = Session::new();
+    s.set_screen(true);
+    s.run("start recruit_hunter champion");
+    s.run("take");
+    let said = s.run("take");
+    assert!(said.contains("error "), "{said}");
+    assert!(!said.contains("`start "), "{said}");
+    let mut t = Session::new();
+    t.run("start recruit_hunter champion");
+    t.run("take");
+    let said = t.run("take");
+    assert!(said.contains("`start "), "{said}");
+}
