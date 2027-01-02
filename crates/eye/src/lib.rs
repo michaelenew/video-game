@@ -38,6 +38,18 @@ mod spells;
 mod waders;
 pub mod words;
 
+static WAY_MARKS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Whether the lit way (stakes, banners) is drawn: the game's `--way none` draws none,
+/// and the tester's picture must match it. On unless turned off by `play --way none`.
+pub fn set_way_marks(on: bool) {
+    WAY_MARKS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub(crate) fn way_marks() -> bool {
+    WAY_MARKS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 pub use distant::{Distant, distant, id_of_critter};
 
 /// The pinhole camera the picture is drawn from, for reading where a world

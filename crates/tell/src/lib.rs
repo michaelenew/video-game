@@ -2,6 +2,7 @@
 
 pub mod bands;
 pub mod body;
+pub mod camp;
 pub mod checklist;
 pub mod exchange;
 pub mod fair;

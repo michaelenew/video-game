@@ -187,3 +187,5 @@ and the Reaver's pips, which is all the game shows there; the bar under a creatu
 **Still told, though no screen shows it:** a bred creature's exact health; `sign blood` and `sign drag` (the game
 does not draw the trail yet, so it is Look's to draw or the rig's to drop); who struck you from off the screen;
 that the Brackenmaw has limped home, when nobody saw it; the `wall:` line's measures; a windup's exact frames.
+
+**`--way none` (2027-01-02):** `python3 rig/walks.py ready --screen --way none recruit_camp recruit` runs the slot's game with `--way none` (the game's switch: no lit stakes, banner or way-back marks; the tester's picture draws none, `eye::set_way_marks`; the opening look still faces the road); the run log carries a `WAY none` record. `tell camp --tape FILE` says when a tape left the camp for the hunt and what it stopped at.

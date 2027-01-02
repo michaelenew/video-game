@@ -203,7 +203,7 @@ fn fx(x: f32) -> Fx {
 fn lit_way(b: &mut Brush, w: &World) {
     use sim::breed::world::FirstHunt;
     let me = 0;
-    if !w.harrow_hunt_laid() || w.standing_course().is_some() {
+    if !crate::way_marks() || !w.harrow_hunt_laid() || w.standing_course().is_some() {
         return;
     }
     let fought = w

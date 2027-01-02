@@ -42,6 +42,7 @@ const USAGE: &str = "usage:
   tell why <class|slug> [n] [--skill good|beginner] [--limit FRAMES] [--shift FRAMES --press jump|left|right|middle|mechanic|dodge] | --tape FILE
   tell walk underfall [flags] | tell walk --tape FILE [flags]
   tell first-hour
+  tell camp --tape FILE (when a walk left the camp for the hunt, and what it stopped at)
   tell resets --tape FILE (each time the first hunt's animal healed, and how far the fighter was)
   tell exchange recruit [--solo] [--skip-lesson] [--save FILE] | tell exchange --tape FILE
   tell journey <class> [--solo] [--bank] [--skip-lesson] [--save FILE]
@@ -231,6 +232,11 @@ fn go(args: &[String]) -> Result<String, String> {
             } else {
                 told
             })
+        }
+        "camp" => {
+            let file = value(rest, "--tape").ok_or(USAGE)?;
+            let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+            tell::camp::tell_camp(&Tape::from_text(&text)?)
         }
         "resets" => {
             let file = value(rest, "--tape").ok_or(USAGE)?;

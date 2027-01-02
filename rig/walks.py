@@ -492,7 +492,7 @@ def head_commit(root):
         return None
 
 
-def ready(args, root, force, stale_ok, hands=False, screen=False):
+def ready(args, root, force, stale_ok, hands=False, screen=False, way=None):
     if len(args) not in (1, 2, 4):
         sys.stderr.write(__doc__)
         return 2
@@ -518,13 +518,14 @@ def ready(args, root, force, stale_ok, hands=False, screen=False):
             os.remove(hands_path(root, slot))
         if screen:
             with open(screen_path(root, slot), "w", encoding="utf-8") as f:
-                f.write("on\n")
+                # `way=none`: the game is run with `--way none` (no lit way), and the picture draws none.
+                f.write("on" + (" way=%s" % way if way else "") + "\n")
         elif os.path.isfile(screen_path(root, slot)):
             os.remove(screen_path(root, slot))
         state = load_state(slot)
         state["ready"] = {"at": time.time(), "scenario": scenario, "commit": head_commit(root)}
         save_state(slot, state)
-    print("ready (%s)%s. Send these three Agent calls in ONE message:" % (root, (", hands mode" if hands else "") + (", screen-only mode" if screen else "")))
+    print("ready (%s)%s. Send these three Agent calls in ONE message:" % (root, (", hands mode" if hands else "") + (", screen-only mode" if screen else "") + (", way %s" % way if way else "")))
     for slot, cls in zip(SLOTS, classes):
         print('  subagent_type="blind-playtester-%d" prompt="start %s %s"' % (slot, scenario, cls))
     return 0
@@ -604,10 +605,13 @@ def finish(slot, transcript):
 
 def main(argv):
     opts = {"--force": False, "--stale-ok": False, "--hands": False, "--screen": False}
-    root, args, i = None, [], 0
+    root, args, i, way = None, [], 0, None
     while i < len(argv):
         if argv[i] in opts:
             opts[argv[i]] = True
+        elif argv[i] == "--way" and i + 1 < len(argv) and argv[i + 1] in ("none", "stakes"):
+            i += 1
+            way = argv[i] if argv[i] != "stakes" else None
         elif argv[i] == "--root" and i + 1 < len(argv):
             i += 1
             root = argv[i]
@@ -616,7 +620,7 @@ def main(argv):
         i += 1
     cmd, rest = (args[0], args[1:]) if args else ("", [])
     if cmd == "ready":
-        return ready(rest, server_root(root), opts["--force"], opts["--stale-ok"], opts["--hands"], opts["--screen"])
+        return ready(rest, server_root(root), opts["--force"], opts["--stale-ok"], opts["--hands"], opts["--screen"], way)
     if cmd == "status" and not rest:
         return status()
     if cmd == "collect" and len(rest) == 1:
