@@ -31,7 +31,7 @@ See also [engine.md](../engine.md) (crates, budgets, netcode) and [classes.md](.
 | Something left on the field (pillar, pool, field) | `effects.rs` `EffectKind`; its per-frame behaviour in `state/lasting/<class>.rs` |
 | Walking, jumping, ledges, walls | `state.rs` `step_player` (8745), `catch_a_ledge` (10201), `cling_to_the_wall` (10048) |
 | Any feel number | [`oven.rs`](../../../crates/sim/src/oven.rs) knob, F7 in game, `cargo run -p sim --bin bake_tuning`; reasons in `tuning.rs` |
-| A new field in the snapshot | `state.rs` + `state/fields.rs`; a position also into `World::shift`; size cap 26 KiB |
+| A new field in the snapshot | `state.rs` + `state/fields.rs`; a position also into `World::shift`; size cap 27 KiB (`SNAPSHOT_CAP`, `tests/budget.rs`) |
 | A creature's body, moves or brain | `species/<name>/` ([creatures](sim-combat/creatures.md)) |
 | A versus stage, a course, a tutorial hall | [modes](sim-combat/modes-and-tools.md) |
 

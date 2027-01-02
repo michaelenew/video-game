@@ -89,7 +89,7 @@ Every file below was checked to exist (2026-12-27). Paths under `crates/`; `sim:
 | Every magnitude is an Oven knob | `sim:knobs.rs` | |
 | Committed `tuned.rs` matches the Oven | `sim:oven.rs` | Fix with `cargo run -p sim --bin bake_tuning`. |
 | No floats; deterministic | `sim:no_floats.rs`, `determinism.rs` | No dependencies is only a note in `sim/Cargo.toml`. |
-| Frame budgets, no allocation, 26 KiB `World` | `sim:budget.rs`, `view/tests/budget.rs`, `net/tests/budget.rs` | A missed timing is reported and fails nothing ([engine](../engine.md)). |
+| Frame budgets, no allocation, 27 KiB `World` | `sim:budget.rs`, `view/tests/budget.rs`, `net/tests/budget.rs` | A missed timing is reported and fails nothing ([engine](../engine.md)). |
 | No table built inside a frame | `sim:cold_start.rs` | |
 | Every material warmed | `game/tests/warm.rs` | |
 | Feel relationships | `sim:feel.rs` | A failure may mean the design changed: update the feel log too. |

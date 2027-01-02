@@ -1,5 +1,5 @@
 ---
-status: proposed; audited against the build 2026-09-15
+status: partly built (dodge, the guard state and the parry window are in `sim::state`; the crouch-roll is not built and not wanted; the marks 'Built' below say which is which); audited against the build 2026-09-15
 decided: 2026-09-09
 audited: 2026-09-15
 resolves: the block/parry open question in combat-kernel.md

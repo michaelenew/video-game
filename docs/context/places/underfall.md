@@ -28,7 +28,7 @@ order: read by date).
 | The giant trunk, its roots; tree columns | `root.rs`, `columns.rs` | BUILT; see [the living shaft](#where-the-great-trunk-emerges), [pod route](#why-climb-before-the-fall) |
 | Ways back up to the wreck | `debris.rs`, `scramble.rs` | BUILT |
 | The wreck, the cart's trail, a dying hunter's orders | `wreck.rs`, `cart_trail.rs`, `orders.rs` | BUILT |
-| First class taken at a broken rock; top of the climb | `step_up.rs`, `summit.rs` | BUILT |
+| Top of the climb (the class is no longer taken here: a Recruit earns it at a Harrowgate camp hunter, `crates/sim/src/advance.rs`) | `summit.rs` | BUILT |
 | The bowl (land, ridges, river, saddle, cart's lane, camp point, `past_the_edge` ring) | `bowl.rs`, edge rule in `../edge.rs` | BUILT |
 | Lure cue table | `lures.rs` | empty on purpose: there are no lures |
 
