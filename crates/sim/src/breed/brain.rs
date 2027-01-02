@@ -539,6 +539,16 @@ impl Brain {
         if super::homes::is_first_quarry(&me.genome) {
             t.leash = t.leash.min(tuning::first_hunt_leash());
         }
+        // **The lake's beast never tires of a swimmer** (the owner: "tracking
+        // you any time you are in deep water"): no leash, no stamina, no
+        // ceiling, no cool-down to speak of. It still loses one it cannot
+        // sense for its memory (a swimmer it is not given is not sensed).
+        if me.beast {
+            t.leash = Fx::from_int(30_000);
+            t.stamina = i32::MAX;
+            t.ceiling = i32::MAX;
+            t.cooldown = 1;
+        }
         let far = self.anchor.is_some_and(|home| {
             let quarry = self.believed(now).map_or(me.at, |(at, _)| at);
             Pursuit::beyond_leash(&t, home, me.at, quarry)

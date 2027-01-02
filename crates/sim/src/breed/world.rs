@@ -2286,7 +2286,7 @@ impl Pool {
             // **The lake's beast** goes for a swimmer, and for nobody on land.
             let beast = is_beast(l);
             if beast {
-                n = super::beast::sees(&mut mine[..n], l.pos(), place);
+                n = super::beast::sees(&mut mine[..n], place);
             }
             let subjects = &mine[..n];
             let nearest = fighters
@@ -2346,6 +2346,13 @@ impl Pool {
                     does
                 } else if stunned || alone {
                     Choice::Stand
+                } else if beast
+                    && let Some(way) =
+                        super::beast::detour(&mut k.brain, &k.actor, map_origin, subjects, place)
+                {
+                    // **The lake's beast** goes round by its loop to a swimmer
+                    // it cannot swim straight at.
+                    way
                 } else if let Some(threat) = flight.and_then(|n| n.him) {
                     k.brain.amble(&k.actor, l.pos().sub(threat), Fx::ONE, place)
                 } else if homeward[slot].is_none() && flight::grazer(l) {
@@ -2426,8 +2433,7 @@ impl Pool {
                             && !k.brain.engaged()
                             && homeward[slot].is_none() =>
                     {
-                        let home = home_flat(kind, map_origin);
-                        super::beast::cruise(&mut k.brain, &k.actor, now, home, place)
+                        super::beast::cruise(&mut k.brain, &k.actor, map_origin, place)
                     }
                     _ => choice,
                 };
@@ -2637,7 +2643,15 @@ impl Pool {
                     *home = send(&l, false);
                 }
             }
-            if !l.here() || quarry::is(&l) || fighters.iter().any(|f| gap(f.at, l.pos()) <= far) {
+            // (The lake's beast is kept awake by anybody on its lake.)
+            let kept = if is_beast(&l) {
+                fighters
+                    .iter()
+                    .any(|f| !f.fallen && super::beast::lake_has(f.at, map_origin, 30))
+            } else {
+                fighters.iter().any(|f| gap(f.at, l.pos()) <= far)
+            };
+            if !l.here() || quarry::is(&l) || kept {
                 continue;
             }
             if self.may_rest(slot, hour, place, map_origin, seen) {
@@ -2666,6 +2680,22 @@ impl Pool {
                 lid_home(kind, hour, map_origin).map(|(at, seen)| (at, near.mul(seen), true)),
             ];
             for (flat, near, lid) in both.into_iter().flatten() {
+                // **The lake's beast** wakes for anybody on its lake, the
+                // nearest taken as far as its loop's place this frame.
+                if kind == homes::BEAST && !lid {
+                    let (x, z) = super::beast::on_loop_at(hour.now);
+                    let at = super::beast::world_of((x, z), Fx::ZERO, map_origin);
+                    for f in fighters {
+                        let d = gap(f.at, at);
+                        if !f.fallen
+                            && super::beast::lake_has(f.at, map_origin, 0)
+                            && r.is_none_or(|(b, _)| d < b)
+                        {
+                            *r = Some((d, false));
+                        }
+                    }
+                    continue;
+                }
                 for f in fighters {
                     if f.at.x.sub(flat.x).abs() > near || f.at.z.sub(flat.z).abs() > near {
                         continue;
@@ -2955,6 +2985,19 @@ fn born(
         });
     }
     let home = home_of(kind, map_origin, place, lid, arena);
+    // **The lake's beast wakes, and is drawn asleep, where its loop has it at
+    // this frame** ([`super::beast::on_loop_at`]).
+    let home = if kind == homes::BEAST && !lid {
+        let (x, z) = super::beast::on_loop_at(hour.now);
+        let at = super::beast::world_of((x, z), Fx::ZERO, map_origin);
+        V3::new(
+            at.x,
+            place.floor(crate::atlas::lower_land(at.x, at.z)),
+            at.z,
+        )
+    } else {
+        home
+    };
     let place: &dyn Place = if lid { &on_lid } else { place };
     let origin = home;
     let mut facing = heading(kind, lid, arena);

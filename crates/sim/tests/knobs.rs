@@ -334,8 +334,24 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "const DIRECT_M: i32 = 160",
+        "How far the lake beast is swum straight at a swimmer before it goes round by its loop (breed::beast::detour): routing through the lake's piers and pillars, level data like the loop's own waypoints; how fast it swims is BeastPace.",
+    ),
+    (
+        "let half = Fx::from_int(3)",
+        "Half the lake beast's width, for asking whether a line of water is clear for a body (breed::beast::clear_to): its body's shape, not a feel value.",
+    ),
+    (
+        "let (mut done, stretch) = (Fx::ZERO, Fx::from_int(40))",
+        "The stretch, metres, in which the lake beast's clear-water question is asked so that a shoal is not stepped over (breed::beast::clear_to): a sampling step, not a feel value.",
+    ),
+    (
+        "t.leash = Fx::from_int(30_000)",
+        "'No leash' for the lake beast's pursuit (breed::brain::pursue): further than the map is wide, the owner's 'tracking you any time you are in deep water'; not a tunable distance.",
+    ),
+    (
         "g.sliders.size = Fx::from_raw(38110)",
-        "The lake beast's body: kind 15's generated genome with its size slider set so it is 5.5 m long (build::length_m), the owner's 'big and nasty in the water' (2027-01-02). A look, data like a baked row, judged by seeing it; what it does is the Oven's BeastSees, BeastPace and BeastBite.",
+        "The lake beast's body: kind 15's generated genome with its size slider set so it is 5.5 m long (build::length_m), the owner's 'big and nasty in the water' (2027-01-02). A look, data like a baked row, judged by seeing it; what it does is the Oven's BeastPace, BeastCruise and BeastBite.",
     ),
     (
         "const WHOLE: i32 = 0x1f",

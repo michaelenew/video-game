@@ -1,21 +1,23 @@
 //! **The lake's beast** (`breed::beast`, the owner 2027-01-02: "swimming
 //! should be a nerve wracking moment, so perhaps there is something big and
-//! nasty in the water that starts coming for you if you enter the water, so
-//! ... it becomes a calculated choice where you have to judge the distance to
-//! the water thing vs your swim speed, and if you fall from the waterfall
-//! climb it becomes a real scary moment even though you don't die right
-//! away").
+//! nasty in the water that starts coming for you if you enter the water ...
+//! a calculated choice where you have to judge the distance to the water
+//! thing vs your swim speed, and if you fall from the waterfall climb it
+//! becomes a real scary moment even though you don't die right away"; and
+//! "The water beast wanders around the deep waterways and is faster than you,
+//! tracking you any time you are in deep water").
 //!
-//! The spined charger of the lake's knot (kind 15) lives in the fall's pool,
-//! west of the apron. What is asked of it, each a test:
+//! The spined charger of the lake's knot (kind 15), 5.5 m long, wanders a
+//! closed loop through the lake's deep water (`beast::LOOP`). What is asked of
+//! it, each a test:
 //!
-//! - it is **seen from the shore** before anyone commits: from the apron a
-//!   fighter on dry ground watches it wake and cruise, back out of the water;
-//! - it **goes for a swimmer** in reach, **at a pace just under a swimmer's**,
-//!   so one who starts close is caught and one who judges the distance well,
-//!   and goes at once, is not;
-//! - a fall from the climb **lands in its water with time to get out**;
-//! - it **never follows onto land**, and never leaves the water;
+//! - the loop is deep water all round and one body of water, and it is seen
+//!   from the apron, moving, with its back out, from the first frame;
+//! - it is **faster than a swimmer** and goes for a swimmer **anywhere** in deep
+//!   water, wherever it is on its loop: a table of the seconds a swimmer has;
+//! - it **never goes for, or bites, a fighter in the shallows or on land**,
+//!   and never leaves deep water (1.6 m), chasing the swimmer's real place;
+//! - sent off its loop, it **swims back** to it (no jump a player can see);
 //! - it is deterministic, and the world is no bigger for it.
 
 use sim::arena::ArenaId;
@@ -31,8 +33,6 @@ const APRON_EDGE: (f32, f32) = (1.5, 550.0);
 const APRON_MIDDLE: (i32, i32) = (3, 538);
 /// Where a fighter stands on the apron's west edge to watch the pool.
 const APRON_WATCH: (i32, i32) = (0, 542);
-/// Where the climb comes down, over the pool (`underfall::course::AXIS`).
-const CLIMB_AXIS: (i32, i32) = (-18, 572);
 
 fn world() -> World {
     let mut w = World::arrive(
@@ -107,8 +107,56 @@ fn swimming(w: &World) -> bool {
     sim::water::afloat(&w.players[0], &w.terrain())
 }
 
+/// Put the awake beast `s` centimetres along its loop (it is where the loop
+/// has it at frame zero until then): what a test does to ask "what if it
+/// were there".
+fn put_beast(w: &mut World, s: i64) {
+    let o = w.map_origin();
+    let (x, z) = sim::breed::beast::point_at(s);
+    let slot = w
+        .bred
+        .live
+        .iter()
+        .position(|l| l.here() && l.alive() && l.kind as usize == homes::BEAST)
+        .expect("the beast is not awake");
+    let l = &mut w.bred.live[slot];
+    l.x = ((x * 65536 / 100) as i32) - o.x.raw();
+    l.z = ((z * 65536 / 100) as i32) - o.z.raw();
+}
+
+/// Distance in map metres between two map points.
+fn dist(a: (f32, f32), b: (f32, f32)) -> f32 {
+    ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt()
+}
+
+/// The three places on its loop the table asks about for a swimmer at `at`:
+/// the nearest, the middle (the median by straight distance) and the
+/// farthest, as metres along the loop.
+fn places(at: (i32, i32)) -> [(&'static str, i64); 3] {
+    let len = sim::breed::beast::loop_cm();
+    let mut all: Vec<(f32, i64)> = (0..len / 500)
+        .map(|i| {
+            let s = i * 500;
+            let (x, z) = sim::breed::beast::point_at(s);
+            (
+                dist(
+                    (x as f32 / 100.0, z as f32 / 100.0),
+                    (at.0 as f32, at.1 as f32),
+                ),
+                s,
+            )
+        })
+        .collect();
+    all.sort_by(|a, b| a.0.total_cmp(&b.0));
+    [
+        ("nearest", all[0].1),
+        ("middle", all[all.len() / 2].1),
+        ("farthest", all[all.len() - 1].1),
+    ]
+}
+
 /// What one swim came to.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Swum {
     /// The nearest the beast came, metres.
     closest: f32,
@@ -116,44 +164,71 @@ struct Swum {
     lost: i32,
     /// Frames from landing in the water to being out of it (`None`: never).
     out_after: Option<i32>,
+    /// Frames from landing in the water to the first bite (`None`: none).
+    first_bite_at: Option<i32>,
     /// What the first bite took.
     first_bite: i32,
     /// Was the beast up at all.
     woke: bool,
 }
 
-/// **Swim straight for the apron's edge** from `start`: held still for
-/// `wait` frames after first floating (the one who hesitates), then forward
-/// toward the edge, until 2 s out of the water. A fall starts `up` metres
-/// high.
-fn swim(start: (i32, i32), up: i32, wait: i32) -> Swum {
-    swim_to(start, up, wait, APRON_EDGE, None)
+impl Swum {
+    fn seconds(&self) -> String {
+        match self.first_bite_at {
+            Some(f) => format!("{:5.1} s", f as f32 / 60.0),
+            None => "  none ".into(),
+        }
+    }
 }
 
-/// [`swim`] toward any point, for at most `limit` frames after floating.
-fn swim_to(start: (i32, i32), up: i32, wait: i32, goal: (f32, f32), limit: Option<i32>) -> Swum {
+/// **A swim**: the swimmer starts at `start` (`up` metres high if it is to
+/// fall), the beast is put `s` along its loop once it is awake (`None`: where
+/// it wakes), and `goal` says, each frame since first floating and from where
+/// the swimmer is, where to swim to (`None`: float). Ends 2 s after getting
+/// out, 3 s after the first bite, or at `limit` frames after floating.
+fn swim(
+    start: (i32, i32),
+    up: i32,
+    s: Option<i64>,
+    limit: i32,
+    goal: &dyn Fn(i32, (f32, f32)) -> Option<(f32, f32)>,
+) -> Swum {
     let mut w = world();
     swim_at(&mut w, start, up);
     let mut r = Swum {
         closest: f32::MAX,
         lost: 0,
+        first_bite_at: None,
         first_bite: 0,
         out_after: None,
         woke: false,
     };
     let mut floated: Option<i32> = None;
-    for frame in 0..1800 {
+    for frame in 0..7200 {
         let (px, pz) = at_of(&w, w.players[0].pos);
-        let aim = sim::math::atan2_turns(
-            Fx::from_raw(((goal.1 - pz) * 65536.0) as i32),
-            Fx::from_raw(((goal.0 - px) * 65536.0) as i32),
-        )
-        .raw() as u16;
-        let go = floated.is_some_and(|l| frame >= l + wait);
-        w.advance([
-            Input::looking_at(if go { Input::W } else { 0 }, aim, 0),
-            Input::new(0),
-        ]);
+        let since = floated.map_or(-1, |l| frame - l);
+        let to = if since >= 0 {
+            goal(since, (px, pz))
+        } else {
+            None
+        };
+        let input = match to {
+            Some(g) => {
+                let aim = sim::math::atan2_turns(
+                    Fx::from_raw(((g.1 - pz) * 65536.0) as i32),
+                    Fx::from_raw(((g.0 - px) * 65536.0) as i32),
+                )
+                .raw() as u16;
+                Input::looking_at(Input::W, aim, 0)
+            }
+            None => Input::looking_at(0, 0, 0),
+        };
+        w.advance([input, Input::new(0)]);
+        if frame == 0
+            && let Some(s) = s
+        {
+            put_beast(&mut w, s);
+        }
         let afloat = swimming(&w);
         if afloat && floated.is_none() {
             floated = Some(frame);
@@ -171,15 +246,13 @@ fn swim_to(start: (i32, i32), up: i32, wait: i32, goal: (f32, f32), limit: Optio
         let now_lost = 1000 - w.players[0].health;
         if r.first_bite == 0 && now_lost > 0 {
             r.first_bite = now_lost;
+            r.first_bite_at = floated.map(|l| frame - l);
         }
         r.lost = r.lost.max(now_lost);
-        if let (Some(l), Some(n)) = (floated, limit)
-            && frame > l + n
-        {
-            break;
-        }
-        if let (Some(l), Some(out)) = (floated, r.out_after)
-            && frame > l + out + 120
+        let Some(l) = floated else { continue };
+        if frame > l + limit
+            || r.out_after.is_some_and(|o| frame > l + o + 120)
+            || r.first_bite_at.is_some_and(|b| frame > l + b + 180)
         {
             break;
         }
@@ -187,50 +260,30 @@ fn swim_to(start: (i32, i32), up: i32, wait: i32, goal: (f32, f32), limit: Optio
     r
 }
 
-/// It is one row of the table, in the fall's deep water, and slower than a
-/// swimmer by a fixed share (the judgement a swimmer is asked to make).
-#[test]
-fn the_beast_is_one_kind_in_deep_water_and_swims_just_under_a_player() {
-    assert_eq!(homes::home(homes::BEAST), homes::BEAST_HOME);
-    let w = world();
-    let t = w.terrain();
-    let o = w.map_origin();
-    let (x, z) = (
-        m(homes::BEAST_HOME.0).sub(o.x),
-        m(homes::BEAST_HOME.1).sub(o.z),
-    );
-    let (surface, bed) = sim::water::column(&t, sim::atlas::lower_land(x, z)).expect("water");
-    assert!(
-        surface.sub(bed).raw() >= tuning::water_swim_from().raw(),
-        "its home is not deep water"
-    );
-    let pace = tuning::beast_pace();
-    assert!(
-        pace < Fx::ONE && pace.raw() >= Fx::ratio(3, 4).raw(),
-        "its pace is {} of a swimmer's",
-        f(pace)
-    );
-    println!(
-        "player swims {:.2} m/s, the beast {:.2} m/s",
-        f(tuning::move_speed().mul(tuning::water_swim_speed())),
-        f(tuning::move_speed()
-            .mul(tuning::water_swim_speed())
-            .mul(pace))
-    );
+/// Swim to a point and then on to the apron's edge; or float.
+fn toward(goal: (f32, f32)) -> impl Fn(i32, (f32, f32)) -> Option<(f32, f32)> {
+    move |_, _| Some(goal)
 }
 
-/// **Seen from the shore**: on dry ground at the apron's edge it is awake
-/// inside the first seconds, its back is out of the water, it keeps moving,
-/// it never comes out of the deep, and it does nothing to a fighter on land.
+/// The first deep water off the apron's west end, where a fighter who steps
+/// off the edge swims from (map metres).
+const WAY_SWIM: (i32, i32) = (-4, 556);
+
+/// **Seen once, plainly, before the first deep water** a player can reach:
+/// from the apron's edge, in the first ten seconds and throughout the first
+/// ten, the beast is awake, in deep water, moving, its back out, in view
+/// (nothing solid between the eye and it) and not far; and it does nothing to
+/// a fighter on land.
 #[test]
-fn it_is_seen_from_the_apron_cruising_and_does_nothing_to_a_fighter_on_land() {
+fn it_is_seen_from_the_apron_from_the_first_frame_and_does_nothing_to_a_fighter_on_land() {
     let mut w = world();
     stand_at(&mut w, APRON_WATCH);
     assert!(!swimming(&w));
-    let (mut shown, mut seen, mut travelled) = (0, 0, 0.0f32);
+    let (mut shown, mut seen, mut in_view, mut travelled) = (0, 0, 0, 0.0f32);
     let mut last: Option<(f32, f32)> = None;
     let mut woke: Option<i32> = None;
-    for frame in 0..1800 {
+    let mut farthest = 0.0f32;
+    for frame in 0..3600 {
         w.advance([Input::new(0); 2]);
         let t = w.terrain();
         if let Some(l) = beast(&w) {
@@ -247,93 +300,387 @@ fn it_is_seen_from_the_apron_cruising_and_does_nothing_to_a_fighter_on_land() {
                 shown += 1;
             }
             let at = at_of(&w, l.pos());
+            farthest = farthest.max(dist(at, (APRON_WATCH.0 as f32, APRON_WATCH.1 as f32)));
+            // In view: the eye a metre and a half up, the back a metre over the surface.
+            let eye = w.players[0]
+                .pos
+                .add(V3::new(Fx::ZERO, Fx::ratio(3, 2), Fx::ZERO));
+            let back = V3::new(l.pos().x, surface.add(Fx::ONE), l.pos().z);
+            if sim::aim::terrain_sight(eye, back, &t) {
+                in_view += 1;
+            }
+            if frame < 600 {
+                assert!(
+                    sim::aim::terrain_sight(eye, back, &t),
+                    "out of sight of the apron at frame {frame}, at {at:?}"
+                );
+            }
             if let Some(p) = last {
-                travelled += ((at.0 - p.0).powi(2) + (at.1 - p.1).powi(2)).sqrt();
+                travelled += dist(at, p);
             }
             last = Some(at);
         }
         assert_eq!(w.players[0].health, 1000, "hurt on land at frame {frame}");
     }
     let woke = woke.expect("it never woke for a fighter on the apron");
-    println!("woke at {woke}, back out {shown} of {seen} frames, {travelled:.1} m cruised");
-    assert!(woke < 120, "it woke at frame {woke}");
-    assert!(
-        shown * 10 >= seen * 8,
-        "its back was out {shown} of {seen} frames"
+    println!(
+        "woke at {woke}; in 3600 frames: back out {shown} of {seen}, in view of the apron {in_view}, \
+         {travelled:.0} m travelled, at most {farthest:.0} m off"
     );
-    assert!(travelled > 20.0, "it cruised only {travelled:.1} m");
+    assert!(woke < 5, "it woke at frame {woke}");
+    assert!(shown * 10 >= seen * 8, "back out {shown} of {seen} frames");
+    assert!(in_view * 10 >= seen * 6, "in view only {in_view} of {seen}");
+    // A minute of it: 3 m/s.
+    assert!(travelled > 120.0, "it wandered only {travelled:.1} m");
 }
 
-/// **Calculated**: swum straight at the edge, one who starts close is caught
-/// and one who judges the distance and goes at once is not. One who
-/// hesitates where the second goes is.
-// TO BE REWRITTEN FOR WANDERING (owner, 2027-01-02: the beast wanders all connected deep
-// water, is faster than a swimmer and tracks any swimmer from anywhere). Fails since kind 15
-// became a 5.5 m body: the 5.5 m body (2027-01-02) is caught from 20 m and has a longer reach than these distances assume.
-#[ignore = "to be rewritten for wandering: see the comment above"]
+/// **Its loop is deep water all round**, a body's width either side, is one
+/// body of water with the fall's pool and the lake, and its length and period
+/// are what the notes say.
 #[test]
-fn close_is_caught_and_judged_well_escapes() {
-    let close = swim((-34, 566), 0, 0);
-    println!("close: {close:?}");
-    assert!(close.woke && close.lost > 0, "{close:?}");
-
-    // Twenty metres and more from it: away at once.
-    let judged = swim((-18, 572), 0, 0);
-    println!("judged: {judged:?}");
-    assert!(judged.woke, "{judged:?}");
-    assert_eq!(judged.lost, 0, "{judged:?}");
-    assert!(judged.out_after.is_some(), "{judged:?}");
-    assert!(judged.closest > 4.0, "{judged:?}");
-
-    // The same water three seconds later is a bite.
-    let near = swim((-22, 566), 0, 0);
-    let late = swim((-22, 566), 0, 180);
-    println!("near, at once: {near:?}\nnear, three seconds late: {late:?}");
-    assert_eq!(near.lost, 0, "{near:?}");
-    assert!(late.lost > 0, "{late:?}");
-}
-
-/// **A fall from the climb** lands in its water, awake, with time to get out
-/// if the swimmer goes at once; one who hangs about is bitten hard and lives.
-// TO BE REWRITTEN FOR WANDERING (owner, 2027-01-02: the beast wanders all connected deep
-// water, is faster than a swimmer and tracks any swimmer from anywhere). Fails since kind 15
-// became a 5.5 m body: the 5.5 m body closes to under 1 m where the 1.9 m one stayed 11 m off.
-#[ignore = "to be rewritten for wandering: see the comment above"]
-#[test]
-fn a_fall_from_the_climb_lands_in_its_water_with_time_to_get_out() {
-    let at_once = swim(CLIMB_AXIS, 20, 0);
-    println!("fall, at once: {at_once:?}");
-    assert!(at_once.woke, "{at_once:?}");
-    assert_eq!(at_once.lost, 0, "{at_once:?}");
-    assert!(at_once.out_after.is_some(), "{at_once:?}");
-    // It is near enough to be a fright.
+fn the_loop_is_deep_water_all_round_and_all_one_water() {
+    let w = world();
+    let (o, t) = (w.map_origin(), w.terrain());
+    let depth = |xcm: i64, zcm: i64| -> f32 {
+        let px = Fx::from_raw((xcm * 65536 / 100) as i32).sub(o.x);
+        let pz = Fx::from_raw((zcm * 65536 / 100) as i32).sub(o.z);
+        sim::water::column(&t, sim::atlas::lower_land(px, pz)).map_or(0.0, |(s, b)| f(s.sub(b)))
+    };
+    let len = sim::breed::beast::loop_cm();
+    let (mut worst, mut s) = (f32::MAX, 0);
+    while s < len {
+        let (x, z) = sim::breed::beast::point_at(s);
+        let mut here = depth(x, z);
+        for k in 0..8 {
+            let a = k as f32 * std::f32::consts::FRAC_PI_4;
+            here = here.min(depth(
+                x + (a.cos() * 400.0) as i64,
+                z + (a.sin() * 400.0) as i64,
+            ));
+        }
+        if here < 2.0 {
+            println!("shallow {here:.1} m at ({}, {})", x / 100, z / 100);
+        }
+        // Nothing solid stands in the water at a body's height within its
+        // reach (a pier, a pillar with its top just under).
+        let c = |v: i64| Fx::from_raw((v * 65536 / 100) as i32);
+        let (cx, cz) = (c(x).sub(o.x), c(z).sub(o.z));
+        if let Some((surface, _)) = sim::water::column(&t, sim::atlas::lower_land(cx, cz)) {
+            let (lo, hi) = (
+                V3::new(cx.sub(m(3)), surface.sub(Fx::ratio(6, 5)), cz.sub(m(3))),
+                V3::new(cx.add(m(3)), surface.add(Fx::ratio(3, 2)), cz.add(m(3))),
+            );
+            for b in t.near(lo, hi) {
+                if b.min.x < hi.x
+                    && b.max.x > lo.x
+                    && b.min.y < hi.y
+                    && b.max.y > lo.y
+                    && b.min.z < hi.z
+                    && b.max.z > lo.z
+                {
+                    println!(
+                        "solid at ({}, {}): {:?}..{:?}",
+                        x / 100,
+                        z / 100,
+                        b.min,
+                        b.max
+                    );
+                    worst = worst.min(-1.0);
+                }
+            }
+        }
+        worst = worst.min(here);
+        s += 100;
+    }
+    println!(
+        "loop {} m, period {:.0} s at {:.1} m/s, shallowest within 4 m of it {worst:.2} m",
+        len / 100,
+        len as f32 / 100.0 / f(tuning::beast_cruise()),
+        f(tuning::beast_cruise())
+    );
     assert!(
-        at_once.closest > 8.0 && at_once.closest < 15.0,
-        "{at_once:?}"
+        worst >= 2.0,
+        "the loop passes within 4 m of {worst} m of water"
     );
 
-    // Where it is nearest, the delay of a held breath is a bite or two and
-    // not a kill.
-    let dawdled = swim(CLIMB_AXIS, 20, 180);
-    println!("fall, dawdling: {dawdled:?}");
-    assert!(dawdled.lost >= 200, "{dawdled:?}");
-    assert!(dawdled.lost < 1000, "{dawdled:?}");
+    // Flood fill of every deep cell (4 m grid, 1.6 m and over, x -170..160,
+    // z 390..700): the loop's water reaches the fall's pool and the lake.
+    let (x0, z0, cols, rows) = (-170, 390, 83i32, 78i32);
+    let deep = |c: i32, r: i32| depth((x0 + 4 * c) as i64 * 100, (z0 + 4 * r) as i64 * 100) >= 1.6;
+    let (sx, sz) = sim::breed::beast::point_at(0);
+    let start = (((sx / 100) as i32 - x0) / 4, ((sz / 100) as i32 - z0) / 4);
+    let mut seen = vec![false; (cols * rows) as usize];
+    let mut stack = vec![start];
+    let mut got = 0;
+    while let Some((c, r)) = stack.pop() {
+        if c < 0 || r < 0 || c >= cols || r >= rows || seen[(r * cols + c) as usize] || !deep(c, r)
+        {
+            continue;
+        }
+        seen[(r * cols + c) as usize] = true;
+        got += 1;
+        stack.extend([(c + 1, r), (c - 1, r), (c, r + 1), (c, r - 1)]);
+    }
+    let all = (0..rows)
+        .flat_map(|r| (0..cols).map(move |c| (c, r)))
+        .filter(|&(c, r)| deep(c, r))
+        .count();
+    println!("deep water in the box: {all} cells of 16 m2, {got} joined to the loop's");
+    // Every point of the loop is in the joined water, and so is the fall's pool.
+    let mut s = 0;
+    while s < len {
+        let (x, z) = sim::breed::beast::point_at(s);
+        let (c, r) = (((x / 100) as i32 - x0) / 4, ((z / 100) as i32 - z0) / 4);
+        assert!(
+            seen[(r * cols + c) as usize],
+            "loop point ({}, {}) is apart",
+            x / 100,
+            z / 100
+        );
+        s += 500;
+    }
+    let pool = ((25 - x0) / 4, (640 - z0) / 4);
+    assert!(
+        seen[(pool.1 * cols + pool.0) as usize],
+        "the fall's pool is apart"
+    );
+    assert!(got * 100 >= all * 90, "{got} of {all} deep cells joined");
 }
 
-/// **Never onto land**: out of the water and inland, nothing comes for a
-/// fighter -- nor ever out of the water for one -- and a swimmer further off
-/// than it sees is left alone.
-// TO BE REWRITTEN FOR WANDERING (owner, 2027-01-02: the beast wanders all connected deep
-// water, is faster than a swimmer and tracks any swimmer from anywhere). Fails since kind 15
-// became a 5.5 m body: the 5.5 m body's centre reaches the apron shore at (3.2, 556.0), 1.35 m deep, under the 1.6 m swim depth, chasing a swimmer's last place: its bound to deep water is not held for a body this size.
-#[ignore = "to be rewritten for wandering: see the comment above"]
+/// **Faster than a swimmer**, 4.2 against 3.85 m/s.
 #[test]
-fn it_does_not_follow_onto_land_and_leaves_a_far_swimmer_alone() {
-    // Swum out, then stood well inland for twenty seconds.
+fn the_beast_is_faster_than_a_swimmer() {
+    let pace = tuning::beast_pace();
+    assert!(pace > Fx::ONE && pace <= Fx::from_int(2), "{}", f(pace));
+    let swimmer = tuning::move_speed().mul(tuning::water_swim_speed());
+    let beast = swimmer.mul(pace);
+    println!(
+        "player swims {:.2} m/s, the beast {:.2} m/s",
+        f(swimmer),
+        f(beast)
+    );
+    assert!(f(beast) >= 4.1 && f(beast) <= 4.3);
+    assert!(
+        f(tuning::beast_cruise()) < f(swimmer),
+        "it wanders slower than it hunts"
+    );
+}
+
+/// **The table**: the seconds a swimmer has before the first bite, by where
+/// the beast is on its loop, for a swim of 20 m from a way out into the lake
+/// (then floating, and turning back for the way), and for a fall from the
+/// climb. Printed with `--nocapture`.
+#[test]
+fn the_seconds_a_swimmer_has_by_where_the_beast_is() {
+    let edge = APRON_EDGE;
+    let out = (WAY_SWIM.0 as f32, WAY_SWIM.1 as f32 + 20.0);
+    println!("\nSeconds from first floating to the first bite (beast 4.2 m/s, swimmer 3.85 m/s):");
+    println!(
+        "{:<34} {:>9} {:>9} {:>9}",
+        "", "nearest", "middle", "farthest"
+    );
+    // A swim of 20 m out from the way, then float.
+    let mut float = [None; 3];
+    let mut back = [None; 3];
+    let mut row_far = Vec::new();
+    for (i, (name, s)) in places(WAY_SWIM).into_iter().enumerate() {
+        let r = swim(WAY_SWIM, 0, Some(s), 3000, &|_, at| {
+            (dist(at, out) > 1.0).then_some(out)
+        });
+        assert!(r.woke, "{name}: {r:?}");
+        float[i] = r.first_bite_at;
+        row_far.push(r.seconds());
+        // Out 20 m and straight back to the edge.
+        let r = swim(WAY_SWIM, 0, Some(s), 1800, &|t, at| {
+            let _ = at;
+            if t < 320 { Some(out) } else { Some(edge) }
+        });
+        back[i] = r.first_bite_at;
+    }
+    println!(
+        "{:<34} {:>9} {:>9} {:>9}",
+        "20 m out from the apron, floats", row_far[0], row_far[1], row_far[2]
+    );
+    let secs = |v: Option<i32>| {
+        v.map_or("  never".to_string(), |f| {
+            format!("{:5.1} s", f as f32 / 60.0)
+        })
+    };
+    println!(
+        "{:<34} {:>9} {:>9} {:>9}",
+        "20 m out, then back to the way",
+        secs(back[0]),
+        secs(back[1]),
+        secs(back[2])
+    );
+    // A swimmer who floats is always found, wherever the beast is.
+    for (i, v) in float.iter().enumerate() {
+        assert!(v.is_some(), "floating swimmer was never bitten ({i})");
+    }
+    // The further away it is, the longer there is.
+    assert!(float[0] <= float[1] && float[1] <= float[2], "{float:?}");
+    // The nearest is a fright, not an instant: a second at least.
+    assert!(float[0].unwrap() >= 20, "{float:?}");
+
+    // A fall from the climb's landing, swimming at once for the apron.
+    for x in [-24, -18, -12, -6] {
+        let mut cells = Vec::new();
+        for (_, s) in places((x, 574)) {
+            let r = swim((x, 574), 20, Some(s), 1800, &toward(edge));
+            cells.push((r.seconds(), r.out_after.map(|o| o as f32 / 60.0), r.lost));
+        }
+        println!(
+            "{:<34} {:>9} {:>9} {:>9}   (out after {:?} s, health lost {:?})",
+            format!("fall at x {x}, swims for the apron"),
+            cells[0].0,
+            cells[1].0,
+            cells[2].0,
+            cells
+                .iter()
+                .map(|c| c.1.map(|v| (v * 10.0).round() / 10.0))
+                .collect::<Vec<_>>(),
+            cells.iter().map(|c| c.2).collect::<Vec<_>>()
+        );
+        // A fall is never a death sentence at once: not all three bites.
+        assert!(cells.iter().all(|c| c.2 < 1000), "{cells:?}");
+    }
+}
+
+/// **Tracked from anywhere, and from the far end of the lake**: a swimmer in
+/// the fall's pool with the beast at the lake's other end is found.
+#[test]
+fn it_tracks_a_swimmer_from_the_far_side_of_the_lake() {
+    let at = (25, 640);
+    let farthest = places(at)[2];
+    let r = swim(at, 0, Some(farthest.1), 7200, &|_, _| None);
+    println!("far end: beast starts {:.0} m off: {r:?}", {
+        let (x, z) = sim::breed::beast::point_at(farthest.1);
+        dist(
+            (x as f32 / 100.0, z as f32 / 100.0),
+            (at.0 as f32, at.1 as f32),
+        )
+    });
+    assert!(r.lost > 0, "{r:?}");
+    // It has to go all the way round by the loop: about a minute and a half.
+    assert!(r.first_bite_at.is_some_and(|f| f < 6000), "{r:?}");
+}
+
+/// **Never onto land, never into the shallows**: a fighter standing in the
+/// shallows or on the apron's edge is not gone for, and the beast's centre
+/// stays in water over a swimmer's head whatever it chases (a swimmer who
+/// climbed out at the apron shore: the beast came to 1.35 m of water there).
+#[test]
+fn it_does_not_follow_into_the_shallows_or_onto_land() {
+    // A fighter wading in the shallows off the apron stays unharmed.
     let mut w = world();
-    swim_at(&mut w, (-24, 566), 0);
+    let o = w.map_origin();
+    let t = w.terrain();
+    // The first shallows (0.4 to 1.4 m of water) east of the apron's south end.
+    let mut wade = None;
+    'find: for z in 545..560 {
+        for x in -20..60 {
+            let p = V3::new(m(x).sub(o.x), m(40), m(z).sub(o.z));
+            let at = t.ground_under(p);
+            if let Some((sf, bed)) = sim::water::column(&t, sim::atlas::lower_land(p.x, p.z))
+                && f(sf.sub(bed)) > 0.5
+                && f(sf.sub(bed)) < 1.2
+                && at.raw() <= bed.raw() + 1000
+            {
+                wade = Some((x, z));
+                break 'find;
+            }
+        }
+    }
+    let wade = wade.expect("no shallows off the apron");
+    stand_at(&mut w, wade);
+    println!("wading at {wade:?}");
+    assert!(!swimming(&w));
+    for frame in 0..1800 {
+        w.advance([Input::new(0); 2]);
+        assert!(!swimming(&w));
+        assert_eq!(
+            w.players[0].health, 1000,
+            "bitten in the shallows at frame {frame}"
+        );
+    }
+
+    // Swum out, chased, then stood well inland for twenty seconds: the beast's
+    // centre never leaves water over a swimmer's head, and nobody is bitten on land.
+    let mut w = world();
+    swim_at(&mut w, WAY_SWIM, 0);
     let mut out = None;
-    for frame in 0..1500 {
+    let mut shallowest = f32::MAX;
+    for frame in 0..3000 {
+        let (px, pz) = at_of(&w, w.players[0].pos);
+        let to = if out.is_some() {
+            (APRON_MIDDLE.0 as f32, APRON_MIDDLE.1 as f32)
+        } else {
+            // Out into the lake first, so that it arrives, then home.
+            if frame < 240 {
+                (-4.0, 590.0)
+            } else {
+                APRON_EDGE
+            }
+        };
+        let aim = sim::math::atan2_turns(
+            Fx::from_raw(((to.1 - pz) * 65536.0) as i32),
+            Fx::from_raw(((to.0 - px) * 65536.0) as i32),
+        )
+        .raw() as u16;
+        w.advance([Input::looking_at(Input::W, aim, 0), Input::new(0)]);
+        if frame == 0 {
+            put_beast(&mut w, places(WAY_SWIM)[0].1);
+        }
+        if out.is_none() && frame > 5 && !swimming(&w) {
+            out = Some(frame);
+        }
+        let t = w.terrain();
+        if let Some(l) = beast(&w) {
+            let (s, b) = sim::water::column(&t, sim::atlas::lower_land(l.pos().x, l.pos().z))
+                .expect("it is in water");
+            shallowest = shallowest.min(f(s.sub(b)));
+        }
+        if let Some(o) = out
+            && frame > o + 200
+        {
+            let before = w.players[0].health;
+            assert!(sim::water::wet(&t, w.players[0].pos).is_none());
+            for _ in 0..1200 {
+                w.advance([Input::new(0); 2]);
+                let t = w.terrain();
+                let l = beast(&w).expect("awake");
+                let (s, b) = sim::water::column(&t, sim::atlas::lower_land(l.pos().x, l.pos().z))
+                    .expect("it is in water");
+                shallowest = shallowest.min(f(s.sub(b)));
+                assert_eq!(w.players[0].health, before, "bitten on land");
+            }
+            break;
+        }
+    }
+    assert!(out.is_some(), "never got out");
+    println!("shallowest water under the beast's centre in the chase: {shallowest:.2} m");
+    assert!(
+        shallowest >= f(tuning::water_swim_from()) - 0.01,
+        "its centre reached {shallowest} m of water"
+    );
+}
+
+/// **It swims back**: chased to the apron shore, left by a swimmer who climbs
+/// out, it returns to its loop by swimming (never a step a player could not
+/// see it swim: a frame's move no more than its top pace), and is on the
+/// loop again, at its wander, within a minute.
+#[test]
+fn sent_off_its_loop_it_swims_back_to_it() {
+    let mut w = world();
+    swim_at(&mut w, WAY_SWIM, 0);
+    let mut out = None;
+    let mut last: Option<(f32, f32)> = None;
+    let mut biggest = 0.0f32;
+    let mut back_on: Option<i32> = None;
+    let top = f(tuning::move_speed()
+        .mul(tuning::water_swim_speed())
+        .mul(tuning::beast_pace()));
+    for frame in 0..4200 {
         let (px, pz) = at_of(&w, w.players[0].pos);
         let to = if out.is_some() {
             (APRON_MIDDLE.0 as f32, APRON_MIDDLE.1 as f32)
@@ -345,40 +692,47 @@ fn it_does_not_follow_onto_land_and_leaves_a_far_swimmer_alone() {
             Fx::from_raw(((to.0 - px) * 65536.0) as i32),
         )
         .raw() as u16;
-        w.advance([Input::looking_at(Input::W, aim, 0), Input::new(0)]);
-        if out.is_none() && frame > 5 && !swimming(&w) {
+        let going = out.is_some() || frame > 300;
+        w.advance([
+            Input::looking_at(if going { Input::W } else { 0 }, aim, 0),
+            Input::new(0),
+        ]);
+        if frame == 0 {
+            put_beast(&mut w, places(WAY_SWIM)[0].1);
+        }
+        if out.is_none() && frame > 300 && !swimming(&w) {
             out = Some(frame);
         }
-        if let Some(o) = out
-            && frame > o + 200
-        {
-            // Nearly there, and dry.
-            let t = w.terrain();
-            assert!(sim::water::wet(&t, w.players[0].pos).is_none());
-            let before = w.players[0].health;
-            for _ in 0..1200 {
-                w.advance([Input::new(0); 2]);
-                let t = w.terrain();
-                let l = beast(&w).expect("awake");
-                let (s, b) = sim::water::column(&t, sim::atlas::lower_land(l.pos().x, l.pos().z))
-                    .expect("it is in water");
-                assert!(
-                    s.sub(b).raw() >= tuning::water_swim_from().raw(),
-                    "it came out at {:?} (depth {})",
-                    at_of(&w, l.pos()),
-                    (s.raw() - b.raw()) as f32 / 65536.0
-                );
-                assert_eq!(w.players[0].health, before, "bitten on land");
+        if let Some(l) = beast(&w) {
+            let at = at_of(&w, l.pos());
+            // (Its own blows are its own moves: the lunge is a kit move, and
+            // is over by the time it has nobody to go for.)
+            if let Some(p) = last
+                && out.is_some_and(|o| frame > o + 600)
+            {
+                biggest = biggest.max(dist(at, p));
             }
-            break;
+            last = Some(at);
+            let (_, off) =
+                sim::breed::beast::nearest(((at.0 * 100.0) as i64, (at.1 * 100.0) as i64));
+            if let Some(o) = out
+                && frame > o
+                && off < 600
+                && back_on.is_none()
+            {
+                back_on = Some(frame - o);
+            }
         }
     }
-    assert!(out.is_some(), "never got out");
-
-    // Forty metres off it (more than it goes for), swimming, is not chased.
-    let far = swim((-5, 590), 0, 240);
-    println!("far: {far:?}");
-    assert_eq!(far.lost, 0, "{far:?}");
+    let o = out.expect("never got out");
+    println!(
+        "out at frame {o}; back on its loop {:?} s later; biggest step {:.3} m a frame (top {:.3})",
+        back_on.map(|f| f as f32 / 60.0),
+        biggest,
+        top / 60.0
+    );
+    assert!(biggest <= top / 60.0 * 1.5, "a step of {biggest} m");
+    assert!(back_on.is_some_and(|b| b < 3600), "{back_on:?}");
 }
 
 /// Two runs of the same swim agree to the bit, and the beast adds nothing to
@@ -398,79 +752,33 @@ fn it_is_deterministic_and_the_world_is_no_bigger() {
     assert!(std::mem::size_of::<World>() <= 27 * 1024);
 }
 
-/// **The bands, measured** (2027-01-02): a swimmer going straight away from
-/// it is never caught, from six metres to twenty, nor one going 45 degrees
-/// either side of that line -- it swims just under a swimmer's pace, and its
-/// lunge needs a windup the swimmer has already left behind. It catches
-/// whoever swims toward or across its water, hesitates about a second and a
-/// half inside twenty metres, or lands within about fourteen of it.
-// TO BE REWRITTEN FOR WANDERING (owner, 2027-01-02: the beast wanders all connected deep
-// water, is faster than a swimmer and tracks any swimmer from anywhere). Fails since kind 15
-// became a 5.5 m body: every band was measured for the 1.9 m body; the 5.5 m one is bitten at once from 6 m at 45 degrees.
-#[ignore = "to be rewritten for wandering: see the comment above"]
-#[test]
-fn the_bands_of_distance_and_heading() {
-    let home = (homes::BEAST_HOME.0 as f32, homes::BEAST_HOME.1 as f32);
-    let to = (APRON_EDGE.0 - home.0, APRON_EDGE.1 - home.1);
-    let len = (to.0 * to.0 + to.1 * to.1).sqrt();
-    let u = (to.0 / len, to.1 / len);
-    for d in [6.0f32, 8.0, 10.0, 13.0, 16.0] {
-        let at = ((home.0 + u.0 * d) as i32, (home.1 + u.1 * d) as i32);
-        let r = swim(at, 0, 0);
-        assert_eq!(r.lost, 0, "away from {d} m: {r:?}");
-        for ang in [0.785f32, -0.785] {
-            let (c, sn) = (ang.cos(), ang.sin());
-            let dir = (u.0 * c - u.1 * sn, u.0 * sn + u.1 * c);
-            let goal = (at.0 as f32 + dir.0 * 40.0, at.1 as f32 + dir.1 * 40.0);
-            let r = swim_to(at, 0, 0, goal, Some(300));
-            assert_eq!(r.lost, 0, "{d} m, {ang} rad off: {r:?}");
-        }
-    }
-    // Across its water, through where it lies: caught.
-    let across = swim_to((-14, 560), 0, 0, (-62.0, 545.0), Some(400));
-    println!("across: {across:?}");
-    assert!(across.lost > 0, "{across:?}");
-    // A fall at three places along the pool: at once is clear from the axis
-    // eastward and bitten at fourteen metres; a hesitation costs two bites.
-    for x in [-18, -12, -6] {
-        let r = swim((x, 574), 20, 0);
-        println!("fall at {x}: {r:?}");
-        assert_eq!(r.lost, 0, "fall at {x}: {r:?}");
-    }
-    let near = swim((-24, 574), 20, 0);
-    println!("fall at -24: {near:?}");
-    assert!(near.lost > 0, "{near:?}");
-    let slow = swim((-18, 574), 20, 120);
-    assert!(slow.lost >= 2 * slow.first_bite, "{slow:?}");
-}
-
 /// **What a bite is**: about a third of a fighter's health, so that two
-/// leave one in the water able to get out and three leave almost nothing.
+/// leave one in the water able to get out and three leave almost nothing. The
+/// beast's lesser blow (a lash) is a share of that, never more.
 #[test]
 fn a_bite_is_a_third_of_a_fighters_health() {
-    let r = swim((-34, 566), 0, 0);
-    println!("{r:?}");
-    assert!((290..=330).contains(&r.first_bite), "{r:?}");
-    assert_eq!(r.lost % r.first_bite, 0, "{r:?}");
-    assert!(r.lost <= 3 * r.first_bite + 1, "{r:?}");
-    assert!(3 * r.first_bite < 1000);
-}
-
-/// **The watch has slack**: the apron's watching edge is well inside the
-/// wake, so it is up whenever anybody is there, and the climb axis is not.
-#[test]
-fn the_apron_watch_is_well_inside_its_wake() {
-    let d = |p: (i32, i32)| {
-        let (dx, dz) = (
-            (p.0 - homes::BEAST_HOME.0) as f32,
-            (p.1 - homes::BEAST_HOME.1) as f32,
-        );
-        (dx * dx + dz * dz).sqrt()
-    };
-    let near = f(tuning::bred_near());
-    assert!(d(APRON_WATCH) + 4.0 <= near, "{} of {near}", d(APRON_WATCH));
-    assert!(d(APRON_MIDDLE) <= near, "{} of {near}", d(APRON_MIDDLE));
-    assert!(d(CLIMB_AXIS) >= 25.0, "{}", d(CLIMB_AXIS));
+    let mut w = world();
+    swim_at(&mut w, (-34, 566), 0);
+    w.advance([Input::new(0); 2]);
+    put_beast(&mut w, places((-34, 566))[0].1);
+    let (mut last, mut blows) = (1000, Vec::new());
+    for _ in 0..1500 {
+        w.advance([Input::new(0); 2]);
+        let h = w.players[0].health;
+        if h < last {
+            blows.push(last - h);
+        }
+        last = h;
+        if h < 400 {
+            w.players[0].health = 1000;
+            last = 1000;
+        }
+    }
+    println!("blows: {blows:?}");
+    let most = *blows.iter().max().expect("never bitten");
+    assert!((290..=330).contains(&most), "{blows:?}");
+    assert!(blows.iter().all(|b| *b <= most), "{blows:?}");
+    assert!(3 * most < 1000);
 }
 
 /// **A cold thread and a warm one agree** (the rollback rule: the derived

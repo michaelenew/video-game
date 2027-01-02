@@ -1100,7 +1100,13 @@ impl Actor {
         let medium = self.genome.form.medium;
         let only_water = medium == super::Medium::Water || self.beast;
         let wades = (medium == super::Medium::Land).then(|| self.wade_depth());
-        let need = crate::water::draught(self.height());
+        // **The lake's beast** holds to water a swimmer swims in, whatever its
+        // own draught: it does not come into the shallows after one.
+        let need = if self.beast {
+            crate::water::draught(self.height()).max(crate::tuning::water_swim_from())
+        } else {
+            crate::water::draught(self.height())
+        };
         let climb = crate::tuning::water_climb_out();
         // What stands here: how deep, and whether higher than it can climb.
         let read = |c: Option<(Fx, Fx)>| {
