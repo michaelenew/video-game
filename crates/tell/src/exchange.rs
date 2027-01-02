@@ -73,6 +73,10 @@ const ITS_FALL: &str = "not exposed (its record holds a flinch and no fall)";
 /// How far the fighter walks from where it was warned before it has "moved", metres.
 const MOVED: f32 = 0.6;
 
+/// How fast the first quarry's Charge carries its body along the lane, metres
+/// a second (the Fights lead's replay of walk Q, 2027-01-02: about 14).
+const CHARGE_SPEED: f32 = 14.0;
+
 fn m(x: Fx) -> f32 {
     x.to_f32_for_render()
 }
@@ -135,6 +139,16 @@ pub struct Exchange {
     /// froze, and how far across that line the fighter stood at the strike (m).
     pub freeze: Option<(V3, V3)>,
     pub across: Option<f32>,
+    /// A travelling Charge's body takes time to reach a fighter out along its
+    /// lane (`CHARGE_SPEED`), so where the fighter stands is asked again when
+    /// it arrives (the floor mark's own test stays the strike's first frame): the frame, whether it has been asked, where the
+    /// body set off from, and whether the fighter had run beyond its run.
+    pub arrive_at: Option<u32>,
+    pub arrived: bool,
+    pub set_off: Option<V3>,
+    pub outran: bool,
+    /// At the arrival frame the fighter was beyond the whole run of the lane.
+    pub beyond: bool,
     pub guarded: bool,
     /// The hit-stun or stagger the fighter was put in, frames.
     pub stun: Option<(&'static str, u16)>,
@@ -259,7 +273,7 @@ impl Exchange {
             )
             .unwrap();
             if let Some(x) = self.across {
-                write!(s, "at the strike you stood {x:.1} m across its line from where you were when it froze; ").unwrap();
+                write!(s, "when its body arrived you stood {x:.1} m across its line from where you were when it froze; ").unwrap();
             }
             match (self.moved_at, self.dodge_at) {
                 (None, None) => s.push_str("you did not move or dodge in the warning"),
@@ -355,6 +369,12 @@ impl Exchange {
             "blow avoided by your guard".to_string()
         } else {
             match (self.gap, self.on_mark) {
+                _ if self.beyond => {
+                    "blow avoided, you were beyond its run when its body arrived".to_string()
+                }
+                _ if self.outran => {
+                    "blow avoided, you outran it (beyond its run when its body arrived)".to_string()
+                }
                 (_, Some(false)) => "blow avoided, you were off its mark".to_string(),
                 _ => "blow avoided".to_string(),
             }
@@ -752,6 +772,11 @@ impl Reader {
                         world::stands(&l),
                         if felled { me_b.pos } else { me_a.pos },
                     ));
+                    if o.lane && o.ex.tracks().is_some() {
+                        let g = o.ex.gap.unwrap_or(0.0);
+                        o.ex.arrive_at = Some(after.frame + (g / CHARGE_SPEED * 60.0) as u32);
+                        o.ex.set_off = Some(world::stands(&l));
+                    }
                     if let Some((at, from)) = o.ex.freeze {
                         // The lane ran from the creature to where you stood when it froze.
                         let (dx, dz) = (m(at.x) - m(from.x), m(at.z) - m(from.z));
@@ -766,6 +791,24 @@ impl Reader {
                         if let Some(c) = cue {
                             o.ex.on_mark = Some(floor(&c, me_a.pos).1);
                         }
+                    }
+                }
+                if let (Some(f), false) = (o.ex.arrive_at, o.ex.arrived)
+                    && after.frame >= f
+                {
+                    o.ex.arrived = true;
+                    if let Some(p) = o.ex.set_off {
+                        let far = flat(p, me_a.pos) > o.ex.reach;
+                        // Within its run when the strike began and past it when
+                        // the body came: a runner.
+                        o.ex.outran = far && o.ex.gap.is_some_and(|g| g <= o.ex.reach);
+                        o.ex.beyond = far && !o.ex.outran;
+                    }
+                    if let Some((at, from)) = o.ex.freeze {
+                        let (dx, dz) = (m(at.x) - m(from.x), m(at.z) - m(from.z));
+                        let (px, pz) = (m(me_a.pos.x) - m(from.x), m(me_a.pos.z) - m(from.z));
+                        let long = (dx * dx + dz * dz).sqrt().max(0.01);
+                        o.ex.across = Some(((dx * pz - dz * px) / long).abs());
                     }
                 }
                 if moving && a >= struck_end {
