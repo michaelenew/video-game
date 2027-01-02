@@ -32,4 +32,6 @@ Scope: every stream building the first hour (the Underfall, the climb, the camp,
 
 - On the water beast (2027-01-02, later still): "The water beast wanders around the deep waterways and is faster than you, tracking you any time you are in deep water."
 
+- (2027-01-02, later still) "No breaking weapons, ever." "Lean towards dark souls on the fight numbers."
+
 State: agreed by the words above: one unbeatable monster (the pass breaker) and one or two near-unbeatable, big, slow, escapable ones; damage is never denied (no 'turned hit'; danger is what comes back); the Recruit fights the first hunt alone; the yard with hunters training on the shelf course; a ledge fight a well-timed dodge near the edge can win; a beast in the water; the Underfall as a race against the pass breaker. 45 to 55 minutes is a benchmark, not a quota: engagement over length, no padding.
