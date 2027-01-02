@@ -96,6 +96,14 @@ const fn how(jump: f64, hold: u32, swing: f64) -> How {
     }
 }
 
+/// One of the script's cuts (`sim::targetcourses::Cut`) as the driver takes it.
+fn how_of(c: sim::targetcourses::Cut) -> How {
+    match c.after {
+        0 => how(0.0, 0, c.swing as f64),
+        after => hang(c.jump as f64, c.hold, after),
+    }
+}
+
 const fn hang(jump: f64, hold: u32, after: u32) -> How {
     How {
         jump,
@@ -197,41 +205,17 @@ fn silent(kit: u8, hows: &[How]) -> Option<u32> {
 /// moving the jump and the throw a few frames at a time. Its time is the
 /// course's `measured`.
 fn script() -> [How; 7] {
-    [
-        how(0.0, 0, 250.0),
-        hang(450.0, 10, 18),
-        how(0.0, 0, 250.0),
-        how(0.0, 0, 250.0),
-        hang(630.0, 15, 14),
-        how(0.0, 0, 250.0),
-        hang(650.0, 35, 14),
-    ]
+    sim::targetcourses::FIRST_CUTS_SPEAR.map(how_of)
 }
 
 /// The same run with bare hands: the air swing lunges, so it jumps later.
 fn bare_script() -> [How; 7] {
-    [
-        how(0.0, 0, 250.0),
-        hang(470.0, 10, 6),
-        how(0.0, 0, 250.0),
-        how(0.0, 0, 250.0),
-        hang(550.0, 35, 14),
-        how(0.0, 0, 250.0),
-        hang(570.0, 35, 14),
-    ]
+    sim::targetcourses::FIRST_CUTS_BARE.map(how_of)
 }
 
 /// And with the maul (the shortest reach, 2.75 m on the floor).
 fn maul_script() -> [How; 7] {
-    [
-        how(0.0, 0, 250.0),
-        hang(470.0, 10, 6),
-        how(0.0, 0, 250.0),
-        how(0.0, 0, 250.0),
-        hang(300.0, 15, 13),
-        how(0.0, 0, 250.0),
-        hang(300.0, 15, 13),
-    ]
+    sim::targetcourses::FIRST_CUTS_MAUL.map(how_of)
 }
 
 /// **A plain first try**: walk at each, throw the stroke on the ground from

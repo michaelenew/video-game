@@ -31,7 +31,7 @@ Scope: `crates/play`, `crates/tell`, `crates/tend` tests and `rig/`.
 
 **Where the rig is ahead of the game (read in the source 2027-01-02, not seen in a picture; the Camp lead's to settle):**
 - The game draws the speech block's prompt only while somebody speaks (`game/src/voice.rs`), and the captain has stopped when leaving opens, so `[X] Go with the column` looks never to be drawn, though X works. The rig shows it.
-- The game still marks the teacher and offers "X  Train with the captain" to a Recruit, who is given no lesson. The rig hides both from a Recruit.
+- ~~The game marks the teacher and offers "X  Train with the captain" to a Recruit, who is given no lesson; the rig hides both.~~ Settled 2027-01-02: a Recruit now has the course `first_cuts` there, and the rig (`obs` marker, `at_teacher`, `take`) shows and starts it as the game does (`crates/play/tests/step_up.rs`).
 
 **Weapons never break** (owner: "No breaking weapons, ever"): `gear` and `obs` say a weapon is whole; the blows-left count is gone.
 

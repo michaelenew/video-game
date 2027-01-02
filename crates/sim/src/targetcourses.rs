@@ -189,6 +189,71 @@ pub fn bare_hints(slug: &str) -> &'static [Hint] {
     }
 }
 
+/// **How the Recruit's run strikes one target of `first_cuts`**, whole
+/// centimetres and frames: the script the course was laid round
+/// (`tests/first_cuts.rs`, which plays it, and `hunt`'s good runner, which
+/// plays it too: one route, written once). On the floor (`after` is 0) the
+/// stroke is thrown when within `swing` of the target; hung (`after` over 0)
+/// the jump is taken within `jump`, held `hold` frames, and the stroke thrown
+/// `after` frames in.
+#[derive(Clone, Copy, Debug)]
+pub struct Cut {
+    pub jump: i32,
+    pub hold: u32,
+    pub swing: i32,
+    pub after: u32,
+}
+
+const fn floor(swing: i32) -> Cut {
+    Cut {
+        jump: 0,
+        hold: 0,
+        swing,
+        after: 0,
+    }
+}
+
+const fn hung(jump: i32, hold: u32, after: u32) -> Cut {
+    Cut {
+        jump,
+        hold,
+        swing: 0,
+        after,
+    }
+}
+
+/// The script with the wreck's spear in hand (the camp's arrival): found by
+/// `explore_script`, its time is the course's `measured`.
+pub const FIRST_CUTS_SPEAR: [Cut; 7] = [
+    floor(250),
+    hung(450, 10, 18),
+    floor(250),
+    floor(250),
+    hung(630, 15, 14),
+    floor(250),
+    hung(650, 35, 14),
+];
+/// The same run with bare hands: the air swing lunges, so it jumps later.
+pub const FIRST_CUTS_BARE: [Cut; 7] = [
+    floor(250),
+    hung(470, 10, 6),
+    floor(250),
+    floor(250),
+    hung(550, 35, 14),
+    floor(250),
+    hung(570, 35, 14),
+];
+/// And with the maul (the shortest reach, 2.75 m on the floor).
+pub const FIRST_CUTS_MAUL: [Cut; 7] = [
+    floor(250),
+    hung(470, 10, 6),
+    floor(250),
+    floor(250),
+    hung(300, 15, 13),
+    floor(250),
+    hung(300, 15, 13),
+];
+
 pub static COURSES: [Course; 33] = [
     Course {
         slug: "sword",

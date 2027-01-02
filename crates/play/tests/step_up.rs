@@ -53,12 +53,16 @@ fn the_top_start_hears_the_captain_out_and_leaves_as_a_recruit() {
     s.run("start recruit_camp");
     let sight = s.run("obs");
     assert!(sight.contains("The camp's Champion stands"), "{sight}");
-    // The teacher has nothing for a Recruit.
-    assert!(!sight.contains("Training teacher"), "{sight}");
-    let walk = s.run("go -27.5 -8.5 30s");
-    assert!(!walk.contains("offers a practice course"), "{walk}");
-    let none = s.run("take");
-    assert!(none.contains("nothing_near"), "{none}");
+    // The captain has a course for a Recruit: `first_cuts`, from the teacher's
+    // mark (the captain stands beside it, 3 m south of the time board).
+    assert!(sight.contains("Training teacher"), "{sight}");
+    let walk = s.run("go -27.5 -6 30s");
+    assert!(walk.contains("offers a practice course"), "{walk}");
+    let begun = s.run("take");
+    let course = s.world().standing_course().expect("the course stands");
+    assert_eq!(course.course.slug, "first_cuts", "{begun}");
+    let mut s = Session::new();
+    s.run("start recruit_camp");
     // A hunter's mark without the plate offers nothing.
     let bare = s.run("go -55.5 0 30s; take");
     assert!(
@@ -81,7 +85,7 @@ fn the_class_taken_at_a_camp_hunter_is_given_its_lessons() {
     assert!(sight.contains("Training teacher"), "{sight}");
     // The flash holds the hands for its first second.
     s.run("step 90");
-    let walk = s.run("go -27.5 -8.5 30s");
+    let walk = s.run("go -27.5 -6 30s");
     let obs = s.run("obs");
     assert!(obs.contains("offers a practice course"), "{walk}\n{obs}");
     let lesson = s.run("take");

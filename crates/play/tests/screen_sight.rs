@@ -860,7 +860,7 @@ fn a_course_target_is_not_a_fight() {
     s.run("take");
     s.run("step 90");
     s.run("obs");
-    let walk = s.run("go -27.5 -8.5 30s");
+    let walk = s.run("go -27.5 -6 30s");
     let lesson = s.run("take");
     assert!(s.world().standing_course().is_some(), "{walk}\n{lesson}");
     s.run("step 120");
@@ -1143,7 +1143,7 @@ const COURSE_RUN: &[&str] = &[
     "start harrowgate champion",
     "go Training teacher",
     "kit",
-    "go -27.5 -8.5 30s",
+    "go -27.5 -6 30s",
     "take",
     "look at c0",
     "go c0",
