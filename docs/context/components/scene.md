@@ -25,7 +25,7 @@ Format and rules: [README](README.md). Naming trap: **"scene" is three things**:
 - kind: scene
 - state: PARTLY; plays in Story, art review not this week
 - lives: `crates/game/src/introcut.rs`; `crates/game/src/introfilm.rs`; `crates/game/src/introland.rs`; `crates/game/src/introcast.rs`; `crates/game/src/opening.rs`; [intro scene page](../first-hour/intro-scene.md); [intro review](../intent/intro-review.md); `crates/game/src/story.rs`; `crates/game/src/bowl_holes/breakage.rs`
-- consists of: intro-camera-work, heave-bowl-failure, pass-breaker-monster, harpoon-cart, cart-drawn, underfall-bowl, underfall-wreck-site, dying-hunter-drawn, drawn-soil-mesh, bowl-ground-colour
+- consists of: intro-camera-work, heave-bowl-failure, pass-breaker-monster, harpoon-cart, cart-drawn, underfall-bowl, underfall-wreck-site, dying-hunter-drawn, drawn-soil-mesh, bowl-ground-colour, pass-breaker-ground
 - try: `INTRO_CUT=0` for the single take; `INTRO_SHEET=1` one still per shot; `--introfilm`
 
 ### intro-camera-work

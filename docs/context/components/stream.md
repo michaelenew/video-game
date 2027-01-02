@@ -35,7 +35,7 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: PARTLY: the live ambush is built; its crest is a smooth swell the owner rejected, so shattered-earth plates are owed; no fight-sheet row
 - lives: [quarry](../first-hour/quarry.md); [ground break](../first-hour/ground-break.md); [owner decision](../intent/intro-review.md#play-the-predator-first--owner-decision-2026-12-29)
-- consists of: pass-breaker-monster, pass-breaker-ground-plates, pass-breaker-drawn, underfall-bowl, opening-sound
+- consists of: pass-breaker-monster, pass-breaker-ground, pass-breaker-drawn, underfall-bowl, opening-sound
 - try: `cargo run --release -p game -- --ambush 24`; `./scripts/test-all.py -p sim --only quarry_ambush`
 
 ### first-hunt
@@ -89,6 +89,7 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: PARTLY: comparison tool built; tuning sits on the unmerged claude/first-hour-fights
 - lives: [crossing fights](../places/underfall-exchange.md); [fight feel](../intent/fight-feel.md); [branches](../branches.md)
+- consists of: ford-hunter, den-guard, spitter, armoured-swimmer, far-shore-hunter
 - try: `cargo run --release -p hunt --example underfall_exchange -- 7 step den.replay`
 
 ### first-hour-evidence

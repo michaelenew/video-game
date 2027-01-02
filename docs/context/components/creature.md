@@ -17,6 +17,7 @@ Format and rules: [README](README.md). Naming traps first: **"quarry" means two 
 - kind: creature
 - state: BUILT; its skin is the only current one; other committed skins are stale
 - lives: `crates/sim/src/breed/first_hunt.rs`; `crates/sim/src/breed/homes.rs`; `crates/sim/src/breed/world/contact.rs`; `crates/game/assets/bred/65.bred`; `crates/sim/tests/first_hunt.rs`; [first hunt page](../creatures/first-hunt.md); [calibration](../../world/creatures/generator/calibration.md)
+- consists of: first-hunt-young, teacher-animal, floor-signs-telegraphs, creature-skins, first-hunt-pose
 - try: `./scripts/cargo.sh run --release -p game -- --harrowgate --p1 reaver`; `./scripts/bake-bred.sh 65` (re-bakes its skin)
 
 ### first-hunt-young

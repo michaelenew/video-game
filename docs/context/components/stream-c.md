@@ -8,17 +8,8 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - kind: stream
 - state: ON BRANCH claude/underfall-threat: built in simulation with a huge midsection; pictures read as a dark ridge, not a living back; no person has reviewed it
 - lives: [owner's words](../intent/first-hour-length.md); [roadmap section 3](../roadmap.md); [ground break](../first-hour/ground-break.md); [quarry](../first-hour/quarry.md); on the branch only: `docs/world/first-hour/underfall-threat/README.md` (pictures and readings)
-- consists of: pass-breaker-monster, pass-breaker-ground-plates, pit-clock, underfall-west-bank, underfall-pit-roof
+- consists of: pass-breaker-monster, pass-breaker-ground, pit-clock, underfall-west-bank, underfall-pit-roof
 - try: on the branch `cargo test --release -p sim --test underfall_pass_breaker` (not run here)
-
-### pass-breaker-ground-plates
-- is: The pass breaker breaks the ground as plates of shattered earth and leaves a scar where it passed, wherever it is met, not as a smooth swell. Could make any huge ground-breaking effect believable.
-- aka: plates, ground that breaks, heave, shattered earth, the crest that looks like a wave sim, the quarry's ground, use the plates
-- kind: stream
-- state: OWED here: the live ambush still shows a smooth swell; the underfall-threat branch already uses the real plates, unmerged
-- lives: [ground break](../first-hour/ground-break.md); [design 0046](../../design/exploration/0046_ground_that_breaks.md); [components intent](../intent/components.md); [owner review](../intent/intro-review.md#play-the-predator-first--owner-decision-2026-12-29)
-- consists of: heave-plates, heave-plates-drawn, heave-dust-drawn, drawn-soil-mesh, heave-scenery, pass-breaker-ground
-- try: `./scripts/cargo.sh run --release -p game -- --heave` (the plates alone) against `--ambush 24` (the smooth swell)
 
 ### underfall-water-beast
 - is: Something big and nasty in the Underfall's deep water that tracks swimmers faster than they can swim, so swimming is a nerve-wracking choice and a fall is a real scare. It has fins, not the virus look the owner rejected.
@@ -122,7 +113,7 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - kind: stream
 - state: OWED; owner's review open; not this week; the live predator comes first
 - lives: [owner review](../intent/intro-review.md); [quality evidence](../intent/quality-evidence.md); [look stream](../look-and-sound/look-stream.md); [ground break](../first-hour/ground-break.md)
-- consists of: heave-plates-drawn, drawn-soil-mesh, pass-breaker-drawn, pass-breaker-ground-plates, forms-drawn, underfall-bowl
+- consists of: heave-plates-drawn, drawn-soil-mesh, pass-breaker-drawn, pass-breaker-ground, forms-drawn, underfall-bowl
 - try: `cargo run --release -p game -- --introfilm`
 
 ### bowl-continuity
