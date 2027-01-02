@@ -88,7 +88,7 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - kind: stream
 - state: PARTLY: the Recruit kit and the damage targets are measured by `crates/sim/tests/first_job.rs` (mid-single digits unarmed, teens armed, about twice that per class); whether a fresh player feels the step up is unchecked; the Reaver-mark audit against generated animals and a jumping right-click mark are OWED checks (classes.md); the owner's awkward running, motion and proportions pass is OWED and belongs to no other stream
 - lives: [first job](../intent/first-job.md); [classes](../classes.md); `crates/sim/tests/first_job.rs`; [cast look](../../design/cast-look.md)
-- uses: kit-recruit, novice-recruit-kit, weapons-never-break, class-advance-table (conceptual: an aim of the stream, not a code use), move-tables, oven-knobs-rule (conceptual: an aim of the stream, not a code use), first-hunt-rules, class-models-drawn (conceptual: an aim of the stream, not a code use), class-motion-poses (conceptual: an aim of the stream, not a code use), clip-playing (conceptual: an aim of the stream, not a code use)
+- uses: kit-recruit, novice-recruit-kit, weapons-never-break, move-tables, first-hunt-rules, class-models-drawn (design: the owner called out awkward running, movement and human proportions; docs/context/intent/first-job.md), class-motion-poses (design: the owner called out awkward running, movement and human proportions; docs/context/intent/first-job.md), class-advance-table (design: advancement gives the class its core actions; docs/context/intent/first-job.md)
 - used by: first-hunt, class-advancement, first-hour-length
 - try: `cargo test --release -p sim --test first_job -- --nocapture` (prints damage over 600 frames, per classes.md)
 
@@ -128,7 +128,7 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - kind: stream
 - state: OWED (owner 2027-01-02: "The yard is fine. I like the idea of other hunters ... doing the shelf course"); plan measured (gap 12.0 m), built so far only two tests (`crates/sim/tests/recruit_jump.rs`, `span_gap.rs`); order in the plan: the Span measurement, the east arrival (built), the Span, the two courses, the trainees
 - lives: [camp shelf plan](../../design/plans/camp-shelf.md); [camp plan](../../design/plans/camp-before-the-hunt.md); [owner's words](../intent/first-hour-length.md)
-- uses: harrowgate, harrowgate-training-yard, camp-east-arrival, class-courses, challenge-course-tables, kit-recruit, movement-envelope, play-jump-measure, bulwark-not-a-mover-rule, class-advancement (OWED: the crossing after advancement)
+- uses: the-span, harrowgate, harrowgate-training-yard, camp-east-arrival, class-courses, challenge-course-tables, kit-recruit, movement-envelope, play-jump-measure, bulwark-not-a-mover-rule, class-advancement (OWED: the crossing after advancement)
 - used by: camp-before-the-hunt, first-hour-length
 - try: `./scripts/test-all.py -p sim --only span_gap,recruit_jump`
 

@@ -6,7 +6,7 @@ Entries of kind `tool`, continued from [tool.md](tool.md); format in [the catalo
 - is: renders the whole voice to WAVs and a sheet of spectrograms in about a second; plus advancement and opening-effect examples.
 - aka: sound sheet, spectrograms, sound examples, listening check
 - kind: tool
-- state: BUILT (last touched 2027-01-02); a sheet cannot judge timbre: listen
+- state: BUILT; a sheet cannot judge timbre: listen
 - lives: `crates/sound/examples/sheet.rs`; `crates/sound/examples/advancement.rs`; `crates/sound/examples/opening_fx.rs`; [sound](../sound.md)
 - needs: sound-voice
 - used by: opening-sound
@@ -16,10 +16,10 @@ Entries of kind `tool`, continued from [tool.md](tool.md); format in [the catalo
 - is: the region ledger: checksums of confirmed frames per map region, watched the way a peer in the open world would; the simulation never reads it.
 - aka: regions, region ledger, netcode ledger
 - kind: tool
-- state: BUILT (last touched 2027-01-02); spec `docs/design/regions.md`; not a place-making tool
+- state: BUILT; spec `docs/design/regions.md`; not a place-making tool
 - lives: `crates/regions/src/lib.rs`; [regions design](../../design/regions.md)
 - needs: none
-- used by: none, meadow-middle-tier (conceptual: held beside per its comments)
+- used by: none
 - try: `./scripts/test-all.py -p regions`
 
 ### component-catalogue-tool

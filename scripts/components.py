@@ -89,6 +89,29 @@ def ids(text):
     return found
 
 
+def notes(text):
+    """(id, annotation) for each item of a needs / used by line; annotation is the text inside its parentheses."""
+    out, depth, cur = [], 0, ""
+    parts = []
+    for ch in text or "":
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth = max(0, depth - 1)
+        if ch in ",;" and depth == 0:
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    parts.append(cur)
+    for item in parts:
+        item = item.strip().strip("`")
+        if item:
+            m = re.search(r"\((.*)\)", item)
+            out.append((re.split(r"[\s(]", item)[0].strip("`"), m.group(1) if m else ""))
+    return out
+
+
 def pointers(text):
     paths = [re.sub(r":\d+(-\d+)?$", "", p).rstrip(".,;:") for p in re.findall(r"`([^`\s]+)`", text or "")]
     links = re.findall(r"\]\(([^)\s#]+)", text or "")
@@ -157,6 +180,15 @@ def check(quiet=False):
             for i in ids(e.get(field, "")):
                 if i and i not in entries and i not in ("none", "nothing", "-"):
                     bad.append(f"{where}: `{field}` names {i!r}, which has no entry")
+        for field in ("needs", "uses", "used by"):
+            for i, note in notes(e.get(field, "")):
+                if note.startswith("conceptual"):
+                    bad.append(f"{where}: `{field}` {i}: a link is a CODE link (A calls or reads B: no note) or a DESIGN link "
+                               "`id (design: why; source)`; what merely depicts or resembles is removed, not annotated")
+                elif note.startswith("design") and ";" not in note:
+                    bad.append(f"{where}: `{field}` {i}: a design link names its source: `(design: why; owner 2027-01-02 / doc / stream)`")
+        if re.search(r"last (changed|touched)", state):
+            bad.append(f"{where}: no `last changed` date in state: git log has it; keep a date only for a decision or a build, from a source")
         if kind == "stream" and not e.get("uses") and not e.get("needs"):
             bad.append(f"{where}: a stream needs a `uses:` line (the components it stands on)")
     if entries:
@@ -213,7 +245,7 @@ checks other things), look (how something is drawn), sound, rule (a standing con
 baked sets), **stream** (a workstream: a player outcome; it writes `uses:` for the components it stands on).
 **States:** BUILT, PARTLY, ON BRANCH, PAUSED, OWED, PROPOSED, SCRAP, STALE (as [MAINTAINING](../MAINTAINING.md#how-to-write-an-entry)); a component that
 is real but used by nothing yet is BUILT with an empty `used by`. `needs` and `uses` are checked; `used by` may add a use
-that is OWED; a link that is by design or data and not by code is written `id (conceptual: why)`, and a drawn thing is listed as `needs` of the drawer, never as `used by` of what it draws. `python3 scripts/components.py links` audits links the code never shows (a soft report). `python3 scripts/components.py check` (run by `check-context.py`) fails on a missing kind, state, pointer or
+that is OWED; a link is a CODE link (code in A calls or reads code in B; no note; `links` verifies it) or a DESIGN link (A is meant to stand on B by a design or an owner direction, may be OWED) written `id (design: why; source)`; what merely depicts, is sized by or resembles is not a link, and a drawn thing is listed as `needs` of the drawer, never as `used by` of what it draws. `python3 scripts/components.py links` audits links the code never shows (a soft report). `python3 scripts/components.py check` (run by `check-context.py`) fails on a missing kind, state, pointer or
 id, and on a stream with no `uses:`."""
 
 
@@ -343,11 +375,15 @@ def cmd_links():
 
     suspect = []
     for a in entries.values():
-        for b_id in ids(a.get("needs", "")) + ids(a.get("uses", "")):
+        for b_id, note in notes(a.get("needs", "")) + notes(a.get("uses", "")):
+            if note.startswith("design"):
+                continue
             b = entries.get(b_id)
             if b is not None and mentions(a, b) is False:
                 suspect.append((a["id"], "needs", b_id))
-        for u_id in ids(a.get("used by", "")):
+        for u_id, note in notes(a.get("used by", "")):
+            if note.startswith("design"):
+                continue
             u = entries.get(u_id)
             if u is not None and mentions(u, a) is False:
                 suspect.append((a["id"], "used by", u_id))
