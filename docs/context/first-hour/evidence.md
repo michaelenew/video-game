@@ -37,4 +37,6 @@ people; completion is not enjoyment; prose cannot judge a picture; the testers' 
 
 - **Recruit walks on the join, corrected start (done):** [three screen-only walks](evidence-recruit-hunt.md): the herd found in 10 s; the first advancement seen; the bare-handed hunt 153 s when won, 440 to 490 s and the reset when not.
 
+- **Seven armed Recruit walks read together (done):** [evidence-recruit-hunt.md](evidence-recruit-hunt.md) (last section): 26 % of landed blows inside the animal's recoveries; hits came from tail sweeps and stomps (position), not the charge; nobody died; the half-health start and the stand-up are built and unobserved.
+
 Open: a tester who is actually beaten and retries (the sealed protocol cannot force one).
