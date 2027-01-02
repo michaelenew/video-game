@@ -22,7 +22,7 @@ The owner, after the pass breaker's ground was built as a smooth swell while pla
 > require it, because at the time the plates were added their only associated top level workstream was
 > the cinematic.
 
-State: the catalogue is being built, 2027-01-02 ([components](../components.md) when it lands;
+State: the catalogue is being built, 2027-01-02 (`docs/context/components.md` when it lands;
 [streams](../streams.md)). The coordinator's reading, marked as such: a component is the smallest piece
 that means something on its own and that some other work could use (a system, a creature, a place, a
 tool, a scene); it is listed when it is made, whoever first needed it; its entry carries its own state,
