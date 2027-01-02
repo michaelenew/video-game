@@ -337,7 +337,8 @@ fn the_shelfs_own_ledge_sends_the_dodged_charge_over_and_it_is_beaten() {
         assert!(o.charged && o.fell, "{o:?}");
         assert!(!o.rose && o.max_step_m < 0.5, "{o:?}");
         assert_eq!(o.landed, Landing::Swept, "{o:?}");
-        assert!(o.record_freed && o.swept_bit_set, "{o:?}");
+        // Watched: the kill is the fighter's (beaten), not the unwatched sweep bit.
+        assert!(o.record_freed && o.beaten && !o.swept_bit_set, "{o:?}");
         // Beaten: it does not come back when the fighter does.
         assert!(!o.woke_again_after_return, "{o:?}");
         // And the pool says so: slain, no carcass, no reward-less ghost.
