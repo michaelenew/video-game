@@ -1290,6 +1290,7 @@ fn talons(w: &mut World, m: &mut Monster, slot: usize) {
             blocked: false,
             parried: false,
             interrupts: true,
+            floors: true,
         },
     );
     let frame_lo = w.frame & 0xFFFF;
@@ -1540,6 +1541,7 @@ fn volley(w: &mut World, m: &mut Monster) {
                 blocked: guarding,
                 parried: false,
                 interrupts: true,
+                floors: true,
             },
         );
         m.hit_used = true;
@@ -1645,6 +1647,7 @@ fn own_strike(w: &mut World, m: &mut Monster, i: usize, kind: u8, from: V3) {
             blocked: guarding,
             parried: false,
             interrupts: true,
+            floors: true,
         },
     );
     m.hit_used = true;

@@ -1211,6 +1211,7 @@ fn throw_riders(w: &mut World, slot: usize, m: &mut Monster) {
                 blocked: false,
                 parried: false,
                 interrupts: true,
+                floors: true,
             },
         );
     }
@@ -1408,6 +1409,7 @@ fn own_hits(w: &mut World, m: &mut Monster, ground: &Terrain) {
                 blocked: guarding,
                 parried: false,
                 interrupts: true,
+                floors: true,
             },
         );
         if kind == SPIT && !guarding {

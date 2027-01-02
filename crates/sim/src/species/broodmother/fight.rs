@@ -666,6 +666,7 @@ fn splash(w: &mut World, at: V3) {
                 blocked: false,
                 parried: false,
                 interrupts: true,
+                floors: true,
             },
         );
     }
@@ -1052,6 +1053,7 @@ fn line_strikes(w: &mut World, m: &Monster, from: V3) {
                 blocked: guarding,
                 parried: false,
                 interrupts: true,
+                floors: true,
             },
         );
     }
@@ -1154,6 +1156,7 @@ fn strands(w: &mut World) {
                     blocked: false,
                     parried: false,
                     interrupts: true,
+                    floors: true,
                 },
             );
             let _ = trip;

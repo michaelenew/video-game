@@ -72,10 +72,13 @@ pub const MARGIN: f32 = 10.0;
 /// and the round score run along the top, the class's lines under the corner.
 pub const HUD_TOP: [f32; 2] = [680.0, 56.0];
 pub const HUD: [f32; 2] = [330.0, 150.0];
-/// The slice a hit took stays this many simulation frames, then drains this
-/// share a frame.
-pub const GHOST_HOLD: u16 = 36;
-pub const GHOST_DRAIN: f32 = 0.012;
+/// The slice a hit took must not outlast the blow (the blind reads of the
+/// knockdown film, 2027-01-02: a tan segment draining for seconds with
+/// nothing on screen causing it read as damage with no cause). It holds for
+/// about the impact freeze, then the whole bar's worth drains in 12 frames, so
+/// the slice is gone within about 20 frames of the hit, however big it was.
+pub const GHOST_HOLD: u16 = 8;
+pub const GHOST_DRAIN: f32 = 1.0 / 12.0;
 /// The whole bar flashes for this long.
 pub const FLASH: u16 = 9;
 /// The smallest slice drawn, pixels: what 26 off 7000 looks like.

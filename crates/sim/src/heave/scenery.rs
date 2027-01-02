@@ -1028,6 +1028,7 @@ impl World {
                     blocked: guarding,
                     parried,
                     interrupts: true,
+                    floors: true,
                 },
             );
         }
