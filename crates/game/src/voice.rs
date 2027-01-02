@@ -103,6 +103,26 @@ fn shade_image() -> Image {
     )
 }
 
+/// **What the fade holds up this frame**: who speaks and the line under the
+/// name, or -- once the captain is done and the Recruit stands within his
+/// reach -- the prompt alone, the only way on (`[X] Go with the column`),
+/// with neither name nor words. It lasts exactly as long as `leave` holds,
+/// which the sim ends on leaving his reach.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct Held {
+    /// The fade is up.
+    speaking: bool,
+    /// The name and the words show (somebody is saying something).
+    said: bool,
+}
+
+fn held(says: bool, due_worded: bool, leave: bool) -> Held {
+    Held {
+        speaking: says || due_worded || leave,
+        said: says || (due_worded && !leave),
+    }
+}
+
 /// The fade's level `dt` seconds on. A long frame moves it no further than a
 /// tenth of a second would, so it never pops.
 fn step(level: f32, speaking: bool, dt: f32) -> f32 {
@@ -252,7 +272,10 @@ pub fn update(
     mut names: Query<(&Name, &mut TextFont), (Without<Words>, Without<Prompt>)>,
     heading: Query<Entity, (With<Name>, With<Text>)>,
     mut titles: Query<&mut Text, (With<Name>, Without<Words>, Without<Prompt>)>,
-    mut colours: Query<(&mut TextColor, Has<Words>), Or<(With<Words>, With<Name>, With<Prompt>)>>,
+    mut colours: Query<
+        (&mut TextColor, Has<Words>, Has<Name>),
+        Or<(With<Words>, With<Name>, With<Prompt>)>,
+    >,
     mut hushed: Query<&mut Visibility, With<Hushed>>,
 ) {
     let camp = sim.camp.as_ref();
@@ -272,7 +295,8 @@ pub fn update(
     let worded = words
         .iter()
         .any(|(text, _, _, prompt, _)| !prompt && !text.0.is_empty());
-    let speaking = says.is_some() || due && worded;
+    let leave = says.is_none() && camp.is_some_and(|c| c.prompt(&sim.cur).is_some());
+    let Held { speaking, said: lines } = held(says.is_some(), due && worded, leave);
     let level = step(voice.level, speaking, time.delta_secs());
     voice.level = level;
     let quiet = !speaking && !due && level <= 0.0;
@@ -319,7 +343,9 @@ pub fn update(
             (false, Some(said)) => Some(typeface::tie(&typeface::set(said.says))),
             (true, Some(_)) => Some(typeface::set(prompt.as_deref().unwrap_or(""))),
             // Fading out: the words stay as they were.
+            (false, None) if leave => Some(String::new()),
             (false, None) => None,
+            (true, None) if leave => Some(typeface::set(prompt.as_deref().unwrap_or(""))),
             (true, None) => Some(String::new()),
         };
         if let Some(set) = set
@@ -364,13 +390,15 @@ pub fn update(
     }
     // Eased, so it neither starts nor stops with a jerk.
     image.color = Color::WHITE.with_alpha(a);
-    for (mut colour, is_words) in &mut colours {
+    for (mut colour, is_words, is_name) in &mut colours {
         let ink = if is_words {
             typeface::CREAM
         } else {
             typeface::GOLD
         };
-        colour.set_if_neq(TextColor(ink.with_alpha(a)));
+        // The prompt stands alone when nobody is saying anything.
+        let alpha = if is_name && !lines { 0.0 } else { a };
+        colour.set_if_neq(TextColor(ink.with_alpha(alpha)));
     }
 }
 
@@ -433,6 +461,34 @@ mod tests {
         }
         w.frame = orders::QUIET;
         assert!(orders::due(&w, 0).is_none());
+    }
+
+    #[test]
+    fn the_leaving_prompt_stands_alone_while_the_recruit_is_in_reach() {
+        // Nobody speaks, the recruit may leave: the fade is up for the prompt.
+        assert_eq!(
+            held(false, false, true),
+            Held {
+                speaking: true,
+                said: false
+            }
+        );
+        // Out of reach (or before he is done) nothing holds it up.
+        assert_eq!(
+            held(false, false, false),
+            Held {
+                speaking: false,
+                said: false
+            }
+        );
+        // A line being said is the name and the words, as before.
+        assert_eq!(
+            held(true, false, true),
+            Held {
+                speaking: true,
+                said: true
+            }
+        );
     }
 
     #[test]

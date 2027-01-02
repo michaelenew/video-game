@@ -114,7 +114,8 @@ pub(crate) fn prompt(w: &World, me: usize) -> Option<&'static str> {
     if !field(w, me) {
         return None;
     }
-    if sim::targets::near_teacher(w, me) {
+    // Only a class with lessons is offered them: a Recruit has none yet.
+    if sim::targets::near_teacher(w, me) && sim::targets::has_lesson(w, me) {
         return Some("X  Train with the captain");
     }
     // The plate held, before one of the camp's hunters: the one press that
@@ -200,6 +201,9 @@ pub(super) fn signals(w: &World, me: usize) -> [Option<Transform>; 2] {
     let engaged = fighting(w, me);
     let yard = (!engaged
         && matches!(phase, Hunt::HarrowLaid | Hunt::HarrowNotched)
+        // The blue marker leads to the lessons, so only to a class that has
+        // them: the new class after the notch, never a Recruit.
+        && sim::targets::has_lesson(w, me)
         && !sim::targets::near_teacher(w, me))
     .then(|| marker(teacher(w), 2.65));
     let hunt = match phase {
@@ -411,6 +415,38 @@ mod tests {
         let mut v = w.clone();
         v.bred.first_hunt = Hunt::HarrowWon;
         assert_eq!(lit(&v), 0);
+    }
+
+    #[test]
+    fn a_recruit_is_not_offered_a_lesson_or_sent_to_the_teacher() {
+        let mut w = arrival(Hunt::HarrowLaid);
+        w.players[0].class = Class::Recruit;
+        let t = sim::harrow::TEACHER;
+        w.players[0].pos = sim::V3::new(sim::arena::cm(t.x), sim::Fx::ZERO, sim::arena::cm(t.z))
+            .sub(w.map_origin());
+        assert!(sim::targets::near_teacher(&w, 0));
+        assert_eq!(prompt(&w, 0), None);
+        stand(&mut w, sim::harrow::ARRIVAL);
+        assert!(signals(&w, 0)[0].is_none(), "no blue marker to no lesson");
+    }
+
+    #[test]
+    fn after_the_notch_the_new_class_is_led_to_the_teacher_and_offered_the_lesson() {
+        for class in sim::class::MOVERS {
+            let mut w = arrival(Hunt::HarrowNotched);
+            w.players[0].class = class;
+            assert!(signals(&w, 0)[0].is_some(), "{class:?}: the yard's marker");
+            let t = sim::harrow::TEACHER;
+            w.players[0].pos =
+                sim::V3::new(sim::arena::cm(t.x), sim::Fx::ZERO, sim::arena::cm(t.z))
+                    .sub(w.map_origin());
+            assert_eq!(
+                prompt(&w, 0),
+                Some("X  Train with the captain"),
+                "{class:?}"
+            );
+            assert!(signals(&w, 0)[0].is_none());
+        }
     }
 
     #[test]

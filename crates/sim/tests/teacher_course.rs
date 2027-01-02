@@ -538,3 +538,46 @@ fn a_recruit_reloaded_holding_the_plate_still_ends_at_the_camp_hunters() {
         assert_eq!(again.bred.first_hunt, FirstHunt::HarrowNotched);
     }
 }
+
+/// The advancement at a camp hunter, and then -- with no restart, no reload
+/// -- the teacher, as the new class (the blind walk: "the teacher at the
+/// marker taught nothing").
+fn just_advanced(class: Class) -> World {
+    let mut w = story_with(class, |_| {});
+    // `story_with` goes back to the camp road; do it again from the notch.
+    w.bred.first_hunt = FirstHunt::HarrowPlate;
+    w.players[0].class = Class::Recruit;
+    let hunter = hunter_of(class).unwrap();
+    w.players[0].pos =
+        V3::new(cm(hunter.mark.x), Fx::from_int(1), cm(hunter.mark.z)).sub(w.map_origin());
+    for _ in 0..30 {
+        w.advance([Input::default(), Input::default()]);
+    }
+    w.advance([Input::default().travelling(Travel::TAKE), Input::default()]);
+    assert_eq!(w.players[0].class, class);
+    assert_eq!(w.bred.first_hunt, FirstHunt::HarrowNotched);
+    w
+}
+
+#[test]
+fn the_teacher_teaches_the_new_class_right_after_the_advancement() {
+    for class in sim::class::MOVERS {
+        let mut w = just_advanced(class);
+        // Wait out the flash, as a player does.
+        for _ in 0..200 {
+            w.advance([Input::default(), Input::default()]);
+        }
+        assert!(w.becoming(0).is_none());
+        w.players[0].pos = at_teacher(&w);
+        assert!(sim::targets::near_teacher(&w, 0), "{class:?}");
+        w.advance([Input::default().travelling(Travel::course(CourseWord::Next))]);
+        let now = w
+            .standing_course()
+            .unwrap_or_else(|| panic!("{class:?}: no lesson"));
+        assert_eq!(now.course.class, class);
+        assert_eq!(
+            now.number,
+            COURSES.iter().position(|c| c.class == class).unwrap()
+        );
+    }
+}
