@@ -597,6 +597,8 @@ pub struct Fight {
     /// Recoveries it offered, struck in or not.
     pub offered: u32,
     pub guarded_frames: u32,
+    /// Health it lost while its frill was down (in an opening).
+    pub open_damage: i32,
     /// The longest run of frames with neither a warning to answer nor an opening.
     pub longest_dead: u32,
     pub frames: u32,
@@ -802,6 +804,9 @@ pub fn play_from(
             fight.longest_dead = fight.longest_dead.max(dead);
             if open && !was_open {
                 fight.offered += 1;
+            }
+            if was.is_some_and(|p| world::open(&p)) {
+                fight.open_damage += was.map_or(0, |p| i32::from(p.health - l.health)).max(0);
             }
             was_open = open;
             if open && hurt && !in_opening {

@@ -1920,6 +1920,8 @@ scalars! {
     FirstBreath,      "Bred creatures", "The first hunt's animal draws breath after each close move (not the charge): frames before it chooses another", Frames, 0, 300;
     FirstBreathOut,   "Bred creatures", "The first hunt's animal, drawing breath, steps back until the fighter is this far off (m, from its body)", Fixed, 0, fx(20,1);
     FirstOpeningCap,  "Bred creatures", "An opening on the first hunt's animal closes (the frill snaps up) once it has cost the animal this share of its health; 0 is no limit", Fixed, 0, fx(100,100);
+    FirstRecoveryScale, "Bred creatures", "The first hunt's animal: every move's recovery (its opening) times this", Fixed, fx(50,100), fx(400,100);
+    FirstGuardCap,    "Bred creatures", "A blow on the first hunt's animal outside an opening costs it at most this share of its health; 0 is no limit", Fixed, 0, fx(100,100);
     FirstGuardShare,  "Bred creatures", "First quarry damage share between attacks", Fixed, 0, fx(100,100);
     FirstBraceShare,  "Bred creatures", "First quarry damage share in windup and active frames", Fixed, 0, fx(100,100);
     UnderfallHealthShare, "Bred creatures", "Health share of the Underfall kinds", Fixed, fx(1,100), fx(100,100);

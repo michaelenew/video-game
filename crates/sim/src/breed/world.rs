@@ -2696,7 +2696,12 @@ impl Pool {
             } else {
                 tuning::first_guard_share()
             };
-            let scaled = Fx::from_int(damage).mul(share).to_int();
+            let mut scaled = Fx::from_int(damage).mul(share).to_int();
+            let glance = tuning::first_guard_cap();
+            if glance > Fx::ZERO {
+                let top = i32::from(health_of(homes::FIRST_HUNT));
+                scaled = scaled.min(Fx::from_int(top).mul(glance).to_int().max(1));
+            }
             scaled.max(i32::from(l.act == 3 && damage > 0 && share > Fx::ZERO))
         } else {
             damage

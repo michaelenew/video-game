@@ -45,3 +45,22 @@ guard and brace shares (melee classes then lose, Champion normal 0/8).
 The tests that read a blow in full in a recovery or rouse on one now take the cap
 off while they run (`with_cap` in `crates/sim/tests/first_hunt.rs`).
 
+## The curve: opening length against what a class takes from it (commit after 8e89fe7, run with `--set`, cap off, guard 55%, expert pilot, 8 seeds)
+
+Knobs added, neutral: `FirstRecoveryScale` (all recoveries but the Shake, Bite, Back kick; 1.0), `FirstGuardCap` (0, off).
+`bredfight` prints "damage taken while open".
+
+| recovery x | Champion | Reaver | Blood | Elementalist | Dual |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 19 HP, 5% | 24, 6% | 20, 5% | 102, 27% | 69, 18% |
+| 1.5 | 26 | 30 | 32 | 122 | 142 |
+| 2 | 34, 9% | 39, 10% | 43, 11% | 188, 50% | 181, 48% |
+| 3 | 52, 14% | 61, 16% | 64, 17% | 379, 100% | 184, 49% |
+
+Melee rises about linearly and reaches 14-17% of its health at x3 (about 3.5 s on the
+heavy moves); the casters take it all in one or two openings from x2. All three rules
+together (x3, guard and brace 18%, cap 20%): every class wins 8/8 with 5-8 openings
+(melee) or 3 (casters) of 12-23% each, in 21-41 s; the beginner pilot wins 0/7
+Champion, 2/8 Dual. The guard cap (3% or 1.5% a turned blow) changed nothing: what the
+casters deal outside openings is not the guard path.
+

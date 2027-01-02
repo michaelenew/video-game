@@ -8255,6 +8255,16 @@ pub fn first_breath_out() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstBreathOut))
 }
 
+/// The most one turned blow may cost the first hunt's animal, as a share.
+pub fn first_guard_cap() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstGuardCap))
+}
+
+/// What every recovery of the first hunt's animal is multiplied by.
+pub fn first_recovery_scale() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstRecoveryScale))
+}
+
 /// The share of its health one opening may cost the first hunt's animal.
 pub fn first_opening_cap() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstOpeningCap))
