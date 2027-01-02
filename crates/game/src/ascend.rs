@@ -1,13 +1,16 @@
-//! **A first class taken, seen** (`sim::underfall::camp`,
-//! `docs/world/systems/top-reward.md`): about a second of the class's colour
-//! round the fighter. A shell that covers the body on the frame it changes, a
-//! flare about it, a ring thrown out along the ground and motes climbing.
+//! **A class taken, seen** (`sim::advance`, the owner 2027-01-02: "a simple
+//! single animation we use for class advancement should be fine, some kind of
+//! flash thing a bit like MS level up"): one effect for every class, in the
+//! class's own colour, round the body of the seat that is becoming it. A
+//! light that climbs over the first half-second, a soft wash over the body
+//! that never hides it, a ring thrown out along the ground and motes rising;
+//! it has faded by the end of the 90 frames. **Used for nothing else.**
 //!
-//! **When** is read off the world alone: a seat that was a Novice on one look
-//! and has a class on the next, a few frames later. A place loaded, a fight
-//! restarted or a valley word never shows that pair (a graduate is one from
-//! its first frame), and a rollback that takes the same word again finds the
-//! burst already playing. Its age is the simulation's frame.
+//! **When** is read off the world alone: `World::becoming(seat)` says how far
+//! along it is (`elapsed`, `length`), set by the advance and nowhere else, so
+//! a place loaded, a fight restarted or a rollback shows exactly the frames
+//! the simulation is at. The sound is `crates/sound`'s, from `World::became`.
+//! The camera is not taken: the flash is drawn where the body is.
 //!
 //! A fixed set of meshes and materials a seat, made at startup, drawn the way
 //! `impact`'s are: unlit and no light of their own, warmed by being spawned.
@@ -18,36 +21,18 @@ use bevy::render::view::NoFrustumCulling;
 use bevy::transform::TransformSystem;
 use sim::state::MAX_PLAYERS;
 
-/// How long it lasts, frames.
-const LIFE: u32 = 66;
-/// The most frames between the two looks that still make a change seen.
-const NEAR: u32 = 30;
+/// Frames the light takes to reach its height.
+const RISE: f32 = 30.0;
 const MOTES: usize = 18;
 
-/// What one seat was last seen as, and what is playing round it.
-#[derive(Clone, Copy, Default, Debug, PartialEq)]
-pub struct Seat {
-    /// The frame it was last looked at, and whether it was a Novice then.
-    last: Option<(u32, bool)>,
-    /// The frame the class was taken.
-    taken: Option<u32>,
-}
-
-impl Seat {
-    /// Look at the seat on `frame`; how old the burst round it is, if one is
-    /// playing.
-    pub fn look(&mut self, frame: u32, recruit: bool, graduated: bool) -> Option<u32> {
-        if let Some((then, was_recruit)) = self.last {
-            let took = was_recruit && graduated && frame >= then && frame - then <= NEAR;
-            let playing = self.taken.is_some_and(|t| frame.abs_diff(t) < LIFE);
-            if took && !playing {
-                self.taken = Some(frame);
-            }
-        }
-        self.last = Some((frame, recruit));
-        let age = frame.checked_sub(self.taken?)?;
-        (age < LIFE && !recruit).then_some(age)
-    }
+/// How bright the flash is: up over the first [`RISE`] frames (smoothly),
+/// then away to nothing at the end. `0..=1`.
+fn envelope(elapsed: u16, length: u16) -> f32 {
+    let e = f32::from(elapsed);
+    let up = (e / RISE).min(1.0);
+    let up = up * up * (3.0 - 2.0 * up);
+    let down = ((f32::from(length) - e) / (f32::from(length) - RISE)).clamp(0.0, 1.0);
+    up * if e < RISE { 1.0 } else { down }
 }
 
 #[derive(Component, Clone, Copy)]
@@ -61,15 +46,11 @@ pub enum Part {
 #[derive(Resource, Default)]
 pub struct Looks(Vec<[Handle<StandardMaterial>; 4]>);
 
-#[derive(Resource, Default)]
-struct Seats([Seat; MAX_PLAYERS]);
-
 pub struct AscendPlugin;
 
 impl Plugin for AscendPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Looks>()
-            .init_resource::<Seats>()
             .add_systems(Startup, spawn)
             // Before the transforms are carried down, so the shell is round
             // the body on the very frame it changes.
@@ -141,33 +122,32 @@ fn draw(
     sim: Res<crate::Sim>,
     fighters: Query<(&crate::Fighter, &Transform), Without<Part>>,
     looks: Res<Looks>,
-    mut seats: ResMut<Seats>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut parts: Query<(&Part, &mut Transform, &mut Visibility)>,
     // Whether any part was left shown by the last frame.
     mut shown: Local<bool>,
 ) {
-    let frame = sim.cur.frame;
     // Where each seat's burst is, and how old, if one is playing.
     let mut playing: [Option<(Vec3, f32)>; MAX_PLAYERS] = [None; MAX_PLAYERS];
-    for (i, seat) in seats.0.iter_mut().enumerate() {
-        let p = &sim.cur.players[i];
-        let age = seat.look(frame, p.class == sim::Class::Recruit, p.kit.is_graduated());
-        let Some(age) = age else { continue };
+    for i in 0..MAX_PLAYERS {
+        let Some((elapsed, length)) = sim.cur.becoming(i) else {
+            continue;
+        };
         let Some(body) = fighters.iter().find(|(f, _)| f.0 == i) else {
             continue;
         };
-        playing[i] = Some((body.1.translation, age as f32 / LIFE as f32));
-        let rgb = look::class::colour(p.class);
-        let t = age as f32 / LIFE as f32;
-        // Full on the first frame and gone by a third.
-        let cover = (1.0 - (t - 0.1).max(0.0) / 0.24).clamp(0.0, 1.0);
-        let fade = 1.0 - t;
+        let t = f32::from(elapsed) / f32::from(length);
+        playing[i] = Some((body.1.translation, t));
+        let rgb = look::class::colour(sim.cur.players[i].class);
+        let lit = envelope(elapsed, length);
+        // A wash over the body, never more than half there: the class it has
+        // become is seen through it, and is all that is left when it goes.
+        let wash = 0.5 * lit * (1.0 - t);
         let wants = [
-            tone(rgb, 0.3 * cover, 1.15, cover),
-            tone(rgb, 0.0, 0.6 * (1.0 - t * 1.6).max(0.0), 1.0),
-            tone(rgb, 0.0, 1.8 * fade * fade, 1.0),
-            tone(rgb, 0.0, 1.6 * fade, 1.0),
+            tone(rgb, 0.3, 1.15, wash),
+            tone(rgb, 0.0, 0.9 * lit, 1.0),
+            tone(rgb, 0.0, 1.8 * lit * lit * (1.0 - t), 1.0),
+            tone(rgb, 0.0, 1.6 * lit, 1.0),
         ];
         for (handle, want) in looks.0[i].iter().zip(wants) {
             if materials.get(handle).is_some_and(|m| m.base_color != want)
@@ -218,24 +198,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_take_plays_once_and_a_load_plays_nothing() {
-        let mut s = Seat::default();
-        // A place loaded with a graduate in it: nothing.
-        assert_eq!(s.look(100, false, true), None);
-        assert_eq!(s.look(101, false, true), None);
-        // A Novice who takes a class.
-        let mut s = Seat::default();
-        assert_eq!(s.look(100, true, false), None);
-        assert_eq!(s.look(101, false, true), Some(0));
-        assert_eq!(s.look(111, false, true), Some(10));
-        // Rolled back past the word, and said again: the same burst.
-        assert_eq!(s.look(99, true, false), None);
-        assert_eq!(s.look(103, false, true), Some(2));
-        assert_eq!(s.look(101 + LIFE, false, true), None);
-        // A restart, or a word that winds the clock: nothing.
-        assert_eq!(s.look(2, false, true), None);
-        // A new game's Novice, then a graduate far later in one step.
-        assert_eq!(s.look(3, true, false), None);
-        assert_eq!(s.look(900, false, true), None);
+    fn the_light_climbs_then_fades_and_is_gone_at_the_end() {
+        let length = sim::tuning::becoming_length() as u16;
+        assert!(envelope(0, length) < 0.01);
+        let mut last = 0.0;
+        for e in 0..RISE as u16 {
+            let v = envelope(e, length);
+            assert!(v >= last);
+            last = v;
+        }
+        assert!(envelope(RISE as u16, length) > 0.99);
+        let mut last = 1.0;
+        for e in RISE as u16..length {
+            let v = envelope(e, length);
+            assert!(v <= last && v >= 0.0);
+            last = v;
+        }
+        assert!(envelope(length, length) < 0.01);
     }
 }
