@@ -299,7 +299,30 @@ impl Brain {
             if s.fallen && !self.mind.scavenger {
                 continue;
             }
+            // **Its fight has begun** (it has been struck, or is after somebody):
+            // a fighter who stops is not forgotten within so many of its
+            // lengths. Before that, the first approach is a hunt's own, and
+            // a still hunter can creep up ([`senses::sample`]).
+            let fight_on = super::homes::is_first_quarry(&me.genome)
+                && (self.roused || self.pursuit.chasing());
             let sample = senses::sample(me, eye, s, around).or_else(|| {
+                if fight_on
+                    && crate::perception::within_reach(
+                        me.at,
+                        s.at,
+                        build::proportions(&me.genome)
+                            .len
+                            .mul(tuning::first_fight_notice()),
+                    )
+                    && around
+                        .place
+                        .clear(eye, crate::aim::standing_middle(s.at, s.size))
+                {
+                    return Some(senses::Sample {
+                        at: s.at,
+                        velocity: s.velocity,
+                    });
+                }
                 // **A scavenging swarm, and a curious one alone, has a nose
                 // for the dead**: it finds them as far off as anything smells
                 // them, over a rise and behind it.
@@ -492,7 +515,14 @@ impl Brain {
         }
         // **It has given up** ([`crate::pursuit`]): it goes home, and what it
         // was after is nothing to it until the cool-down is over.
-        if self.pursuit.cooling() {
+        // The first quarry does not walk off from a fighter who is within its
+        // charge: a hunt with somebody standing at arm's length is not over
+        // for a quarter of a minute because it tired.
+        let at_hand = super::homes::is_first_quarry(&me.genome)
+            && self
+                .believes(now)
+                .is_some_and(|t| self.outside(me.to_own(t)) <= tuning::first_charge_from());
+        if self.pursuit.cooling() && !at_hand {
             return self.retreat(me);
         }
         if self.mind != Mind::NONE {
@@ -718,7 +748,11 @@ impl Brain {
         left: bool,
         place: &dyn super::place::Place,
     ) -> Option<Choice> {
-        let calm = left || self.pursuit.cooling() || self.believed(now).is_none();
+        let at_hand = super::homes::is_first_quarry(&me.genome)
+            && self
+                .believes(now)
+                .is_some_and(|t| self.outside(me.to_own(t)) <= tuning::first_charge_from());
+        let calm = left || (self.pursuit.cooling() && !at_hand) || self.believed(now).is_none();
         if !calm || self.pursuit.chasing() || !me.idle() || me.on_roof() || me.on_wall() {
             return None;
         }
@@ -957,6 +991,12 @@ impl Brain {
             return self.commit(me, k, rel, bearing, now);
         }
         if super::homes::is_first_quarry(&me.genome) {
+            // **A noticed fighter who hangs back is walked toward** until they
+            // are within the Charge's range, and then charged: nobody gets a
+            // quiet animal by standing off.
+            if dist > tuning::first_charge_from() {
+                return self.toward(me, target, Fx::ONE);
+            }
             // A lunge at the ribs stops against the animal. Projecting
             // it straight through to the other flank made the animal
             // reverse its turn every few steps. Use the same delayed
@@ -1027,7 +1067,13 @@ impl Brain {
             }
             // A flank outside the shock is a real safe spot. Bring it
             // round in front of the stamping foot before committing.
+            // Out past its breathing distance nobody is at its flank: it
+            // comes round at a walk, not the turn on the spot that is for
+            // the fighter close at its side.
             if bearing.abs() > MOST_TURN {
+                if dist > tuning::first_breath_out() {
+                    return self.toward(me, target, Fx::ONE);
+                }
                 return self.steer(bearing, fx(1, 10));
             }
         }

@@ -575,8 +575,12 @@ impl BredPlan {
         if self.window && !recovering {
             // Not its window: keep the room a dodge needs, and wait.
             let room = Fx::from_int(5);
+            // ...but a quarry that has gone home is walked up to: waiting
+            // for an opening it cannot make is not a hunt.
             let walk = if edge < room {
                 steer(aim, dir.scale(Fx::ONE.neg()))
+            } else if edge > Fx::from_int(10) {
+                steer(aim, dir)
             } else {
                 0
             };
@@ -785,6 +789,9 @@ pub fn play_from(
     let mut open: Option<(usize, bool, i32, bool)> = None;
     let mut in_opening = false;
     let mut dead = 0u32;
+    // The fight has begun at its first warning or opening; the walk in before
+    // it is the approach, not a dead stretch.
+    let mut begun = false;
     let mut was_open = false;
     while w.frame < limit && matches!(w.phase, Phase::Fighting) {
         plan.watch(&w);
@@ -891,7 +898,24 @@ pub fn play_from(
             let warning = l.act == 3
                 && world::moves_of(kind).0[l.index as usize]
                     .is_some_and(|m| i32::from(l.act_a) < m.startup);
-            dead = if open || warning { 0 } else { dead + 1 };
+            begun |= open || warning;
+            dead = if open || warning || !begun {
+                0
+            } else {
+                dead + 1
+            };
+            if dead == 240 && std::env::var("HUNT_GAPS").is_ok() {
+                eprintln!(
+                    "gap over 4 s ends after f{} act {} index {} me ({:.1},{:.1}) it ({:.1},{:.1})",
+                    w.frame,
+                    l.act,
+                    l.index,
+                    w.players[0].pos.x.raw() as f32 / 65536.0,
+                    w.players[0].pos.z.raw() as f32 / 65536.0,
+                    l.x as f32 / 65536.0,
+                    l.z as f32 / 65536.0
+                );
+            }
             fight.longest_dead = fight.longest_dead.max(dead);
             if open && !was_open {
                 fight.offered += 1;

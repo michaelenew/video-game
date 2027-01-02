@@ -8288,6 +8288,17 @@ pub fn first_quick_after() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstQuickAfter))
 }
 
+/// How many times its build's turn the first hunt's animal turns at.
+pub fn first_turn() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstTurn))
+}
+
+/// How far a fighter who stops is kept in mind once its fight has begun, in
+/// the first hunt's animal's own lengths.
+pub fn first_fight_notice() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstFightNotice))
+}
+
 /// How many of its own lengths off the first hunt's animal notices a fighter
 /// standing still.
 pub fn first_notice_lengths() -> Fx {
