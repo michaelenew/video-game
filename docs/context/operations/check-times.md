@@ -151,8 +151,8 @@ runs a building `cargo` without `--locked` (`scripts/cargo.sh` adds it itself; a
 | `wasm-bindgen-cli` | the version of the `wasm-bindgen` crate in `Cargo.lock` | `setup-tools.sh` reads the lock | follows the lock |
 | System libraries the sys-crates compile against | ALSA headers (`libasound2-dev`) and what the build scripts find | NOT PINNED: apt installs the image's current one | yes, the installed ALSA version (so a drift is a miss) |
 | `zstd`, `xz`, `tar` | the image's; `zstd` is not in the image and is installed by apt | NOT PINNED, does not change the compiled libraries | no |
-| Playwright and its Chromium | `playwright` 1.63.0 from npm, Chromium 1243 | npm global, NOT PINNED in `setup-tools.sh` (`npm install -g playwright`) | no (tests, not builds) |
-| Node | 22.24.0 | the image; NOT PINNED | no |
+| Playwright and its Chromium | `playwright` 1.63.0 from npm, Chromium 1243 | `PLAYWRIGHT_VERSION` in `setup-tools.sh` (exact; a different installed one warns) | no (tests, not builds) |
+| Node | 22.24.0 | the image's; NOT PINNED, recorded here (a change shows as a failed page test) | no |
 | Xvfb, Mesa lavapipe, ImageMagick | the image's (apt) | NOT PINNED | no |
 | Blender as `bpy` | `5.2.2` | `BPY_VERSION` in `setup-tools.sh` | no |
 | mosquitto | the image's | NOT PINNED | no |

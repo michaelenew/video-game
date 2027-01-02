@@ -228,10 +228,18 @@ browser() {
   fi
   local root
   root=$(npm root -g)
+  # **Pinned** (the owner, 2027-01-02: versions not covered by the lock are pinned and seldom moved). Moved only in a commit of
+  # its own, with the page test rerun: docs/context/operations/check-times.md, "Versions that decide a build".
+  local PLAYWRIGHT_VERSION=1.63.0
+  if [ -d "$root/playwright" ]; then
+    have=$(node -e "console.log(require('$root/playwright/package.json').version)" 2>/dev/null || echo unknown)
+    [ "$have" = "$PLAYWRIGHT_VERSION" ] ||
+      echo "browser: WARNING: playwright $have is installed and $PLAYWRIGHT_VERSION is the pinned one (the image's, or an older setup): the page test was last run on $PLAYWRIGHT_VERSION" >&2
+  fi
   if [ ! -d "$root/playwright" ]; then
-    echo "browser: installing playwright globally"
-    if ! npm install -g playwright >/dev/null 2>&1; then
-      echo "browser: FAILED: npm install -g playwright" >&2
+    echo "browser: installing playwright $PLAYWRIGHT_VERSION globally"
+    if ! npm install -g "playwright@$PLAYWRIGHT_VERSION" >/dev/null 2>&1; then
+      echo "browser: FAILED: npm install -g playwright@$PLAYWRIGHT_VERSION" >&2
       status=1
       return
     fi
