@@ -22,3 +22,11 @@ a run down a dark streak to the shadow and back; three stone pillars 3 to 5 m ta
 light and dark orbs out along a wave. Each is plainly larger than anything a Recruit can do. Honest: the camera sits behind
 the Recruit, so the veteran's body is small and it is the effects that carry it; in some frames a tent or another veteran's
 effect stands in the way (the camp is crowded), and the Champion's overhead blade is not readable at this distance.
+
+## Round three (2027-01-02): the captain findable at 8 to 15 m
+
+The coat is now vermilion (`look::party::COAT_*`) with a cream sash: the fawn one was lost among dark tents. Nothing was moved; no mark.
+[captain_15m.jpg](captain_15m.jpg) and [captain_8m_v2.jpg](captain_8m_v2.jpg), player camera, full size, a Recruit on the road at 15 and 8 m.
+Honest reading: at 8 m he is the one warm-coloured figure in the yard's mouth and a stranger notices him; at 15 m he is a 15 by 40 px red
+speck in front of a dark stall and a pale-green tent: findable if you look at the yard's mouth, not yet caught by a glance. The east face is in
+shade (`camp_things::lift_shade` only lifts scenery), which dims him; the dark stall behind his left is the next thing to lighten. Owed: a blind walk.
