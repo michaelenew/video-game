@@ -296,6 +296,8 @@ fn main() {
         by,
         // `--knows`: backs out of what is answered by being out of range.
         knows: flag("--knows"),
+        // `--window`: thrusts only in its recoveries, and keeps its distance between.
+        window: flag("--window"),
         // `--walks`: never dodges, but walks aside and jumps.
         walks: flag("--walks"),
         // `--crowd`: everything else that lives there is alive too.

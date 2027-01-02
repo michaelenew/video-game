@@ -46,3 +46,8 @@ From `docs/design/references/fight-numbers.md`: **every figure marked (E) is an 
 | MHW Great Jagras, solo | 20-60 (E) | 0.23 s (S) | 100-160 (E) | 1-2 s, 2-4 hits (E) | 4-6 a cart, 3 carts (E) | 14-20 min new, 1 |
 
 Read against it: our hits to kill and hits to die are in the Gundyr/Taurus range, and the windows (1-2 s) now match; our own dodge window (0.2 s of invulnerable frames on a 0.43 s dodge) is tighter than the Souls roll's 0.37-0.43 s, and for the Charge and the Tail sweep the way out is position, not frames.
+
+
+## Correction and the armed rows (2027-01-02, later)
+
+The Recruit rows above (scripts) were fought **bare-handed**: `bredfight --novice` never gave the Recruit the spear (a poke of 5 and 1.9 m reach against the spear's 10 and 3.4 m). Now armed (the wreck's spear; `HUNT_BARE=1` for the old behaviour), against the committed values (433 HP, windows 64-118 frames), 8 seeds: the scripts win **expert 8/8 in 62 s, normal 5/8 in 75 s, the plan pilot 8/8 in 64 s taking no damage**; easy and beginner 0/8 (dies at 51-53 s). **The window pilot** (`--window`: thrust only while the animal is in its recovery; between, keep 3 m off and wait): **8/8 in 76 s taking no damage, longest stretch with nothing to answer 3.2 s**; with a 2 m room 126 s; by the normal and expert lapses it often stalls (waits for an opening it did not see), 1 and 5 of 8. A flawless window player is therefore a lower bound of about 76 s at 433 HP; a person with mistakes is slower. **The spear splinters after 45 landed blows** (`SalvageSpearBlows`): the hunt needs 29 in windows and up to 51 outside them, so a player who wastes thrusts loses the spear mid-fight (the maul lasts 26 blows of 16; bare hands do 5): a real constraint the sheet row should carry.

@@ -168,6 +168,11 @@ pub struct BredPlan {
     /// Sidestep a marked charge on sight. Commit the attack after seeing
     /// recovery. A deliberately conservative comparison for the first hunt.
     pub counter: bool,
+    /// **The window pilot** (the simplest thing the ground marks teach): while
+    /// the animal is in the recovery of a move of its own, walk to reach and
+    /// thrust; the moment it is not, leave it the room it needs to be dodged
+    /// from, and wait.
+    pub window: bool,
     at: usize,
     filled: usize,
     intent: Intent,
@@ -198,6 +203,7 @@ impl BredPlan {
             crowd: false,
             walks: false,
             counter: false,
+            window: false,
             at: 0,
             filled: 0,
             intent: WAIT,
@@ -501,6 +507,7 @@ impl BredPlan {
         // A pillar stays where it was planted. Commit it after seeing
         // the frill fall, instead of spending the opening on cooldown.
         if self.counter
+            || self.window
             || (me.class == Class::Elementalist && self.kind == sim::breed::homes::FIRST_HUNT)
         {
             go &= recovering;
@@ -537,6 +544,16 @@ impl BredPlan {
 
         // 3. Otherwise walk at it; stay out of what is about to land.
         self.intent = APPROACH;
+        if self.window && !recovering {
+            // Not its window: keep the room a dodge needs, and wait.
+            let room = Fx::from_int(3);
+            let walk = if edge < room {
+                steer(aim, dir.scale(Fx::ONE.neg()))
+            } else {
+                0
+            };
+            return Input::aimed(walk, wire);
+        }
         if !self.counter && threatened && contact > DODGE_LEAD && edge.raw() < reach.raw() {
             // Too close for what is coming: back off a step.
             return Input::aimed(steer(aim, dir.scale(Fx::ONE.neg())), wire);
@@ -586,6 +603,7 @@ pub struct How {
     pub walks: bool,
     /// Every other kind of the place is alive too, where it lives.
     pub crowd: bool,
+    pub window: bool,
 }
 
 /// **Did the fighter die this frame?** Beside a bred creature a death is never
@@ -705,13 +723,22 @@ pub fn play_from(
     }
     if recruit {
         w.woken(0);
+        // Armed, as the crossing's Recruit is by the time it fights: the spear
+        // from the wreck (`HUNT_BARE=1` for bare hands, which the harness
+        // fought with until 2027-01-02, and which lands 5 a blow, not 10).
+        if std::env::var("HUNT_BARE").is_err() {
+            let _ = w.players[0]
+                .kit
+                .take(sim::salvage::Piece::Weapon(sim::salvage::Weapon::Spear));
+        }
     }
     for p in w.players.iter_mut().skip(1) {
         p.health = 0;
     }
     let (moves, count) = world::moves_of(kind);
     let mut plan = BredPlan::new(0, kind, seed);
-    (plan.knows, plan.walks, plan.crowd) = (how.knows, how.walks, how.crowd);
+    (plan.knows, plan.walks, plan.crowd, plan.window) =
+        (how.knows, how.walks, how.crowd, how.window);
     if let Some(skill) = by {
         plan = plan.played_by(skill, seed.wrapping_mul(1000).wrapping_add(standoff as u32));
     }
