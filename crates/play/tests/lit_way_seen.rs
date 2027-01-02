@@ -9,6 +9,8 @@ use play::Session;
 fn the_camp_start_opens_looking_along_the_lit_way_and_tells_it() {
     let mut s = Session::new();
     s.set_screen(true);
+    s.set_picture(true);
+    s.set_scene_words(true);
     let text = s.run("start recruit_camp recruit");
     assert!(text.contains("a lit stake"), "{text}");
     assert!(text.contains("a tall banner on the crest"), "{text}");
@@ -18,10 +20,20 @@ fn the_camp_start_opens_looking_along_the_lit_way_and_tells_it() {
 }
 
 #[test]
-fn the_way_is_gone_once_the_hunt_is_fought() {
+fn the_way_is_gone_once_the_crest_is_passed() {
     let mut s = Session::new();
     s.set_screen(true);
-    s.run("start recruit_hunt recruit");
+    s.set_picture(true);
+    s.set_scene_words(true);
+    let text = s.run("start recruit_hunt recruit");
+    assert!(
+        text.contains("a lit stake"),
+        "still lit at the hunter's old spot: {text}"
+    );
+    let mut past = s.world().harrow_saddle();
+    past.x = past.x.sub(sim::Fx::from_int(3));
+    s.world_mut().players[0].pos = past;
     let text = s.run("look round");
     assert!(!text.contains("a lit stake"), "{text}");
+    assert!(!text.contains("a tall banner"), "{text}");
 }

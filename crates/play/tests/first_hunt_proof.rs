@@ -208,7 +208,10 @@ fn recruit_hunt_replays_and_the_screen_only_tester_is_told_the_spear() {
     assert!(text.contains("a guard's spear in hand (frame 1"), "{text}");
     assert!(text.contains("held a guard's spear"), "{text}");
     assert!(text.contains("look 180/0"), "{text}");
-    assert!(text.contains("Over the rise"), "{text}");
+    assert!(
+        !text.contains("Over the rise"),
+        "no hunter says it any more: {text}"
+    );
     assert!(s.run("gear").contains("a guard's spear"));
     assert!(!s.run("help").contains("recruit_hunt"));
     s.run("raw w 60");
@@ -324,7 +327,10 @@ fn recruit_hunt_bare_looks_over_the_rise_from_the_roadside_hunters_feet() {
     let gap = w.harrow_witness().sub(w.players[0].pos).flat_len();
     assert!(gap < Fx::from_int(3));
     assert!(text.contains("look 180/0"), "{text}");
-    assert!(text.contains("Over the rise"), "{text}");
+    assert!(
+        !text.contains("Over the rise"),
+        "no hunter says it any more: {text}"
+    );
     assert!(!s.run("help").contains("recruit_hunt"));
 }
 
@@ -374,7 +380,7 @@ fn harrowgate_hunt_stands_by_the_hunter_and_changes_nothing_else() {
     assert!(s.world().morphs[0].has);
     s.run("step 70");
     let heard = s.run("obs");
-    assert!(heard.contains("Over the rise"), "{heard}");
+    assert!(!heard.contains("Over the rise"), "{heard}");
     let hunt = s.world().bred.first_hunt;
     assert_eq!(hunt, FirstHunt::HarrowLaid);
 }

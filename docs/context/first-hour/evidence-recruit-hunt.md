@@ -1,5 +1,7 @@
 # Three screen-only Recruit walks from the corrected hunter start (2027-01-02)
 
+> **Historical wording (noted 2027-01-02, the Camp lead):** where this page says 'the roadside hunter', 'Show the plate' or 'two presses', those were true of the game when the walks were made; step A removed that hunter and the choice (the way to the hunt is now the lit stakes and the plate is one `take` at a camp hunter; `Go with the column` is fixed in code). The placed starts still stand at that hunter's old spot (-91,40) as a position only.
+
 **Labelled: placed start + screen-only.** (This start is now named `recruit_hunt_bare`; `recruit_hunt` has since carried the wreck's spear.) `start recruit_hunt recruit` (the Recruit at the roadside hunter, **looking west** now; bare-handed: a camp start cannot carry the wreck loot, so this is **not** the fight sheet's armed Recruit), `--sight screen`, on the join of the line, the Fights offer (84dc03e, 85e25c6) and both halves of the Camp lead's step A. Audits PASS ×3; each tape was rebuilt from its log on its kept binary and **matched at every command that carries a frame and place** (392, 268, 130). Reports and builds: [folder](../../world/playtests/2027-01-02_first_hour_recruit_hunt/). Model testers: a probe, not evidence about people.
 
 ## What it settles and what it does not

@@ -27,6 +27,7 @@ people; completion is not enjoyment; prose cannot judge a picture; the testers' 
 
 - **Screen-only walks (done):** [three walks from camp](evidence-screen-walks.md); [the mode](evidence-screen-mode.md) (`play --sight screen`, run with `walks.py ready --screen`), built and independently reviewed; sizing: [evidence-screen-only.md](evidence-screen-only.md). The heavy moves' floor discs and fan are told and drawn since the Fights lead's offer was merged (2027-01-02; built, review owed); the three walks came before it.
 
+- **Wording note:** 'roadside hunter', 'Show the plate' and 'two presses' in these pages are history (step A removed them); each page says so at its top. The `Your hunter` marker and 'Over the rise...' line the testers saw in placed starts were `play`/`tell screentext` text with no game source, now removed.
 - **Placed start (built, not yet walked):** `start harrowgate_hunt <class>` stands the fighter 2 m from the roadside hunter, facing the rise (the look too, since a fix on 2027-01-02); the world is otherwise `harrowgate`'s. It skips discovery, so any walk from it is labelled a placed start. Tests in `crates/play/tests/first_hunt_proof.rs`. Still open: the screen-mode fight rule counts practice targets as a fight (refuses `go c1`).
 
 - **Time ledger (done; the ruler for the owner's 45 to 55 minutes):** [where the minutes went](evidence-ledger.md) in all fifteen tester walks and the pilot, via `rig/walk-ledger.py`; `tell journey` prints the same block.

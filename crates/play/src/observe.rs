@@ -1128,24 +1128,6 @@ impl Session {
                     cm(t.z)
                 ));
             }
-            let near = flat_gap(watch, me);
-            if phase == FirstHunt::HarrowLaid
-                && near <= 4.
-                && self.w.players[0].vel.flat_len() <= Fx::ONE
-            {
-                out.push_str("\nYour hunter points over the rise. “Over the rise, grazing by the stream. Bring me a plate from the big one.”");
-            } else if phase == FirstHunt::HarrowLaid
-                && (4.0..26.0).contains(&near)
-                && me.x > watch.x
-                && self.visible(lift(watch, 2.65))
-            {
-                let t = sim::harrow::proof::WATCH;
-                out.push_str(&format!(
-                    "\nYour hunter by a glowing marker @{:.1},{:.1}",
-                    cm(t.x),
-                    cm(t.z)
-                ));
-            }
         }
         out.push_str(&self.morph_text());
         if !self.picture {

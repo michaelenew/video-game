@@ -1,5 +1,7 @@
 # The evidence tools and the class order (2027-01-02)
 
+> **Historical wording (noted 2027-01-02, the Camp lead):** where this page says 'the roadside hunter', 'Show the plate' or 'two presses', those were true of the game when the walks were made; step A removed that hunter and the choice (the way to the hunt is now the lit stakes and the plate is one `take` at a camp hunter; `Go with the column` is fixed in code). The placed starts still stand at that hunter's old spot (-91,40) as a position only.
+
 Owner: "Recruit alone" (the first hunt is fought by the Recruit and earns the class). **BUILT 2027-01-02 in the evidence tools, on the Camp lead's simulation half**
 ([first hour](../first-hour.md), [classes](../classes.md)). The game's half (drawn hunters, prompts, flash) is the Camp lead's.
 Scope: `crates/play`, `crates/tell`, `crates/tend` tests and `rig/`.
@@ -48,3 +50,5 @@ Scope: `crates/play`, `crates/tell`, `crates/tend` tests and `rig/`.
 
 ## Owed when the Camp lead's b36e0533b reaches the line (2027-01-02)
 The game now offers "X Train with the captain" only to a class with courses (`sim::targets::has_lesson`). `crates/tell/src/screentext.rs` `yard_prompt` (about line 620) still offers it to a Recruit: use `has_lesson` there. Their test shows a newly advanced class does get its first course at the teacher; the armed-walk testers who stood at the teacher as a Recruit, before advancing, found nothing, and after advancing found a course.
+
+**Phantom hunter text removed (2027-01-02, from the Camp lead):** `play` (observe.rs) told 'Your hunter by a glowing marker' and 'Your hunter points over the rise...' near the old roadside hunter's spot (-91,40), and `tell screentext` counted that line; the game draws and says neither (step A removed the hunter). Both gone; the placed hunt starts (`recruit_hunt*`, `harrowgate_hunt`) still stand there as a position and now show the lit stakes to the tester, as the game does, so **walks of those starts made before this commit had no lit way and a line the game does not say**.
