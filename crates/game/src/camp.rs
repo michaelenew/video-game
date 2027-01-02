@@ -78,8 +78,6 @@ fn facing_deg(i: usize, field: bool) -> i32 {
 #[derive(Clone, Copy, Debug)]
 enum Held {
     Sword,
-    Whetstone,
-    Pack,
     Orbit(u8),
     Blood,
     Bandage(u8),
@@ -87,6 +85,15 @@ enum Held {
     Light,
     Dark,
     Roll,
+    /// The Champion's practice post, standing in the world where she drills.
+    Post,
+    /// The Reaver's shadow, standing off her right hand.
+    Shadow,
+    /// The Blood mage's pool, welling at her feet.
+    Pool,
+    /// A veteran's cloak, hung from the shoulders, and the scarf at the neck.
+    Cloak,
+    Scarf,
 }
 
 #[derive(Component)]
@@ -153,22 +160,29 @@ fn pose(i: usize, frame: f32, head: f32) -> Pose {
     p = match i {
         // The captain, a roll under one arm.
         0 => p.shoulder_l(18.0, 10.0, 0.0).elbow_l(75.0),
-        // Sharpening: the sword held out low, the other hand drawn along it.
+        // Sword drill at the post: guard, then a cut across, again and again.
         1 => {
-            let s = beat(110.0);
-            p.spine(9.0, 0.0, 0.0)
-                .shoulder_r(30.0, 6.0, 0.0)
-                .elbow_r(55.0)
-                .shoulder_l(34.0 + 10.0 * s, -8.0, 0.0)
-                .elbow_l(62.0 - 22.0 * s)
+            let u = drill(frame);
+            p.spine(9.0 - 4.0 * u, 0.0, -14.0 * u)
+                .shoulder_r(30.0 + 62.0 * u, 6.0 + 10.0 * u, 0.0)
+                .elbow_r(55.0 - 38.0 * u)
+                .shoulder_l(34.0 + 40.0 * u, -8.0, 0.0)
+                .elbow_l(62.0 - 20.0 * u)
         }
-        // Packing: bent a little over her pack.
-        2 => p
-            .spine(20.0, 0.0, 0.0)
-            .shoulder_l(26.0 + 5.0 * beat(160.0), 8.0, 0.0)
-            .elbow_l(30.0),
-        // A hand out, palm up, with stone, fire and air over it.
-        3 => p.shoulder_r(34.0, 18.0, 0.0).forearm_r(62.0, -60.0),
+        // Her right hand out toward her shadow, the other on her hip.
+        2 => {
+            let s = beat(200.0);
+            p.shoulder_r(58.0 + 6.0 * s, 34.0, 0.0)
+                .elbow_r(24.0 + 10.0 * s)
+                .shoulder_l(8.0, 10.0, 0.0)
+                .elbow_l(96.0)
+        }
+        // Both hands out, palm up, stone, fire and air turning over them.
+        3 => p
+            .shoulder_r(38.0, 18.0, 0.0)
+            .forearm_r(62.0, -60.0)
+            .shoulder_l(20.0, 14.0, 0.0)
+            .elbow_l(40.0),
         // Rebandaging her own arm.
         4 => {
             let s = beat(90.0);
@@ -183,6 +197,14 @@ fn pose(i: usize, frame: f32, head: f32) -> Pose {
     let deg = head.to_degrees();
     let nod = if i == 5 && head == 0.0 { 20.0 } else { 0.0 };
     p.head(nod, 0.0, deg * 0.65).neck(0.0, 0.0, deg * 0.35)
+}
+
+/// How far into a cut the Champion's drill is, `0..=1`: a guard held, then a cut.
+fn drill(frame: f32) -> f32 {
+    let t = (frame / 150.0).fract();
+    let s = ((t - 0.55) * 4.0).clamp(0.0, 1.0);
+    let back = ((1.0 - t) * 5.0).clamp(0.0, 1.0);
+    s * back
 }
 
 fn lin(c: [f32; 3]) -> Color {
@@ -333,7 +355,6 @@ pub fn spawn(
     let steel = solid(&mut materials, c::STEEL, 0.6);
     let brass = solid(&mut materials, c::BRASS, 0.6);
     let grip = solid(&mut materials, c::GRIP, 0.0);
-    let whet = solid(&mut materials, c::WHETSTONE, 0.0);
     let leather = solid(&mut materials, c::LEATHER, 0.0);
     let page = solid(&mut materials, c::PAGE, 0.0);
     let linen = solid(&mut materials, c::BANDAGE, 0.0);
@@ -343,6 +364,7 @@ pub fn spawn(
     let blood = glow(&mut materials, c::BLOOD, 1.0);
     let light_orb = glow(&mut materials, c::LIGHT, 1.8);
     let dark_orb = glow(&mut materials, c::DARK, 1.0);
+    let shade = glow(&mut materials, c::DARK, 0.22);
 
     #[allow(clippy::needless_range_loop)] // `i` names the person: class, mark, model and prop
     for i in 0..PEOPLE {
@@ -405,38 +427,40 @@ pub fn spawn(
                 );
                 prop(
                     &mut commands,
-                    Held::Whetstone,
-                    &[(&cube, &whet, Vec3::ZERO, Vec3::new(0.16, 0.06, 0.08))],
+                    Held::Post,
+                    &[
+                        (&rod, &bark, Vec3::Y * 0.85, Vec3::new(0.20, 1.70, 0.20)),
+                        (&rod, &leather, Vec3::Y * 1.25, Vec3::new(0.30, 0.55, 0.30)),
+                        (&cube, &bark, Vec3::Y * 1.45, Vec3::new(0.80, 0.10, 0.10)),
+                    ],
                 );
             }
             2 => prop(
                 &mut commands,
-                Held::Pack,
+                Held::Shadow,
                 &[
-                    // Her pack, a bedroll laid across it, and its strap.
-                    (&cube, &leather, Vec3::Y * 0.21, Vec3::new(0.46, 0.42, 0.28)),
-                    (&ball, &linen, Vec3::Y * 0.50, Vec3::new(0.66, 0.20, 0.22)),
-                    (&cube, &grip, Vec3::Y * 0.22, Vec3::new(0.07, 0.45, 0.30)),
+                    (&ball, &shade, Vec3::Y * 0.92, Vec3::new(0.62, 1.66, 0.36)),
+                    (&ball, &shade, Vec3::Y * 1.82, Vec3::splat(0.34)),
                 ],
             ),
             3 => {
                 prop(
                     &mut commands,
                     Held::Orbit(0),
-                    &[(&rough, &stone, Vec3::ZERO, Vec3::splat(0.30))],
+                    &[(&rough, &stone, Vec3::ZERO, Vec3::splat(0.42))],
                 );
                 prop(
                     &mut commands,
                     Held::Orbit(1),
                     &[
-                        (&ball, &flame, Vec3::ZERO, Vec3::splat(0.20)),
-                        (&ball, &flame, Vec3::Y * 0.12, Vec3::new(0.11, 0.24, 0.11)),
+                        (&ball, &flame, Vec3::ZERO, Vec3::splat(0.28)),
+                        (&ball, &flame, Vec3::Y * 0.16, Vec3::new(0.15, 0.34, 0.15)),
                     ],
                 );
                 prop(
                     &mut commands,
                     Held::Orbit(2),
-                    &[(&ring, &air, Vec3::ZERO, Vec3::splat(0.30))],
+                    &[(&ring, &air, Vec3::ZERO, Vec3::splat(0.42))],
                 );
             }
             4 => {
@@ -444,6 +468,19 @@ pub fn spawn(
                     &mut commands,
                     Held::Blood,
                     &[(&ball, &blood, Vec3::ZERO, Vec3::splat(0.22))],
+                );
+                prop(
+                    &mut commands,
+                    Held::Pool,
+                    &[
+                        (&rod, &blood, Vec3::ZERO, Vec3::new(1.1, 0.02, 1.0)),
+                        (
+                            &rod,
+                            &blood,
+                            Vec3::new(0.5, 0.01, 0.3),
+                            Vec3::new(0.4, 0.02, 0.36),
+                        ),
+                    ],
                 );
                 for k in 0..3 {
                     prop(
@@ -465,14 +502,70 @@ pub fn spawn(
                 prop(
                     &mut commands,
                     Held::Light,
-                    &[(&ball, &light_orb, Vec3::ZERO, Vec3::splat(0.22))],
+                    &[(&ball, &light_orb, Vec3::ZERO, Vec3::splat(0.30))],
                 );
                 prop(
                     &mut commands,
                     Held::Dark,
-                    &[(&ball, &dark_orb, Vec3::ZERO, Vec3::splat(0.22))],
+                    &[(&ball, &dark_orb, Vec3::ZERO, Vec3::splat(0.30))],
                 );
             }
+        }
+        // A veteran's cloak and scarf, in the earth of the camp and a share
+        // of the class's colour: the people who stand here have worn this
+        // for years, and the Recruit who takes the class has not.
+        if i > 0 {
+            let earth = [0.30, 0.25, 0.17];
+            let own = look::class::colour(class_of(i));
+            let mix = |k: f32| {
+                std::array::from_fn::<f32, 3, _>(|n| earth[n] * (1.0 - k) + own[n] * 0.62 * k)
+            };
+            let cloth = solid(&mut materials, mix(0.32), 0.0);
+            let wrap = solid(&mut materials, mix(0.7), 0.0);
+            let e = commands
+                .spawn((
+                    Prop {
+                        who: i,
+                        held: Held::Cloak,
+                    },
+                    Transform::default(),
+                    Visibility::default(),
+                ))
+                .id();
+            commands.entity(root).add_child(e);
+            for (at, size) in [
+                (Vec3::new(0.0, -0.42, -0.02), Vec3::new(0.56, 0.98, 0.06)),
+                (Vec3::new(0.0, 0.02, 0.0), Vec3::new(0.62, 0.16, 0.28)),
+            ] {
+                let part = commands
+                    .spawn((
+                        Mesh3d(cube.clone()),
+                        MeshMaterial3d(cloth.clone()),
+                        Transform::from_translation(at).with_scale(size),
+                    ))
+                    .id();
+                commands.entity(e).add_child(part);
+            }
+            let e = commands
+                .spawn((
+                    Prop {
+                        who: i,
+                        held: Held::Scarf,
+                    },
+                    Transform::default(),
+                    Visibility::default(),
+                ))
+                .id();
+            commands.entity(root).add_child(e);
+            let part = commands
+                .spawn((
+                    Mesh3d(ring.clone()),
+                    MeshMaterial3d(wrap),
+                    Transform::from_scale(Vec3::new(0.62, 0.62, 0.62))
+                        .with_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
+                ))
+                .id();
+            commands.entity(e).add_child(part);
         }
     }
 }
@@ -513,8 +606,15 @@ pub fn ready(
         squeeze.take(&base);
         base.reflectance = 0.12;
         let name = material.map_or("", |m| m.0.as_str());
+        // The five are veterans: the class's colour worn down to what years
+        // of camp make of it, and the cloth a shade dulled. The Recruit who
+        // takes the class is in the bright standard one.
         if i > 0 && name == "team" {
-            base.base_color = lin(look::class::colour(class_of(i)));
+            let c = look::class::colour(class_of(i));
+            let worn = [0.42, 0.38, 0.32];
+            base.base_color = lin(std::array::from_fn(|n| (c[n] * 0.5 + worn[n] * 0.5) * 0.8));
+        } else if i > 0 && name == "costume" {
+            base.base_color = Color::srgb(0.74, 0.70, 0.64);
         }
         let mut skin = still::skin(base);
         let dyed = match name {
@@ -677,6 +777,7 @@ pub fn update(
     );
     let ease = 1.0 - (-time.delta_secs() * 5.0).exp();
     let mut skins: [Option<Skin>; PEOPLE] = [None; PEOPLE];
+    let mut bodies = [0.0_f32; PEOPLE];
     for i in 0..PEOPLE {
         // The captain teaches at his board in the yard; the five stand where
         // the camp's table puts them.
@@ -703,6 +804,7 @@ pub fn update(
         let turned = wrap(turned + wrap(off - turned) * ease);
         here.turned[i] = turned;
         let (head, body) = turn_of(turned);
+        bodies[i] = body;
         if let Some(root) = here.roots[i]
             && let Ok(mut tf) = places.get_mut(root)
         {
@@ -721,13 +823,13 @@ pub fn update(
     }
     for (prop, mut tf) in &mut props {
         if let Some(skin) = skins[prop.who].as_ref() {
-            *tf = held(prop.held, skin, frame);
+            *tf = held(prop.held, skin, frame, bodies[prop.who]);
         }
     }
 }
 
 /// Where a thing is, in its holder's own frame (`+z` ahead of them).
-fn held(what: Held, skin: &Skin, frame: f32) -> Transform {
+fn held(what: Held, skin: &Skin, frame: f32, turn: f32) -> Transform {
     let joint = |j: Joint| Vec3::from_array(skin.origin[j.index()]);
     // The slots the pose above bends, by their own names.
     let left = joint(Joint::HandL);
@@ -739,16 +841,43 @@ fn held(what: Held, skin: &Skin, frame: f32) -> Transform {
     let palms = (palm(Joint::HandR), palm(Joint::HandL));
     // The sword lies from the hand, down and ahead.
     let along = Vec3::new(0.30, -0.42, 0.86).normalize();
+    // Out of the world's own turn, so what stands in the world stays put
+    // while its person's body comes round to somebody.
+    let fixed = Quat::from_rotation_y(-turn);
     match what {
-        Held::Sword => Transform::from_translation(palms.0)
-            .with_rotation(Quat::from_rotation_arc(Vec3::Y, along)),
-        Held::Whetstone => {
-            let s = (std::f32::consts::TAU * (frame + 37.0) / 110.0).sin();
-            Transform::from_translation(palms.0 + along * (0.55 + 0.22 * s))
-                .with_rotation(Quat::from_rotation_arc(Vec3::X, along))
+        Held::Sword => {
+            // Low in the guard, up and across in the cut.
+            let cut = Vec3::new(-0.45, 0.62, 0.64).normalize();
+            let u = drill(frame);
+            let dir = along.lerp(cut, u).normalize();
+            Transform::from_translation(palms.0)
+                .with_rotation(Quat::from_rotation_arc(Vec3::Y, dir))
         }
-        // Beside her: the camp's own things go on the captain's side.
-        Held::Pack => Transform::from_xyz(0.62, 0.0, -0.05),
+        Held::Post => Transform::from_translation(fixed * Vec3::new(0.0, 0.0, 1.9)),
+        Held::Shadow => {
+            let s = (std::f32::consts::TAU * frame / 200.0).sin();
+            let at = Vec3::new(-1.25 - 0.3 * s, 0.0, 0.35 + 0.1 * s);
+            Transform::from_translation(fixed * at)
+                .with_rotation(Quat::from_rotation_y(-0.5 * s))
+                .with_scale(Vec3::new(1.0, 1.0 + 0.03 * s, 1.0))
+        }
+        Held::Pool => {
+            let k = 0.95 + 0.3 * (frame * 0.025).sin();
+            Transform::from_translation(fixed * Vec3::new(0.3, 0.03, 0.75))
+                .with_scale(Vec3::new(k, 1.0, k))
+        }
+        Held::Cloak => {
+            let [x, y, z, w] = skin.rot[Joint::Chest.index()].0;
+            let spine = Quat::from_xyzw(x, y, z, w);
+            Transform::from_translation(joint(Joint::Chest) + spine * Vec3::new(0.0, 0.08, -0.17))
+                .with_rotation(spine)
+        }
+        Held::Scarf => {
+            let [x, y, z, w] = skin.rot[Joint::Neck.index()].0;
+            let neck = Quat::from_xyzw(x, y, z, w);
+            Transform::from_translation(joint(Joint::Neck) + neck * Vec3::new(0.0, 0.02, 0.0))
+                .with_rotation(neck)
+        }
         Held::Orbit(k) => {
             let a = frame * 0.035 + k as f32 * std::f32::consts::TAU / 3.0;
             let spin = if k == 2 {
@@ -759,9 +888,9 @@ fn held(what: Held, skin: &Skin, frame: f32) -> Transform {
             Transform::from_translation(
                 palms.0
                     + Vec3::new(
-                        0.24 * a.cos(),
-                        0.30 + 0.05 * (a * 2.0).sin(),
-                        0.24 * a.sin(),
+                        0.36 * a.cos(),
+                        0.34 + 0.06 * (a * 2.0).sin(),
+                        0.36 * a.sin(),
                     ),
             )
             .with_rotation(spin)
@@ -784,8 +913,14 @@ fn held(what: Held, skin: &Skin, frame: f32) -> Transform {
             } else {
                 -1.0
             };
-            let bob = (frame * 0.05 + side).sin() * 0.06;
-            Transform::from_xyz(0.55 * side, 1.62 + bob, 0.05)
+            let bob = (frame * 0.05 + side).sin() * 0.08;
+            let a = frame * 0.03
+                + if side > 0.0 {
+                    0.0
+                } else {
+                    std::f32::consts::PI
+                };
+            Transform::from_xyz(0.70 * a.cos(), 1.45 + bob, 0.70 * a.sin())
         }
         Held::Roll => {
             let elbow = joint(Joint::ForearmL);
