@@ -51,6 +51,7 @@ and project work independent of whoever or whatever happens to execute it.
 | [intent/feel-and-fun.md](intent/feel-and-fun.md) | **What makes this game good to play, as the owner ruled it (2026-12-28):** what the game is for, failure, commitment, juice, the numbers, medals, creatures' warnings, what the prose rig must do. Read before designing anything a player touches; the evidence is [`docs/design/feel-and-engagement.md`](../design/feel-and-engagement.md), which opens with where the game applies it and where it is weak. |
 | [Integration handover](integration-handover.md) | Last reviewed builds, evidence and next checks for each stream. |
 | [streams.md](streams.md) | Player outcomes, existing work, open checks and owner decisions. |
+| [branches.md](branches.md) | Which branches hold work `main` does not: live, dormant, merged. |
 | [MAINTAINING.md](MAINTAINING.md) | How every agent keeps this index true: what to edit before each commit, how to write an entry, what to do when git reports a conflict here. |
 
 ## If you are coordinating

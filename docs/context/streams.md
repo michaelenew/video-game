@@ -58,6 +58,8 @@ The owner scheduled the morph finish, continuity, underground gameplay, full ope
 
 ## Additional work records
 
+[Branches that hold work `main` does not](branches.md) lists what is live, dormant and merged.
+
 Use the [standing roles](coordinating.md#standing-responsibilities) on every change.
 These records describe work, regardless of who is currently assigned.
 
