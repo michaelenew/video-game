@@ -410,6 +410,13 @@ pub struct Herd {
 }
 
 impl Herd {
+    /// Whether a skin is one of a bred kind's, struck or not.
+    pub(crate) fn holds(&self, id: AssetId<SkinMaterial>) -> bool {
+        self.kinds
+            .iter()
+            .any(|k| k.skin.id() == id || k.pale.iter().any(|h| h.id() == id))
+    }
+
     /// How far out a grown head's skin is where its eyes sit
     /// ([`eye_out`]), for a kind drawn grown.
     pub fn eye_out(&self, kind: usize) -> Option<f32> {

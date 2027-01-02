@@ -680,8 +680,17 @@ const CREST_DEPTH: Fx = fx(6, 1);
 /// plates are up is a function of how far the head has run (`run`, kept in the
 /// stage's frame by [`pass_to`]) and how far behind the head the plate is.
 pub const HUMP_EVERY: Fx = fx(16, 1);
-pub const HUMP_PEAK: Fx = fx(14, 10);
-pub const HUMP_DIP: Fx = fx(34, 10);
+///
+/// **One body, low-high-low** (2027-01-02, the fourth set: the humps read as
+/// two boulders with a gap, because the troughs dipped 3.4 m under the floor):
+/// between humps the back stays [`LOW_BACK`] proud of the floor (its plates'
+/// tops, so the line of it is seen and joined), and a hump crowns
+/// [`HUMP_SPAN`] over that. A low plate's sphere is its girth, so it reaches
+/// the floor in a patch about a metre across and no wider: the swell ahead is
+/// still the tell, and a fighter beside the low back is hit only if the sphere
+/// reaches him.
+pub const LOW_BACK: Fx = fx(12, 10);
+pub const HUMP_SPAN: Fx = fx(18, 10);
 /// How fast the crests travel along the lane, of the body's pace.
 pub const HUMP_PACE: Fx = fx(3, 5);
 /// How much of each hump's length is up: the sine must pass this (of one).
@@ -702,9 +711,11 @@ pub fn hump(run: Fx, behind: Fx) -> Fx {
     )
 }
 
-/// How much higher (lower, if under) a back's joint is for its hump.
-pub fn hump_lift(run: Fx, behind: Fx) -> Fx {
-    hump(run, behind).mul(HUMP_PEAK.add(HUMP_DIP)).sub(HUMP_DIP)
+/// **How high a back's joint is** for its hump, metres over the floor it rides,
+/// as the centre of a plate of this `girth`: its top [`LOW_BACK`] over the floor
+/// in a trough, [`HUMP_SPAN`] more at a crown.
+pub fn hump_centre(run: Fx, behind: Fx, girth: Fx) -> Fx {
+    LOW_BACK.sub(girth).add(hump(run, behind).mul(HUMP_SPAN))
 }
 
 /// How far a pass's head has run, metres: kept in the stage a pass does not
@@ -1142,15 +1153,23 @@ pub fn pieces(l: &Live) -> [Piece; PLATES] {
     let p = points(&tail);
     let root = l.pos();
     // **A pass's joints ride its humps** ([`hump`]).
-    let run = crest_of(&tail.now).map(|_| run_of(&tail));
+    let crest = crest_of(&tail.now);
+    let run = crest.map(|_| run_of(&tail));
+    let sunk = crest.map_or(Fx::ZERO, |c| Fx::ONE.sub(c).mul(CREST_DEPTH));
+    let floors = pass_floors(&tail.was);
     let joint = |u: Fx| {
         let at = along(&p, u);
         match run {
-            Some(run) => at.add(V3::new(
-                Fx::ZERO,
-                hump_lift(run, wide_flat_len(at)),
-                Fx::ZERO,
-            )),
+            // On its floor, low back and humps (the line of the flat pose is
+            // not used), sunk as far as the clock sinks a pass surfacing or
+            // diving.
+            Some(run) => {
+                let behind = along(&CRESTS, u).x.neg();
+                let up = floor_behind(floors, behind)
+                    .add(hump_centre(run, wide_flat_len(at), girth(u)))
+                    .sub(sunk);
+                V3::new(at.x, up, at.z)
+            }
             None => at,
         }
     };

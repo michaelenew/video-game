@@ -94,8 +94,9 @@ fn worley(q: vec3<f32>, seed: u32) -> vec2<f32> {
 
 const PI: f32 = 3.14159265;
 const LUMA: vec3<f32> = vec3<f32>(0.2126, 0.7152, 0.0722);
-// `look::cave::FILL_CAP`: the most luminance the roofed fill adds to any hide.
-const FILL_CAP: f32 = 0.14;
+// `look::cave::FILL_CAP`: the most luminance the roofed fill adds to a BRED hide
+// (`on.w` below nought: `look::cave::capped`); a fighter's (`on.w` above) is not capped.
+const FILL_CAP: f32 = 0.08;
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
@@ -253,8 +254,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // pit's grass (2027-01-02, the pink herd beside the breaker). The fill is
     // a share of the colour up to FILL_CAP of luminance, and no further.
     let own = pbr_input.material.base_color.rgb;
-    let room = FILL_CAP / max(dot(own, LUMA) * worn.detail.on.w, 1e-4);
-    out.color = vec4<f32>(out.color.rgb + own * (worn.detail.on.z + worn.detail.on.w * min(1.0, room)), out.color.a);
+    let fill = abs(worn.detail.on.w);
+    let room = select(1.0, min(1.0, FILL_CAP / max(dot(own, LUMA) * fill, 1e-4)), worn.detail.on.w < 0.0);
+    out.color = vec4<f32>(out.color.rgb + own * (worn.detail.on.z + fill * room), out.color.a);
     // **A fighter who is down is lit round the edge** (`worn.detail.rim`, set by
     // `recovery_cue` for a body that is thrown or on the floor and for no other):
     // only where the surface turns from the eye (a thin edge, no lift over the

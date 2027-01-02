@@ -53,12 +53,30 @@ pub const TAIL_FILL: f32 = 0.10;
 /// colour, so a pale hide at the fighters' 0.40 was lifted by 0.36 and stood
 /// out of the pit as a glowing pink herd (2027-01-02). A dark hide is below the
 /// cap and reads as it did: a fighter of albedo luminance 0.35 or less.
-pub const FILL_CAP: f32 = 0.14;
+pub const FILL_CAP: f32 = 0.08;
 
 /// The roofed fill actually added to a hide of this albedo luminance (linear),
 /// as `skin.wgsl` computes it: `BODY_FILL` of the colour, to `FILL_CAP`.
 pub fn fill_added(luma: f32, fill: f32) -> f32 {
     (luma * fill).min(FILL_CAP)
+}
+
+/// **The fill as a material carries it** (`Detail::on.w`): a BRED body's is
+/// sent negative, which `skin.wgsl` reads as "cap what this adds at
+/// [`FILL_CAP`]"; a fighter's stays positive and is never capped, so a pale
+/// coat does not dim in the pit (2027-01-02, the coordinator).
+pub fn capped(fill: f32) -> f32 {
+    -fill.abs()
+}
+
+/// What a material's `on.w` adds to a hide of this luminance, as the shader
+/// reads it.
+pub fn fill_of(luma: f32, on_w: f32) -> f32 {
+    if on_w < 0.0 {
+        fill_added(luma, -on_w)
+    } else {
+        luma * on_w
+    }
 }
 
 /// **The throats of the holes**: the gain on the ambient term at the sky end
@@ -252,8 +270,19 @@ mod tests {
         let capped = lit(hide.map(|v| v * (1.0 + k)));
         let flat = lit(hide.map(|v| v * (1.0 + BODY_FILL)));
         assert!(luma(capped) < luma(flat));
-        // A fighter-dark hide is untouched by the cap.
-        assert_eq!(fill_added(0.3, BODY_FILL), 0.3 * BODY_FILL);
+        // A dark hide is untouched by the cap.
+        assert_eq!(fill_added(0.15, BODY_FILL), 0.15 * BODY_FILL);
+    }
+
+    #[test]
+    fn only_a_bred_body_is_capped_and_a_fighter_keeps_the_full_fill() {
+        let pale = 0.7;
+        assert_eq!(fill_of(pale, BODY_FILL), pale * BODY_FILL);
+        assert_eq!(fill_of(pale, capped(BODY_FILL)), FILL_CAP);
+        assert!(fill_of(pale, capped(BODY_FILL)) < fill_of(pale, BODY_FILL));
+        assert!(capped(BODY_FILL) < 0.0);
+        let wgsl = include_str!("../../game/src/skin.wgsl");
+        assert!(wgsl.contains("worn.detail.on.w < 0.0"));
     }
 
     #[test]

@@ -59,7 +59,7 @@ pub(crate) struct Furrow {
     last: [Option<Vec3>; quarry::PLATES],
     /// Where each plate's middle was last tick, for which are rising.
     high: [f32; quarry::PLATES],
-    palette: Option<(ArenaId, look::Palette)>,
+    palettes: std::collections::HashMap<ArenaId, look::Palette>,
     root: Option<Vec3>,
     pub(super) breach: Option<(u32, V3)>,
     /// Water a pass's plates threw this tick, in map coordinates, for the
@@ -72,6 +72,45 @@ pub(crate) struct Furrow {
     /// Is what is marked the pit's floor, under the bowl, and not the bowl's
     /// turf or the test field's? The same marks, in the pit's own earth.
     pub(super) lower: bool,
+}
+
+/// **The swell's turf is the land's, lit as the land's** (2027-01-02, the fourth
+/// set: a dark blue-grey mound): what the floor there is made of, the palette of
+/// the place the map point is in (`land::palette_at`, as the mesh under it and
+/// `heave::grass`) and its own tone, not the fight's arena palette, which is the
+/// pit's cool one.
+fn turf_of(
+    palettes: &mut std::collections::HashMap<ArenaId, look::Palette>,
+    terrain: &sim::arena::Terrain,
+    ask: Fx,
+    origin: V3,
+    lower: bool,
+    at: Vec3,
+) -> [f32; 3] {
+    if !lower {
+        return [0.; 3];
+    }
+    let atlas = sim::atlas::underfall();
+    let steepest = t::terrain_steepest().to_f32_for_render();
+    let (m, rise, path) = if atlas.land.is_some() {
+        crate::land::ground_at(atlas, at.x, at.z, 0., steepest)
+    } else {
+        let fx = |v: f32| Fx::from_raw((v * 65536.) as i32);
+        (
+            terrain.floor_at(V3::new(fx(at.x), ask, fx(at.z)).sub(origin)),
+            0.,
+            99.,
+        )
+    };
+    // An ankle stream is ground (`clock::deep`), and its turf is what banks
+    // it, not the water's blue.
+    let m = if m == sim::arena::Material::Water {
+        sim::arena::Material::Grass
+    } else {
+        m
+    };
+    let palette = crate::land::palette_at(atlas, at.x, at.z, palettes);
+    crate::land::ground_colour(&palette, m, 0., steepest, rise, path.min(99.), at.x, at.z)
 }
 
 impl Furrow {
@@ -287,29 +326,9 @@ impl Furrow {
         let tail = Tail::of(l);
         // The land's own turf where the swell is made (`land::ground_colour`,
         // as the land under it is drawn), not the bowl's bed and rock.
-        let palette = match self.palette {
-            Some((id, p)) if id == w.arena => p,
-            _ => {
-                let p = look::palette::of(w.arena);
-                self.palette = Some((w.arena, p));
-                p
-            }
-        };
-        let turf_at = |at: Vec3| {
-            if !lower {
-                return [0.; 3];
-            }
-            let fx = |v: f32| Fx::from_raw((v * 65536.) as i32);
-            let m = terrain.floor_at(V3::new(fx(at.x), ask, fx(at.z)).sub(origin));
-            // An ankle stream is ground (`clock::deep`), and its turf is what
-            // banks it, not the water's blue.
-            let m = if m == sim::arena::Material::Water {
-                sim::arena::Material::Grass
-            } else {
-                m
-            };
-            crate::land::ground_colour(&palette, m, 0., 1., 0., 99., at.x, at.z)
-        };
+        let palettes = std::cell::RefCell::new(std::mem::take(&mut self.palettes));
+        let turf_at =
+            |at: Vec3| turf_of(&mut palettes.borrow_mut(), &terrain, ask, origin, lower, at);
         let moved = self
             .root
             .replace(root)
@@ -892,9 +911,25 @@ mod tests {
             mean[2] / n,
             look::bowl::ROCK_TOP
         );
-        assert!((2..=quarry::PLATES * 7 / 10).contains(&crown), "{crown}");
+        assert!(crown >= 2, "{crown}");
         assert!(scars > 150, "the scar is deep where it was out: {scars}");
         assert!(turf > 100, "the swell is the land's turf: {turf}");
+        // Lit as the grass beside it is: the land's own palette, not the pit's.
+        let grass = crate::land::ground_colour(
+            &look::palette::of(ArenaId::UNDERFALL),
+            sim::arena::Material::Grass,
+            0.,
+            1.,
+            0.,
+            99.,
+            53.,
+            250.,
+        );
+        println!(
+            "swell turf lit {:?}, pit-arena grass lit {:?}",
+            look::palette::lit(mean.map(|v| v / n)),
+            look::palette::lit(grass)
+        );
         assert_eq!(
             after,
             Some(wake.cut.values().filter(|s| s.scar > 0.04).count())

@@ -97,6 +97,8 @@ fn fill_bodies(
     sim: Res<crate::Sim>,
     storey: Res<crate::storey::Storey>,
     paints: Option<Res<crate::quarry::Paints>>,
+    herd: Option<Res<crate::bredskin::Herd>>,
+    coats: Option<Res<crate::wild::Coats>>,
     mut skins: ResMut<Assets<SkinMaterial>>,
 ) {
     let roofed = 1.0 - storey.open(sim.cur.arena);
@@ -104,9 +106,16 @@ fn fill_bodies(
     // The quarry's tail is as long as a house and pale: the fighters' fill on
     // it is a flat wash no shade or fog can reach, so it takes a share.
     let tail = look::cave::TAIL_FILL * roofed;
+    // A bred body's fill is sent negative: the shader caps what it adds
+    // (`look::cave::FILL_CAP`); a fighter's is not capped.
+    let bred = look::cave::capped(want);
     let of = |id: AssetId<SkinMaterial>| {
         if paints.as_ref().is_some_and(|p| p.holds(id)) {
             tail
+        } else if herd.as_ref().is_some_and(|h| h.holds(id))
+            || coats.as_ref().is_some_and(|c| c.holds(id))
+        {
+            bred
         } else {
             want
         }

@@ -295,6 +295,18 @@ pub(crate) fn linear(c: brood::Rgb) -> [f32; 4] {
 }
 
 impl Coats {
+    /// Whether a skin is one of a bred body's (`cave::fill_bodies` caps the
+    /// roofed fill on those and on no fighter's).
+    pub(crate) fn holds(&self, id: AssetId<SkinMaterial>) -> bool {
+        self.alive
+            .iter()
+            .chain(self.dim.iter())
+            .chain(self.plain.iter())
+            .chain(self.stone.iter())
+            .chain(std::iter::once(&self.stone_at_rest))
+            .any(|h| h.id() == id)
+    }
+
     /// The skin a body of `kind` wears, alive or dead: the grown body's
     /// ([`crate::bredskin`]) as the boxes'.
     pub(crate) fn skin_of(&self, kind: usize) -> &Handle<SkinMaterial> {
