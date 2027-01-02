@@ -54,3 +54,12 @@ After any of them: *its head sinks and its frill goes down* (`world::spent_cue`,
 - Each sentence is a clean label: it reads better than a silhouette does, and two moves are never confused. It tests whether the *idea* of a warning works, not whether the picture does.
 - Other creatures only *wind up* and *strike*; their poses are not written. The one line of advice after a fall (`world::downed_by`), which the game does show, is not told by `play` in any mode.
 - A walk's "on the way" lines (any `raw` with a direction key for eight seconds) use the same pose words; a state this mode has no words for is dropped, there and in `obs` (`screen.rs` `state_words`).
+
+## Independent review (2027-01-02) and limits to state in every report
+Reviewed by a second worker on `735b275`: accepted with fixes, no blockers. Verified: the scrub has no leaks across full quarry fights (champion, reaver; brackenmaw and galewing topples read "down on its side"), bots are refused in a fight, default modes unchanged (0 differing lines, 144 pictures identical), the reaction constant is `hunt::REACTION`.
+**Limits a report must carry:**
+1. **Evading on foot is logged only for the Charge lane.** `step 60 wake; raw s 30` logs nothing against Stomp, Bite or TailSweep, and `raw crouch 30` is never logged. Find such chains by searching the run log for `wake;`.
+2. **The reply hold still costs:** buttons stay blocked until 15 frames after the sag shows. Bite and BackKick: a first press at f50, recovery ends f64, so 14 of 34 frames are left; Stomp 34 of 54. Taps landed inside every opening tried for champion, reaver and dualmage, but on Bite and BackKick only 1 to 6 frames before recovery ends. **A missed punish on Bite or BackKick is not evidence that the opening reads badly.** Elementalist and bloodmage punish timing is unchecked.
+3. Possible over-flagging when a combo is already running as a sag appears (not reproduced); with two creatures winding up the later one is taken as the answered one.
+4. Other creatures still say "winding up" and "striking"; `look at b65` still gives exact aim; a creature that has given up the chase can still count as a fight because its bar stays up; `t=` is still a frame number; obs distances stay in metres; clean sentences are easier to tell apart than silhouettes, so this tests the warning's idea, not the picture.
+5. How to run: `python3 rig/walks.py ready --screen <scenario> [class class class]` writes `rig/slot-start/N.screen`; `rig/play-mcp.py` then starts the game with `--sight screen` at the next `start`.
