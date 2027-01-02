@@ -855,12 +855,10 @@ fn the_picture_draws_the_lane_violet_in_every_mode() {
 #[test]
 fn a_course_target_is_not_a_fight() {
     let mut s = Session::new();
-    s.run("start underfall top novice");
-    s.run("go -49.7 574.5 30s");
-    s.run("step 800");
-    s.run("go -63 582 30s");
+    // A class just taken at a camp hunter, its flash over, and up to the teacher.
+    s.run("start recruit_hunter elementalist");
     s.run("take");
-    s.run("take");
+    s.run("step 90");
     s.run("obs");
     let walk = s.run("go -27.5 -8.5 30s");
     let lesson = s.run("take");

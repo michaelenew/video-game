@@ -520,6 +520,8 @@ scalars! {
     // See `docs/design/blood-mage.md`.
     GreyFade,         "Blood mage", "Grey fades (health per second)",         Int,   0,        600;
     GreyGrace, "Blood mage", "Grey, holds before it fades", Frames, 0, 600;
+    BecomingLength,   "Advancement", "Flash lasts (untouchable throughout)", Frames, 1, 255;
+    BecomingLock,     "Advancement", "Flash, no hands for the first",        Frames, 0, 255;
     GreyReach,        "Blood mage", "Scythe reach at full grey (x)",          Fixed, fx(1,1),  fx(4,1);
     GreyDamage,       "Blood mage", "Scythe damage at full grey (x)",         Fixed, fx(1,1),  fx(4,1);
     SweepTip,         "Blood mage", "Sweep, tip as a share of the reach",     Fixed, 0,        fx(1,1);

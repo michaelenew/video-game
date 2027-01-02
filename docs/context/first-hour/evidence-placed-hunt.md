@@ -2,6 +2,8 @@
 
 **Labelled: placed start + screen-only mode.** `start harrowgate_hunt <class>` (the fighter stands beside the roadside hunter, facing the rise; skips discovery of the hunter) with `--sight screen` ([the mode](evidence-screen-mode.md)), on the merge of the line with the Fights lead's offer (1aecd8e): recoveries 64 to 118 frames, the animal 433 health, no guard. Build: commit `c03be0e`. Audits PASS ×3; reports and per-walk `build.txt` (the commit and the kept binary): [folder](../../world/playtests/2027-01-02_first_hour_screen_placed_hunt/). Classes are not the Recruit (the Recruit start waits on the Camp lead's step A); model testers are a probe.
 
+**Correction (2027-01-02, found after):** the start turned the body west but the **look** east, toward the teacher (each log's first line says `look 321/0`). The tester saw the camp side first, so "from the hunter's feet, facing the rise" below is not what was tested, and the 5 to 6 minutes of finding are partly this fault's. The fight rows are unaffected. The start is fixed; the finding time is owed again.
+
 ## Reading each fight: the observed row (the fight sheet's columns)
 Each walk's log was rebuilt into a tape with `rig/walk-tape.py` on its own kept binary and **matched the walk at every command that carries a frame and place** (194, 136, 141); `tell exchange --tape` then reads it. Designed row for comparison: [fight-sheet.md](../creatures/fight-sheet.md) (10 to 15 windows used, 29 thrusts in them, length 42 to 166 s).
 

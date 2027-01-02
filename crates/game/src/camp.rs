@@ -7,7 +7,11 @@
 //!
 //! Made as soon as the recruit's game is in the Underfall, so the models are
 //! there before the climb ends. At Harrowgate the captain teaches in the
-//! yard, and the chosen hunter waits on the road.
+//! yard, and the same five stand round the camp (`sim::harrow::camp::HUNTERS`):
+//! the Recruit with the plate hands it to one of them, and that is the class
+//! (`sim::advance`). **One set of people, two tables**: the summit's pictures
+//! from `underfall::camp::HUNTERS`, the camp's from `harrow::camp::HUNTERS`;
+//! the captain only at the summit's mark (in the yard, at his board).
 pub(crate) mod guidance;
 
 use bevy::gltf::GltfMaterialName;
@@ -34,8 +38,18 @@ fn class_of(i: usize) -> Class {
     if i == 0 {
         CAPTAIN_BODY
     } else {
-        camp::HUNTERS[i - 1].class
+        sim::harrow::camp::HUNTERS[i - 1].class
     }
+}
+
+/// Where hunter `i` (1 to 5) stands at Harrowgate's camp, in the world's own
+/// coordinates, on the ground there.
+fn camp_spot(w: &sim::World, i: usize) -> Vec3 {
+    let (x, z) = sim::harrow::camp::HUNTERS[i - 1].body;
+    let mut p = sim::V3::new(sim::arena::cm(x), sim::Fx::from_int(12), sim::arena::cm(z))
+        .sub(w.map_origin());
+    p.y = w.terrain().ground_under(p);
+    crate::fx3(p)
 }
 
 /// Where person `i` stands, map centimetres: the captain at his mark, a
@@ -48,11 +62,15 @@ fn spot_of(i: usize) -> (i32, i32) {
     }
 }
 
-fn mark_of(i: usize) -> &'static camp::Mark {
+/// Which way person `i` faces, degrees from `+x` toward `+z`: at the summit
+/// their mark's, at the camp the camp mark's (toward its fire).
+fn facing_deg(i: usize, field: bool) -> i32 {
     if i == 0 {
-        &camp::CAPTAIN
+        camp::CAPTAIN.facing
+    } else if field {
+        sim::harrow::camp::HUNTERS[i - 1].mark.facing
     } else {
-        &camp::HUNTERS[i - 1].mark
+        camp::HUNTERS[i - 1].mark.facing
     }
 }
 
@@ -108,8 +126,8 @@ fn yaw_of(d: Vec2) -> f32 {
 }
 
 /// A mark's facing (degrees from `+x` toward `+z`) as that yaw.
-fn facing_of(mark: &camp::Mark) -> f32 {
-    let (z, x) = (mark.facing as f32).to_radians().sin_cos();
+fn facing_of(degrees: i32) -> f32 {
+    let (z, x) = (degrees as f32).to_radians().sin_cos();
     yaw_of(Vec2::new(x, z))
 }
 
@@ -619,23 +637,16 @@ pub fn update(
         if let Some(root) = here.roots[i]
             && let Ok(mut v) = seen.get_mut(root)
         {
-            v.set_if_neq(
-                if here.joints[i].is_some()
-                    && (!field
-                        || i == 0
-                        || class_of(i) == sim.cur.players[sim.local_player()].class)
-                {
-                    want
-                } else {
-                    Visibility::Hidden
-                },
-            );
+            v.set_if_neq(if here.joints[i].is_some() {
+                want
+            } else {
+                Visibility::Hidden
+            });
         }
     }
     if !shown {
         return;
     }
-    let witness = field.then(|| crate::fx3(sim.cur.harrow_witness()));
     let ground = if field {
         [0.; PEOPLE + 1]
     } else {
@@ -671,29 +682,22 @@ pub fn update(
     let ease = 1.0 - (-time.delta_secs() * 5.0).exp();
     let mut skins: [Option<Skin>; PEOPLE] = [None; PEOPLE];
     for i in 0..PEOPLE {
-        let mark = mark_of(i);
-        if field && i != 0 && class_of(i) != sim.cur.players[sim.local_player()].class {
-            continue;
-        }
+        // The captain teaches at his board in the yard; the five stand where
+        // the camp's table puts them.
         let at = if field && i == 0 {
             guidance::teacher(&sim.cur)
+        } else if field {
+            camp_spot(&sim.cur, i)
         } else {
-            witness.unwrap_or_else(|| stood(spot_of(i), ground[i]))
+            stood(spot_of(i), ground[i])
         };
         let facing = if field && i == 0 {
             yaw_of(Vec2::X)
-        } else if field {
-            yaw_of(Vec2::NEG_X)
         } else {
-            facing_of(mark)
+            facing_of(facing_deg(i, field))
         };
         let to = Vec2::new(player.x - at.x, player.z - at.z);
-        let off = if field
-            && i != 0
-            && let Some(g) = &gesture
-        {
-            wrap(yaw_of(g.toward) - facing)
-        } else if to.length() < NOTICE && to.length() > 0.2 {
+        let off = if to.length() < NOTICE && to.length() > 0.2 {
             wrap(yaw_of(to) - facing)
         } else {
             0.0
@@ -798,6 +802,15 @@ fn held(what: Held, skin: &Skin, frame: f32) -> Transform {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_summit_and_the_camp_show_the_same_five_in_the_same_order() {
+        for (summit, camp) in camp::HUNTERS.iter().zip(sim::harrow::camp::HUNTERS.iter()) {
+            assert_eq!(summit.class, camp.class);
+        }
+        assert_eq!(camp::HUNTERS.len(), sim::harrow::camp::HUNTERS.len());
+        assert_eq!(camp::HUNTERS.len() + 1, PEOPLE);
+    }
 
     #[test]
     fn the_head_turns_toward_who_comes() {
