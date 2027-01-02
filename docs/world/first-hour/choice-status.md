@@ -1,10 +1,10 @@
 > Superseded 2027-01-02: the class is now earned at the Harrowgate camp with the first plate (`docs/context/first-hour.md`); nothing is chosen at the summit.
 
-# The class choice at the top of the climb (2026-12-28): built on the advancement table
+# HISTORY (2026-12-28; superseded 2027-01-02, no choice at the summit now): the class choice at the top of the climb
 
 Branch `claude/world-systems-camp` (the paused `claude/world-systems-choice`, merged onto `sim::advance`).
 
-**Works.** Out of the climb the view is the player's: the relief captain does not hail until the recruit has been
+**Worked then (no longer: the summit's hunters are pictures, the class is earned at Harrowgate's camp hunters, `sim::harrow::camp`, `Where::Camp`).** Out of the climb the view is the player's: the relief captain does not hail until the recruit has been
 in the open on the summit `camp::BREATH` (180) frames, or is within `camp::PAST` (10 m) of him, whichever comes first.
 Then his lines; then five hunters in a half circle round a fire, each in a class's body with its own things, each with
 one plain line of what the class does; `X` before a hunter asks, `X` again takes the class; walking away cancels;

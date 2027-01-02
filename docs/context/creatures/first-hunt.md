@@ -61,7 +61,7 @@ Extra grounded steps change neither health nor rewards.
 `FirstHunt::HarrowLaid`/`HarrowWon` keep the valley and pins distinct.
 Bit 6 of `Live::surface` carries the Harrow home frame separately from
 floor, wall, roof and water bits. See `crates/sim/tests/underfall_camp.rs`
-for summit entry with class, kit and morph, `crates/sim/tests/first_hunt.rs` for the herd.
+for the summit's X into Harrowgate as a Recruit (kit and morph kept; the class is earned at a camp hunter since 2027-01-02), `crates/sim/tests/first_hunt.rs` for the herd.
 
 ### Checks when changing the hunt
 

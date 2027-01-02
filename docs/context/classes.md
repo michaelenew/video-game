@@ -87,6 +87,8 @@ and `ced215ac0`. Read the current [class list](../../crates/sim/src/class.rs) an
   companion. The teacher runs that class's courses. Tab, the debug picker, tutorial switching
   and a second seat's request cannot grant or overwrite a Story class. Standalone training
   and pre-match selection remain available.
+- Two known limits (2027-01-02): `World::at_camp_hunter` reads the world's plate state (`bred.first_hunt`), not a seat's, so it is right for one Recruit seat (Story) and a second Recruit seat could advance on seat 0's plate; make it per-seat only if the hunt ever has two Recruits (not built). A reloaded Recruit holding the plate comes back bare-handed (the wreck loot is not saved), true of every Recruit reload.
+- Tools start at the camp from `sim::harrow::start::{recruit_camp_start, recruit_with_plate_start(class)}` (BUILT 2027-01-02; the plate start stands on that hunter's mark, carried by the camp scene's `.atN` field; `tests/camp_start.rs`).
 - A future subclass needs a real class identity and a `from`, `to`, `at`, `keeps` row.
   Check input encoding, the eligibility condition, replay and save parsing, the new class's
   own moves and body, and what its destination carries forward. The current five camp-hunter rows

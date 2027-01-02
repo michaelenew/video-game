@@ -4,7 +4,7 @@
 
 use super::{Scene, Start};
 use crate::{
-    World,
+    Fx, V3, World,
     arena::ArenaId,
     breed::world::FirstHunt,
     class::{Class, MOVERS},
@@ -26,6 +26,9 @@ pub struct Camp {
     taken: u8,
     hunt: FirstHunt,
     origin: Origin,
+    /// Which of `harrow::camp::HUNTERS` the seat stands on the mark of, plus
+    /// one; 0 is the road in (a tool's start, never a save's).
+    mark: u8,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,6 +80,7 @@ impl Camp {
             taken: m.taken,
             hunt: w.bred.first_hunt,
             origin: if m.has { Origin::Gnawer } else { Origin::Alone },
+            mark: 0,
         };
         for (slot, &item) in camp.eaten.iter_mut().zip(meals) {
             *slot = word(item)?;
@@ -105,6 +109,15 @@ impl Camp {
             draft: false,
             scene: Some(Scene::Harrow(camp)),
         })
+    }
+
+    /// The same camp with the seat on the mark of `class`'s hunter.
+    pub(crate) fn on_mark_of(mut self, class: Class) -> Option<Camp> {
+        let i = crate::harrow::camp::HUNTERS
+            .iter()
+            .position(|h| h.class == class)?;
+        self.mark = u8::try_from(i + 1).ok()?;
+        Some(self)
     }
 
     /// Record proof, growth and carried parts together. Return None on
@@ -212,6 +225,18 @@ impl Camp {
         if start.classes[0] != Class::Recruit {
             w.players[0].kit = Carry::GRADUATED;
         }
+        if let Some(h) = usize::from(self.mark)
+            .checked_sub(1)
+            .and_then(|i| crate::harrow::camp::HUNTERS.get(i))
+        {
+            let at = V3::new(
+                crate::arena::cm(h.mark.x),
+                Fx::ZERO,
+                crate::arena::cm(h.mark.z),
+            )
+            .sub(w.map_origin());
+            w.players[0].pos = V3::new(at.x, w.arena().ground_under(at), at.z);
+        }
         w.morphs[0] = self.companion().expect("validated camp");
         w.begin_harrow_hunt();
         w.bred.first_hunt = self.hunt;
@@ -246,6 +271,9 @@ impl Camp {
             FirstHunt::HarrowNotched => ".notched",
             _ => "",
         });
+        if self.mark != 0 {
+            text.push_str(&format!(".at{}", self.mark));
+        }
         text
     }
 
@@ -255,6 +283,7 @@ impl Camp {
             taken: fields.next()?.parse().ok()?,
             hunt: FirstHunt::HarrowLaid,
             origin: Origin::Gnawer,
+            mark: 0,
             eaten: [0; MEALS],
             held: [0; BAG],
         };
@@ -287,12 +316,21 @@ impl Camp {
             next = fields.next();
         }
         camp.hunt = match next {
-            None => FirstHunt::HarrowLaid,
             Some("won") => FirstHunt::HarrowWon,
             Some("plate") => FirstHunt::HarrowPlate,
             Some("notched") => FirstHunt::HarrowNotched,
-            _ => return None,
+            _ => FirstHunt::HarrowLaid,
         };
+        if matches!(next, Some("won" | "plate" | "notched")) {
+            next = fields.next();
+        }
+        match next {
+            None => {}
+            Some(f) => {
+                let n: u8 = f.strip_prefix("at")?.parse().ok()?;
+                camp.mark = (1..=5).contains(&n).then_some(n)?;
+            }
+        }
         camp.companion()?;
         fields.next().is_none().then_some(camp)
     }
