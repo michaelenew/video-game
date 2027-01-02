@@ -1205,15 +1205,15 @@ fn draw(
                     let t = (real / GLANCE_FRAMES).clamp(0.0, 1.0);
                     let long = 0.55 + 0.45 * hash(b.born, 50 + k);
                     let root = b.at + to_eye * (b.size * 0.5 + 0.1);
-                    let here = |x: f32| root + way * (1.1 * long * b.size.max(0.7) * x);
+                    let here = |x: f32| root + way * (1.8 * long * b.size.max(0.8) * x);
                     v.ribbon(
                         mesh,
                         here,
                         (t * 0.7).min(0.7),
                         0.3 + 0.7 * t.sqrt(),
-                        0.045 * (1.0 - t * 0.6),
+                        0.085 * (1.0 - t * 0.5),
                         [1.0, 1.0, 0.92],
-                        [1.0, 0.82, 0.3],
+                        [1.0, 0.7, 0.15],
                         0,
                     );
                     continue;
