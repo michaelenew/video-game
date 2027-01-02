@@ -8,8 +8,7 @@ Entries of kind `place`, continued from [place.md](place.md); format in [the cat
 - kind: place
 - state: BUILT
 - lives: `crates/sim/src/versus.rs`; `crates/sim/src/arena/stages.rs`; `crates/sim/src/arena/hills/mod.rs`; `crates/sim/src/arena/kilnworks.rs`; `crates/sim/tests/versus.rs`; [versus design](../../design/versus.md)
-- needs: fight-space-rule (design: stages are sized against the classes in moves and held to it by a test; docs/design/fight-spaces.md), drifts-rule
-- used by: arenas-drawn, capture-discs-drawn
+- needs: fight-space-rule (design: stages are sized against the classes in moves and held to it by a test; docs/design/fight-spaces.md), drifts-rule, versus-stage-table, terrain-asks-rule
 - try: `./scripts/versus-check.sh`; `cargo run --release -p sim --bin fightspace`
 
 ### arenas-and-dev-rooms
@@ -18,8 +17,7 @@ Entries of kind `place`, continued from [place.md](place.md); format in [the cat
 - kind: place
 - state: BUILT; the class halls are not on the new player's path
 - lives: `crates/sim/src/arena/mod.rs`; `crates/sim/src/arena/range.rs`; `crates/sim/src/arena/lab.rs`; `crates/sim/src/arena/hall.rs`; `crates/sim/tests/arena.rs`; [arenas design](../../design/arenas.md)
-- needs: terrain-asks-rule
-- used by: class-courses (hall tables are the old tutorials), blind-playtest-rig
+- needs: terrain-asks-rule, hand-built-monsters, valley
 - try: `cargo run --release -p game -- --arena range`
 
 ### jump-courses
@@ -28,6 +26,5 @@ Entries of kind `place`, continued from [place.md](place.md); format in [the cat
 - kind: place
 - state: BUILT; older than the challenge courses
 - lives: `crates/sim/src/course.rs`; `crates/sim/src/arena/climb.rs`; `crates/sim/src/coursecheck.rs`; [courses design](../../design/courses.md)
-- needs: terrain-asks-rule
-- used by: movement-check-tools
+- needs: terrain-asks-rule, movement-check-tools
 - try: `cargo run --release -p sim --bin courses`

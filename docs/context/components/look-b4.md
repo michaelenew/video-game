@@ -9,7 +9,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/view/src/dodge.rs`; `crates/view/src/lean.rs`; `crates/view/src/ledge.rs`; `crates/view/src/swim.rs`; `crates/view/src/wade.rs`
 - needs: defence-guard-dodge, skeleton-and-ik
-- used by: recruit-first-job (design: the owner called out awkward running, movement and human proportions; docs/context/intent/first-job.md)
 - try: `cargo test -p view`
 
 ### wader-poses
@@ -19,7 +18,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/view/src/waders.rs`; `crates/view/src/brackenmaw.rs`; [animal look and motion standard](../../world/playbook/animal-look-and-motion.md)
 - needs: lakestilts, brackenmaw, skeleton-and-ik
-- used by: lakestilts, brackenmaw
 - try: `cargo run -p view --example wader_poses`, `--example brackenmaw_poses`
 
 ### camera-rig
@@ -28,8 +26,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (for camera; camcheck 2026-12-31); squeezes in across the broken-ground slot is OWED (engine/camera.md)
 - lives: `crates/view/src/camera.rs`; `crates/view/src/camcheck.rs`; [camera history](../engine/camera.md)
-- needs: aiming, terrain-queries, world-shift-rule
-- used by: place-standards-rule (design: the standard asks a camcheck play check, which runs the rig; docs/design/delivery.md), camcheck-tool
+- needs: aiming, terrain-queries, world-shift-rule, camera-eye
 - try: `cargo run -p view --example camcheck`
 
 ### fight-hud
@@ -39,7 +36,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT; see health-bars for creature bars and numbers
 - lives: `crates/game/src/hud.rs`; `crates/game/src/tiles.rs`; `crates/view/src/hud.rs`; [screen code map](../code/game/screen.md); [hud README](../../world/hud/README.md); [damage "!" numbers](../../world/numbers/special-hits.md); [offer 13](../../world/systems/offer-13.md); [offer 11](../../world/systems/offer-11.md)
 - needs: move-tables, world-snapshot, reading-face
-- used by: first-hunt, class-courses
 - try: any fight
 
 ### crosshair-drawn
@@ -49,7 +45,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/crosshair.rs`
 - needs: aiming
-- used by: first-hunt
 - try: any fight
 
 ### reading-face
@@ -59,7 +54,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/typeface.rs`; `crates/game/assets/fonts/`
 - needs: 
-- used by: fight-hud, voice-on-screen, front-door-screens
 - try: any screen with words
 
 ### voice-on-screen
@@ -69,7 +63,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/voice.rs`; [voice README](../../world/voice/README.md); [offer 10](../../world/systems/offer-10.md)
 - needs: underfall-summit-camp, reading-face
-- used by: none
 - try: `./scripts/cargo.sh run --release -p game -- --novice`
 
 ### tutorial-panel
@@ -79,7 +72,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/tutorial.rs`; [tutorials design](../../design/tutorials.md)
 - needs: tutorial-halls
-- used by: 
 - try: the class halls from the front door (not verified)
 
 ### course-hud-and-targets
@@ -89,7 +81,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/course_hud.rs`; `crates/game/src/course_hint.rs`; `crates/game/src/course_signs.rs`; `crates/game/src/targets.rs`; `crates/game/src/records.rs`
 - needs: challenge-course-tables, reading-face, one-platform-rule
-- used by: class-courses
 - try: a class course from the front door
 
 ### front-door-screens
@@ -99,7 +90,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (for front; menu and picker 2026-12-31). A choice is written as settings; nothing here builds a world
 - lives: `crates/game/src/front.rs`; `crates/game/src/menu.rs`; `crates/game/src/picker.rs`; [front door](../../world/front-door/README.md); [built](../../world/front-door/built/README.md)
 - needs: reading-face, player-settings, trophies-and-cairns, online-play, versus-stages
-- used by: camp-before-the-hunt, class-courses
 - try: launch the game with no flag
 
 ### trophies-and-cairns
@@ -109,5 +99,4 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/trophies.rs`; `crates/game/src/cairns.rs`; [world design](../../design/world.md)
 - needs: one-platform-rule
-- used by: front-door-screens
 - try: not verified

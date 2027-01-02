@@ -9,7 +9,6 @@ Entries of kind `system` that a design document describes and no other entry had
 - state: PARTLY: one ability a class BUILT 2026-12-26 (`moves::ability`, `Input` ability press); the layer itself (currencies, cooldowns, keys 1 to 3, early/mid/late tiers) is PROPOSED and not built; ability commands are withheld from players at the owner's direction (classes.md)
 - lives: `crates/sim/src/moves.rs`; `crates/sim/src/input.rs`; [0041 the ability layer](../../design/exploration/0041_the_ability_layer.md); [0042 concepts](../../design/exploration/0042_ability_concepts/README.md); [0042 brief](../../design/exploration/0042_ability_concepts/BRIEF.md); [0042 elementalist](../../design/exploration/0042_ability_concepts/elementalist.md); [0042 blood mage](../../design/exploration/0042_ability_concepts/blood_mage.md); [0042 dual mage](../../design/exploration/0042_ability_concepts/dual_mage.md); [0042 shadow reaver](../../design/exploration/0042_ability_concepts/shadow_reaver.md); [0042 champion](../../design/exploration/0042_ability_concepts/champion.md); [0043 the Minecraft problem](../../design/exploration/0043_the_minecraft_problem.md); [0044 inspirations in play](../../design/exploration/0044_inspirations_in_play.md); [ability spec](../../design/ability-spec.md)
 - needs: move-tables, aiming, input-controls
-- used by: class-advancement (OWED: unlocks), kit-champion, kit-reaver, kit-elementalist, kit-blood-mage, kit-dual-mage
 - try: `cargo run -p sim --bin frametable` (the `aimed` column lists each class's ability)
 
 ### valley-roaming
@@ -19,7 +18,6 @@ Entries of kind `system` that a design document describes and no other entry had
 - state: BUILT 2026-10-19 (exploration 0023's own header; `sim::valley::roam`, `tests/roam.rs`); unplayed; whether the Underfall's bred creatures use it is not verified (it serves the hand-built valley hunts)
 - lives: `crates/sim/src/valley/roam.rs`; `crates/sim/tests/roam.rs`; [0023 roaming](../../design/exploration/0023_roaming.md)
 - needs: atlas-plan, world-shift-rule, hand-built-monsters
-- used by: (nothing listed)
 - try: `./scripts/test-all.py -p sim --only roam`
 
 ### meadow-middle-tier
@@ -29,7 +27,6 @@ Entries of kind `system` that a design document describes and no other entry had
 - state: BUILT (`crates/sim/src/meadow.rs`, `tests/meadow.rs`); exploration 0039's header says how closely it follows the note is not verified; animals fighting each other and more than one hunt at once are out of its scope
 - lives: `crates/sim/src/meadow.rs`; `crates/sim/tests/meadow.rs`; `crates/net/tests/meadow.rs`; [0039 many lives](../../design/exploration/0039_many_lives.md); [decision 0007](../../world/decisions/0007_the_middle_tier_is_the_meadow.md)
 - needs: world-snapshot, critters-and-packs
-- used by: refilling-animal-pool (OWED)
 - try: `./scripts/test-all.py -p sim --only meadow`
 
 ### water-rules
@@ -39,7 +36,6 @@ Entries of kind `system` that a design document describes and no other entry had
 - state: BUILT (sim::water, owner 2026-12-20 and 2026-12-22); the drawing of a swimmer who fights is unchanged (swim-attack-pose page says so); how it plays is not verified
 - lives: `crates/sim/src/water.rs`; `crates/sim/tests/water.rs`; `crates/sim/tests/water_bodies.rs`; `crates/sim/tests/water_shots.rs`; `crates/sim/tests/water_fight.rs`; [water for creatures](../../world/water-bodies/README.md); [fighting in water](../../world/water-bodies/fighting-in-water.md); [what water does to a shot](../../world/water-bodies/shots-proposal.md); [a swimmer who fights](../../world/water-bodies/swim-attack-pose.md); [keeping it off](../../world/water-bodies/keeping-it-off.md)
 - needs: terrain-queries
-- used by: underfall-lake-crossing, hunt-water-fights, water-beast (design: the fin beast is to swim and be shot by the water rules; docs/world/water-bodies/README.md)
 - try: `./scripts/test-all.py -p sim --only water,water_bodies,water_shots`
 
 ### day-and-night-cycle
@@ -49,7 +45,6 @@ Entries of kind `system` that a design document describes and no other entry had
 - state: PROPOSED (the page of 2026-12-22 is a reading: what exists, what a clock costs and the cheapest first step; no code changed)
 - lives: [day and night for the animals](../../world/creatures/day-and-night.md)
 - needs: world-snapshot, creature-generator
-- used by: (nothing)
 - try: (nothing yet)
 
 ### animal-drops
@@ -59,7 +54,6 @@ Entries of kind `system` that a design document describes and no other entry had
 - state: PROPOSED (the page says "nothing here is built; it waits for the owner's yes", 2026-12-24); kill drops for the morph exist as a separate small thing (see egg-and-trophies)
 - lives: [drops proposal](../../world/creatures/drops-proposal.md)
 - needs: creature-generator, egg-and-trophies
-- used by: (nothing)
 - try: (nothing yet)
 
 ### hunt-aftermath
@@ -69,7 +63,6 @@ Entries of kind `system` that a design document describes and no other entry had
 - state: PROPOSED (page 2026-12-09: "nothing here is built"; the morph eating after the hunt is a separate built piece)
 - lives: [after the hunt](../../world/creatures/after-the-hunt.md)
 - needs: brackenmaw, lakestilts
-- used by: (nothing)
 - try: (nothing yet)
 
 ### lost-fight-outro
@@ -79,7 +72,6 @@ Entries of kind `system` that a design document describes and no other entry had
 - state: PROPOSED (2026-12-23: a proposal, the owner chooses; none chosen as far as the page says)
 - lives: [losing a fight](../../world/lost-fight/README.md)
 - needs: fight-hud
-- used by: (nothing)
 - try: (nothing yet)
 
 ### load-at-build-time
@@ -89,5 +81,4 @@ Entries of kind `system` that a design document describes and no other entry had
 - state: PROPOSED (2026-12-27: one page for the owner to decide on; no code written)
 - lives: [the proposal](../../world/engine-wip/load-at-build-time.md)
 - needs: keyed-bake, frame-budget-rule
-- used by: (nothing)
 - try: (nothing yet)

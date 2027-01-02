@@ -9,7 +9,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - state: BUILT; `cargo run -p sim --bin critcheck` and `beastcheck`; only 8 sim files and 1 for reachcheck import them
 - lives: `crates/sim/src/critcheck.rs`; `crates/sim/src/reachcheck.rs`; `crates/sim/src/bin/critcheck.rs`; `crates/sim/src/bin/beastcheck.rs`; `crates/sim/tests/short_bodies.rs`; [critters](../../design/critters.md)
 - needs: aiming, hand-built-monsters
-- used by: creature-generator-tools, movement-check-tools
 - try: `./scripts/cargo.sh run --release -p sim --bin critcheck`
 
 ### movement-envelope
@@ -19,7 +18,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - state: BUILT; a committed fixture `crates/sim/tests/fixtures/envelope.txt` pins it; `play::jump` (via `sim::fightspace::full_jump`) is a separate measure of the same thing
 - lives: `crates/sim/src/envelope.rs`; `crates/sim/src/bin/envelope.rs`; `crates/sim/tests/fixtures/envelope.txt`; [courses design](../../design/courses.md)
 - needs: move-tables, terrain-queries
-- used by: movement-check-tools, tell-verb-sheet
 - try: `./scripts/cargo.sh run --release -p sim --bin envelope`
 
 ### net-load-tools
@@ -29,7 +27,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - state: BUILT; not run here, so what they currently report is not verified
 - lives: `crates/net/src/bin/load.rs`; `crates/net/src/bin/soak.rs`; `crates/net/src/bin/p2p_localhost.rs`; [0029 networking at scale](../../design/exploration/0029_networking_at_scale.md)
 - needs: net-rollback-session, net-meeting-lines
-- used by: (none known)
 - try: `./scripts/cargo.sh run --release -p net --bin soak`
 
 ### sound-spectrum-wav
@@ -39,7 +36,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - state: BUILT; used by `sound-sheet-tool`
 - lives: `crates/sound/src/spectrum.rs`; `crates/sound/src/wav.rs`; [sound design](../../design/sound.md)
 - needs: sound-voice
-- used by: sound-sheet-tool, sound-listening-check
 - try: `cargo run -p sound --example sheet`
 
 ### anim-bake-intent
@@ -49,7 +45,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - state: BUILT; the printing tool is `anim-bake-tool`; the committed result is `baked-animation-tables`
 - lives: `crates/anim/src/bake.rs`; `crates/anim/src/ease.rs`; `crates/anim/src/spring.rs`; `crates/anim/src/chain.rs`; `crates/anim/tests/clips.rs`; [animation design](../../design/animation.md)
 - needs: anim-attack-track
-- used by: anim-bake-tool, baked-animation-tables, anim-beast-clips
 - try: `./scripts/test-all.py -p anim`
 
 ### anim-beast-clips
@@ -59,7 +54,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - state: BUILT; bins `bake_beast`, `export_beast`, `preview_beast`; which creatures have beast clips is not verified
 - lives: `crates/anim/src/beast`; `crates/anim/src/source.rs`; `crates/anim/src/bin/bake_beast.rs`; `crates/anim/src/bin/export_beast.rs`; `crates/anim/src/bin/preview_beast.rs`
 - needs: anim-bake-intent
-- used by: animation-hub
 - try: `./scripts/cargo.sh run --release -p anim --bin preview_beast`
 
 ### anim-attack-track
@@ -69,7 +63,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - state: BUILT; `anim/src/bin/audit.rs` audits; `overlay-hitbox-rule` is the standing rule
 - lives: `crates/anim/src/track.rs`; `crates/anim/src/bin/audit.rs`
 - needs: hit-resolution, overlay-hitbox-rule
-- used by: anim-bake-tool, anim-bake-intent
 - try: `./scripts/cargo.sh run --release -p anim --bin audit`
 
 ### anim-contact-sheets
@@ -79,5 +72,4 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - state: BUILT
 - lives: `crates/anim/src/sheet.rs`; `crates/anim/src/png.rs`; `crates/anim/src/bin/preview.rs`
 - needs: anim-bake-intent
-- used by: anim-bake-tool, look-sheets-tool
 - try: `./scripts/cargo.sh run --release -p anim --bin preview`

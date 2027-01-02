@@ -6,8 +6,7 @@
 - kind: data
 - state: BUILT; GENERATED: edit the recipes or the hub (F9)
 - lives: `crates/view/src/baked.rs`; `crates/anim/src/clips/mod.rs`
-- needs: anim-bake-tool
-- used by: animation-hub
+- needs: anim-bake-tool, anim-bake-intent
 - try: `cargo run -p anim --bin bake`
 
 ### challenge-course-tables
@@ -17,7 +16,6 @@
 - state: BUILT; coverage gaps PROPOSED (course-coverage.md)
 - lives: `crates/sim/src/targetcourses.rs`; `crates/sim/src/targets.rs`; [courses](../first-hour/courses.md)
 - needs: none
-- used by: harrowgate-training-yard, class-courses
 - try: `cargo run --release -p tell -- course champion 1`
 
 ### underfall-growth-table
@@ -27,7 +25,6 @@
 - state: BUILT; the rule-based part a place generator would start from
 - lives: `crates/sim/src/underfall/growth.rs`; `crates/sim/tests/growth.rs`; [underfall lessons](../places/underfall-lessons.md); [teem round](../../world/teem/README.md); [teeming by rule](../../world/teeming-by-rule.md)
 - needs: terrain-asks-rule
-- used by: underfall, place-generator
 - try: `cargo run --release -p sim --example growthmap -- x0 x1 z0 z1 ppm out.ppm`
 
 ### versus-stage-table
@@ -37,5 +34,4 @@
 - state: BUILT; pins checked by `versus-check.sh`
 - lives: `crates/sim/src/versus.rs`; `crates/sim/tests/versus.rs`
 - needs: drifts-rule
-- used by: versus-stages, fight-space-rule
 - try: `./scripts/versus-check.sh`

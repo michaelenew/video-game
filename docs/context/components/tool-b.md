@@ -9,7 +9,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/palette.rs`; `crates/game/src/bake.rs`; [oven knobs](../../design/feel-and-engagement.md)
 - needs: oven-baked-tuning, one-platform-rule
-- used by: oven-knobs-rule (design: F7 is the way knobs are edited; CLAUDE.md "Tuning: every magnitude is a knob"; docs/design/feel-and-engagement.md)
 - try: F7 in a game; `cargo run -p sim --bin bake_tuning`
 
 ### animation-hub
@@ -19,7 +18,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/hub.rs`; [animation design](../../design/animation.md)
 - needs: baked-animation-tables, anim-bake-tool, skeleton-and-ik, anim-beast-clips
-- used by: 
 - try: F9 in a game
 
 ### debug-overlay
@@ -29,7 +27,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/debug.rs`
 - needs: overlay-hitbox-rule, hit-resolution
-- used by: 
 - try: F1 in a game
 
 ### profile-readout
@@ -39,7 +36,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT; never read a speed off a quick build (CLAUDE.md)
 - lives: `crates/game/src/profile.rs`; `./scripts/profile.sh`
 - needs: none
-- used by: 
 - try: `./scripts/profile.sh`
 
 ### shot-rig-hooks
@@ -49,7 +45,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT; Bevy screenshots omit egui (damage numbers, creature bars)
 - lives: `crates/game/src/shot.rs`; `./scripts/places.sh`
 - needs: screenshot-reel-tools
-- used by: 
 - try: `./scripts/places.sh target/p 'x,z;...'`
 
 ### trunk-gap-measure
@@ -59,5 +54,4 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/trunk_gap.rs`
 - needs: arenas-drawn, underfall-growth-table
-- used by: 
 - try: `cargo test -p game trunk_gap -- --ignored --nocapture`

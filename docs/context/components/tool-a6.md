@@ -9,5 +9,4 @@ Format: [README](README.md).
 - state: BUILT; NAMING TRAP: not `eye-quick-picture`, which is the separate `crates/eye`
 - lives: `crates/look/src/eyeview.rs`; `crates/look/examples/eyeview.rs`; `crates/look/examples/valley.rs`
 - needs: atlas-plan, look-contact-sheet
-- used by: place-generator
 - try: `cargo run --release -p look --example eyeview`

@@ -9,7 +9,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT. A shader that fails to compile is silent (the thing vanishes, its outline stays): check a change by screenshot or `--features bevy/bevy_log`
 - lives: `crates/game/src/paint.rs`; `crates/game/src/shapes.rs`; [render-side rules](../../../CLAUDE.md); [code map: surfaces](../code/game/world.md)
 - needs: watercolour-wash (paint.rs hands wash::surface_defs to its shader)
-- used by: forms-drawn, land-drawn, arenas-drawn, town-drawn, pass-breaker-drawn
 - try: any game run; `python3 scripts/components.py why paint-material`; a shader change: screenshot via `./scripts/shot.sh`
 
 ### brush-splats
@@ -19,7 +18,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT, design exploration 0020; the baked sheets stay as fallback (`--exact 0`). Not verified: which looks ship on by default (`--pretty` turns the brushed look on)
 - lives: `crates/game/src/splats.rs`; `crates/game/src/governor.rs`; [painting design](../../design/painting.md); [0020 brush splats](../../design/exploration/0020_brush_splats.md)
 - needs: paint-material, watercolour-wash
-- used by: pretty-switch (design: the switch turns on the brushed look and the painted cast; docs/design/painting.md)
 - try: `./scripts/cargo.sh run --release -p game -- --look wash` ; `--exact` for the reference
 
 ### watercolour-wash
@@ -29,7 +27,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT; the looks are tried with `--look`, and `--pretty` picks the best so far
 - lives: `crates/game/src/wash.rs`; [painting design](../../design/painting.md)
 - needs: brush-splats, pretty-switch (wash.rs reads pretty::on)
-- used by: pretty-switch (design: the switch turns on the brushed look and the painted cast; docs/design/painting.md), paint-material
 - try: `./scripts/cargo.sh run --release -p game -- --look wash`
 
 ### painted-cast
@@ -39,7 +36,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT, exploration 0025; owner rules for a character are in cast-look. Not verified whether it is on in the ordinary run
 - lives: `crates/game/src/brushwork.rs`; [0025 painted in motion](../../design/exploration/0025_painted_in_motion.md); [cast look](../../design/cast-look.md)
 - needs: class-models-drawn, pretty-switch (brushwork.rs reads pretty::on)
-- used by: pretty-switch (design: the switch turns on the brushed look and the painted cast; docs/design/painting.md)
 - try: `./scripts/cargo.sh run --release -p game -- --painted-cast`
 
 ### pretty-switch
@@ -49,7 +45,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT; the owner 2026-10-23 asked for one switch
 - lives: `crates/game/src/pretty.rs`
 - needs: brush-splats (design: the switch turns on the brushed look and the painted cast; docs/design/painting.md), watercolour-wash (design: the switch turns on the brushed look and the painted cast; docs/design/painting.md), painted-cast (design: the switch turns on the brushed look and the painted cast; docs/design/painting.md)
-- used by: painted-cast, watercolour-wash
 - try: `./scripts/cargo.sh run --release -p game -- --pretty`
 
 ### outline-pass
@@ -59,7 +54,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT; not available on WebGL2 per the code map
 - lives: `crates/game/src/outline.rs`; [code map: passes](../code/game/world.md)
 - needs: none
-- used by: first-hunt
 - try: any desktop game run
 
 ### see-through-window
@@ -69,7 +63,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT; weapon fade for the model classes is OWED (engine/camera.md)
 - lives: `crates/game/src/window.rs`; `crates/view/src/through.rs`; [camera](../engine/camera.md)
 - needs: none
-- used by: pass-breaker-drawn
 - try: `cargo test -p view through` (not verified as the test name)
 
 ### pipeline-warm-up
@@ -79,7 +72,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT; a new material type goes on its list
 - lives: `crates/game/src/warm.rs`; `crates/game/src/squeeze.rs`; `crates/game/src/empties.rs`; `crates/game/tests/warm.rs`
 - needs: paint-material
-- used by: pipelines-warm-rule
 - try: `./scripts/test-all.py -p game --only warm`; `--sync-pipelines` on any machine
 
 ### still-shadow
@@ -89,7 +81,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT; reason and figures in architecture.md (the software renderer)
 - lives: `crates/game/src/still.rs`; [architecture](../../design/architecture.md)
 - needs: paint-material, distance-streaming
-- used by: first-hunt
 - try: not verified; `--profile` reads frame cost
 
 ### one-lamp-lighting
@@ -99,7 +90,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT; fixed the town 0.16 against 0.44 brightness on 2026-12-26
 - lives: `crates/game/src/onelight.rs`; [web design](../../design/web.md)
 - needs: one-platform-rule, cave-and-pit-lights
-- used by: 
 - try: `./scripts/web-smoke.sh`
 
 ### cave-and-pit-lights
@@ -109,7 +99,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT; `look::cave` says what the light is, these only place it
 - lives: `crates/game/src/cave.rs`; `crates/game/src/crystal.rs`; `crates/game/src/lightwell.rs`; `crates/game/src/climblight.rs`; [light plan](../../world/roof/light-plan.md)
 - needs: underfall-pit-roof, underfall, underfall-climb
-- used by: none
 - try: `./scripts/cargo.sh run --release -p game -- --novice` (the Underfall in the real game)
 
 ### first-frame-scale
@@ -119,7 +108,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT, from a cold-viewer misreading of the Lip
 - lives: `crates/game/src/scale.rs`; [lip views](../../world/lip/brief.md)
 - needs: underfall-bowl
-- used by: none
 - try: first Underfall frame, any `--novice` start
 
 ### river-drawn
@@ -129,7 +117,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT; "the river" is named in engine/open-work.md as an OWED load saving
 - lives: `crates/game/src/river.rs`; `crates/game/src/river.wgsl`
 - needs: underfall-bowl
-- used by: none
 - try: any bowl start: `./scripts/cargo.sh run --release -p game -- --novice`
 
 ### falls-drawn
@@ -139,7 +126,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/greatfall.rs`; `crates/game/src/falls.rs`; [fall-view round](../../world/fall-view/README.md); [fallgoal round](../../world/fallgoal/README.md)
 - needs: arenas-and-dev-rooms, underfall-pit-roof, underfall
-- used by: none
 - try: not verified
 
 ### splash-drawn
@@ -149,7 +135,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/splash.rs`; `crates/view/src/splash.rs`
 - needs: hit-resolution
-- used by: none
 - try: not verified
 
 ### distance-streaming
@@ -159,7 +144,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT; page cover lifts in 70 s on a machine with no graphics card (engine.md, 2026-12-27)
 - lives: `crates/game/src/stream.rs`; `crates/game/src/load.rs`; `crates/game/src/opening.rs`; [atlas](../../design/atlas.md); [engine](../engine.md); [0028 distant detail](../../design/exploration/0028_distant_detail.md)
 - needs: atlas-plan, terrain-queries, world-shift-rule, land-drawn, valley
-- used by: intro-scene-opening
 - try: `./scripts/cargo.sh run --release -p game -- --profile`
 
 ### land-drawn
@@ -169,7 +153,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (country 2027-01-02)
 - lives: `crates/game/src/land.rs`; `crates/game/src/country.rs`; `crates/game/src/storey.rs`; [atlas](../../design/atlas.md)
 - needs: atlas-plan, paint-material, bowl-ground-colour
-- used by: valley, underfall-bowl, harrowgate
 - try: `./scripts/cargo.sh run --release -p game --` the ordinary start
 
 ### valley-marks-drawn
@@ -179,5 +162,4 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/valley.rs`; [valley design](../../design/valley.md)
 - needs: valley, paint-material
-- used by: valley
 - try: walk the valley in a normal game

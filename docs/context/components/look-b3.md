@@ -9,7 +9,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT; not to be confused with `view::swim` or the wade poses
 - lives: `crates/game/src/swing.rs`; `crates/view/src/trail.rs`
 - needs: move-tables
-- used by: reaver-blades-and-marks, champion-weapon-drawn
 - try: any melee in game
 
 ### champion-weapon-drawn
@@ -18,8 +17,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; the weapon fade near a wall is OWED for the model classes (camera.md)
 - lives: `crates/view/src/arms.rs`; `crates/view/tests/arms.rs`
-- needs: kit-champion, overlay-hitbox-rule
-- used by: none
+- needs: kit-champion, overlay-hitbox-rule, blade-and-dash-trails
 - try: `cargo test -p view --test arms`
 
 ### blood-mage-scythe-drawn
@@ -29,7 +27,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/view/src/scythe.rs`
 - needs: kit-blood-mage
-- used by: none
 - try: Blood mage in game
 
 ### dual-mage-wings-drawn
@@ -39,7 +36,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/view/src/wings.rs`; `crates/view/tests/wings.rs`
 - needs: kit-dual-mage
-- used by: none
 - try: `cargo test -p view --test wings`
 
 ### champion-bear-drawn
@@ -49,7 +45,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/bear.rs`; `crates/game/src/bear.wgsl`
 - needs: kit-champion
-- used by: 
 - try: Champion's ability in game
 
 ### twin-lance-drawn
@@ -59,7 +54,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/twinlance.rs`
 - needs: kit-dual-mage
-- used by: 
 - try: Dual mage ability in game
 
 ### vise-drawn
@@ -69,7 +63,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/vise.rs`
 - needs: kit-elementalist
-- used by: 
 - try: Elementalist ability in game
 
 ### thorns-and-claimed-ground-drawn
@@ -79,7 +72,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/thorns.rs`; `crates/game/src/claimed.rs`
 - needs: kit-blood-mage
-- used by: 
 - try: Blood mage in game
 
 ### lever-drawn
@@ -89,7 +81,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/lever.rs`
 - needs: kit-reaver
-- used by: 
 - try: Reaver ability in game
 
 ### element-effects
@@ -99,7 +90,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/fx.rs`; [0024](../../design/exploration/0024_a_character_done_properly.md)
 - needs: none
-- used by: none
 - try: Elementalist in game
 
 ### glide-pods-stopgap
@@ -109,7 +99,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: PARTLY: a STOPGAP by its own code map ("to be thrown away whole"); 
 - lives: `crates/game/src/pod_stopgap.rs`
 - needs: glide-pods, paint-material
-- used by: 
 - try: not verified
 
 ### windup-glint
@@ -119,7 +108,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/glint.rs`
 - needs: none
-- used by: 
 - try: a hunt with a creature circling out of view (not verified)
 
 ### recovery-cue-drawn
@@ -128,8 +116,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; owner's rule: no words (recovery.md)
 - lives: `crates/game/src/recovery_cue.rs`; `crates/view/src/cue.rs`; [recovery intent](../intent/recovery.md)
-- needs: knockdown-recovery, knockdown-fall
-- used by: knockdown-recovery (design: the stream owns the get-up cue; docs/context/intent/recovery.md)
+- needs: knockdown-recovery, knockdown-fall, clip-playing
 - try: a knockdown in the first hunt (not verified)
 
 ### camp-rest-drawn
@@ -138,8 +125,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; the sound is owed from the same cue per its header
 - lives: `crates/game/src/rest.rs`
-- needs: camp-fire-rest
-- used by: camp-before-the-hunt
+- needs: camp-fire-rest, reaver-blades-and-marks
 - try: not verified
 
 ### morph-meal-seen
@@ -149,7 +135,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/meal.rs`; `crates/game/src/morph_pop.rs`; `crates/view/src/meal_camera.rs`
 - needs: morph-creature
-- used by: morph-companion
 - try: feed a morph a trophy in game (not verified)
 
 ### dying-hunter-drawn
@@ -158,8 +143,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/hunter.rs`; `crates/view/src/hunter.rs`; [open20 round](../../world/open20/README.md)
-- needs: underfall-wake-ledge, skeleton-and-ik
-- used by: intro-cutscene
+- needs: underfall-wake-ledge, skeleton-and-ik, look-class-colours
 - try: `./scripts/cargo.sh run --release -p game -- --novice`
 
 ### skeleton-and-ik
@@ -169,7 +153,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT; a change to the skeleton is a model rebuild (tests/model.rs)
 - lives: `crates/view/src/skeleton.rs`; `crates/view/src/pose.rs`; `crates/view/src/ik.rs`; `crates/view/src/math.rs`; `crates/view/tests/kinematics.rs`
 - needs: 
-- used by: class-models-drawn, clip-playing, class-motion-poses, wader-poses, dying-hunter-drawn
 - try: `cargo test -p view --test kinematics`
 
 ### clip-playing
@@ -179,5 +162,4 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (for play; interp and clips 2026-12-31)
 - lives: `crates/view/src/play.rs`; `crates/view/src/clips.rs`; `crates/view/src/interp.rs`
 - needs: baked-animation-tables, skeleton-and-ik, world-snapshot
-- used by: class-models-drawn, recovery-cue-drawn
 - try: `cargo test -p view`

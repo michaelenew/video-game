@@ -9,7 +9,6 @@ Parts of [eye-quick-picture](tool.md#eye-quick-picture) and [tend-morph-reader](
 - state: BUILT; `tests/draws.rs`; `examples/shot.rs` writes a picture; NOT the game's renderer (it cannot tell how the game looks lit)
 - lives: `crates/eye/src/raster.rs`; `crates/eye/src/scene.rs`; `crates/eye/tests/draws.rs`; `crates/eye/examples/shot.rs`
 - needs: terrain-queries, camera-eye
-- used by: eye-quick-picture
 - try: `./scripts/test-all.py -p eye --only draws`; `cargo run --release -p eye --example shot`
 
 ### eye-draws-things
@@ -18,8 +17,7 @@ Parts of [eye-quick-picture](tool.md#eye-quick-picture) and [tend-morph-reader](
 - kind: tool
 - state: BUILT; each mirrors a game file (`game::climblight`, `game::hunter`, `view::waders`); drift from the game's version is not automatically detected (state not verified)
 - lives: `crates/eye/src/spells.rs`; `crates/eye/src/hunter.rs`; `crates/eye/src/waders.rs`; `crates/eye/src/pods.rs`; `crates/eye/src/climb.rs`; `crates/eye/src/distant.rs`; `crates/eye/examples/herd.rs`; `crates/eye/examples/fall.rs`
-- needs: eye-raster-scene, lingering-effects, floor-hazards, lakestilts, underfall-wake-ledge, underfall-climb
-- used by: eye-quick-picture, play-sight-modes
+- needs: eye-raster-scene, lingering-effects, floor-hazards, lakestilts, underfall-wake-ledge, underfall-climb, critters-and-packs, look-class-colours, look-lights-and-pods
 - try: `cargo run --release -p eye --example herd`
 
 ### eye-draws-ground
@@ -29,7 +27,6 @@ Parts of [eye-quick-picture](tool.md#eye-quick-picture) and [tend-morph-reader](
 - state: BUILT
 - lives: `crates/eye/src/ground.rs`; `crates/eye/src/growth.rs`; `crates/eye/examples/roof.rs`
 - needs: eye-raster-scene, underfall-growth-table, look-underfall-ground
-- used by: eye-quick-picture
 - try: `cargo run --release -p eye --example roof`
 
 ### eye-words
@@ -39,7 +36,6 @@ Parts of [eye-quick-picture](tool.md#eye-quick-picture) and [tend-morph-reader](
 - state: BUILT; `play/tests/eye_unnamed.rs` holds the rule that nothing is named early
 - lives: `crates/eye/src/words.rs`; `crates/play/tests/eye_unnamed.rs`
 - needs: eye-quick-picture, eye-draws-things
-- used by: play-sight-modes, play-text-game
 - try: `./scripts/test-all.py -p play --only eye_unnamed`
 
 ### tend-morph-stance
@@ -49,5 +45,4 @@ Parts of [eye-quick-picture](tool.md#eye-quick-picture) and [tend-morph-reader](
 - state: BUILT; `tests/walk.rs`, `camp.rs`, `offer.rs`
 - lives: `crates/tend/src/walk.rs`; `crates/tend/tests/walk.rs`; `crates/tend/tests/camp.rs`; [morph in play](../../world/systems/morph-in-play.md)
 - needs: morph-creature
-- used by: tend-morph-reader, morph-companion, play-start-scenarios
 - try: `./scripts/test-all.py -p tend`

@@ -17,7 +17,6 @@ One entry per component, a markdown block in docs/context/components/<kind>.md:
     - state: BUILT 2026-12-26 ...   (BUILT, PARTLY, ON BRANCH, PAUSED, OWED, PROPOSED, SCRAP, STALE)
     - lives: `crates/sim/src/heave.rs`; [design](../../design/x.md)
     - needs: terrain, aim               (component ids; a stream writes `uses:`)
-    - used by: intro-scene (BUILT use), pass-breaker-ground (OWED)
     - try: `cargo run -p game -- --heave`
 
 Read docs/context/components/README.md first. The rules are in MAINTAINING.md.
@@ -180,7 +179,9 @@ def check(quiet=False):
             for i in ids(e.get(field, "")):
                 if i and i not in entries and i not in ("none", "nothing", "-"):
                     bad.append(f"{where}: `{field}` names {i!r}, which has no entry")
-        for field in ("needs", "uses", "used by"):
+        if "used by" in e:
+            bad.append(f"{where}: no hand-written `used by`: a link is written once, as `needs`/`uses` on the user; `why {e['id']}` shows who uses it")
+        for field in ("needs", "uses"):
             for i, note in notes(e.get(field, "")):
                 if note.startswith("conceptual"):
                     bad.append(f"{where}: `{field}` {i}: a link is a CODE link (A calls or reads B: no note) or a DESIGN link "
@@ -237,15 +238,15 @@ components and streams):
     - state: BUILT 2026-12-26 (its own state, never inherited from what first used it)
     - lives: `crates/sim/src/heave.rs`; [design](../../design/exploration/0046_ground_that_breaks.md)
     - needs: terrain, aim
-    - used by: intro-scene, pass-breaker-ground (OWED)
     - try: the command or test that shows it
 
 **Kinds:** system (rules and machinery), creature, place, scene (a staged sequence or film), tool (something that makes or
 checks other things), look (how something is drawn), sound, rule (a standing constraint with a test), data (tables and
 baked sets), **stream** (a workstream: a player outcome; it writes `uses:` for the components it stands on).
 **States:** BUILT, PARTLY, ON BRANCH, PAUSED, OWED, PROPOSED, SCRAP, STALE (as [MAINTAINING](../MAINTAINING.md#how-to-write-an-entry)); a component that
-is real but used by nothing yet is BUILT with an empty `used by`. `needs` and `uses` are checked; `used by` may add a use
-that is OWED; a link is a CODE link (code in A calls or reads code in B; no note; `links` verifies it) or a DESIGN link (A is meant to stand on B by a design or an owner direction, may be OWED) written `id (design: why; source)`; what merely depicts, is sized by or resembles is not a link, and a drawn thing is listed as `needs` of the drawer, never as `used by` of what it draws. `python3 scripts/components.py links` audits links the code never shows (a soft report). `python3 scripts/components.py check` (run by `check-context.py`) fails on a missing kind, state, pointer or
+is real but used by nothing yet is simply BUILT. **A link is written once, on the user**: `needs` (`uses` for a stream) names
+what it stands on, an OWED one included (`heave-plates (design: owed; owner 2027-01-02)`); there is no `used by` line: `why <id>`
+and the index pages work it out from everyone's `needs`, and `check` fails on a hand-written one. A link is a CODE link (code in A calls or reads code in B; no note; `links` verifies it) or a DESIGN link (A is meant to stand on B by a design or an owner direction, may be OWED) written `id (design: why; source)`; what merely depicts, is sized by or resembles is not a link; a drawn thing is listed as `needs` of the drawer. `python3 scripts/components.py links` audits links the code never shows (a soft report). `python3 scripts/components.py check` (run by `check-context.py`) fails on a missing kind, state, pointer or
 id, and on a stream with no `uses:`."""
 
 
@@ -289,9 +290,6 @@ def users(entries, i):
     for o in entries.values():
         if i in ids(o.get("needs", "")) + ids(o.get("uses", "")):
             inv.append((o["id"], "needs it"))
-    for o in ids(entries[i].get("used by", "")):
-        if o not in [x for x, _ in inv]:
-            inv.append((o, "declared"))
     return inv
 
 

@@ -8,8 +8,7 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - kind: stream
 - state: ON BRANCH `claude/underfall-threat` (2027-01-02): the clock is built in simulation (`crates/sim/src/underfall/clock.rs`, three passes) and a huge midsection (24 m thick, 12 m crest) after the owner's "truly huge" direction; six picture sets read it as a dark ridge, not yet a living back; drawing, sound and timing against the older `PIT_LINE` swells are unreviewed by a person; not on main or this line; owed since 2026-12-27 ("the monster under the underfall that is part of gameplay")
 - lives: [owner's words](../intent/first-hour-length.md); [roadmap section 3](../roadmap.md); [ground break](../first-hour/ground-break.md); [quarry](../first-hour/quarry.md); on the branch only: `docs/world/first-hour/underfall-threat/README.md` (pictures and readings)
-- uses: pass-breaker-monster, heave-plates (ON BRANCH use: the pit's passes use the real plates), heave-bowl-failure, pass-breaker-ground, pass-breaker-drawn (OWED: the huge midsection is not drawn as a living back), underfall-lake-crossing, underfall-west-bank, underfall-pit-roof, bred-creatures, oven-knobs-rule, sound-cues (OWED: a pass is not yet heard in the game crate), fight-sheet (OWED: no row)
-- used by: underfall-threat, first-hour-length, pass-breaker-ground-plates
+- uses: pass-breaker-monster, heave-plates (ON BRANCH use: the pit's passes use the real plates), heave-bowl-failure, pass-breaker-ground, pass-breaker-drawn (OWED: the huge midsection is not drawn as a living back), underfall-lake-crossing, underfall-west-bank, underfall-pit-roof, bred-creatures, oven-knobs-rule, sound-cues (OWED: a pass is not yet heard in the game crate), fight-sheet (OWED: no row), pass-breaker-ground-plates (design: the Underfall's passes break as real plates; owner 2027-01-02, pass-breaker-ground-plates line), pit-clock (design: the clock's simulation is this entry; streams.md underfall-pass-clock line, clock.rs on its branch), fight-numbers (design: owed; every fight gets a row in the common measure; docs/design/references/fight-numbers.md)
 - try: on the branch `cargo test --release -p sim --test underfall_pass_breaker` (not run here)
 
 ### pass-breaker-ground-plates
@@ -19,7 +18,6 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - state: OWED on this line (owner 2027-01-02: "The pass breaker crest looks like a wave sim ... there is work elsewhere to produce plates of shattered earth ... Use that"); the smooth swell is what is built in the live `--ambush`; on `claude/underfall-threat` the pit's passes use the real plates (commit "the pass's plates are the real plates") but that branch is not merged
 - lives: [ground break](../first-hour/ground-break.md); [design 0046](../../design/exploration/0046_ground_that_breaks.md); [components intent](../intent/components.md); [owner review](../intent/intro-review.md#play-the-predator-first--owner-decision-2026-12-29)
 - uses: heave-plates, heave-plates-drawn, heave-dust-drawn, drawn-soil-mesh, heave-scenery, pass-breaker-ground, pass-breaker-monster, burrow-surfacing, terrain-queries
-- used by: pass-breaker-gameplay, underfall-pass-clock, intro-scene-opening
 - try: `./scripts/cargo.sh run --release -p game -- --heave` (the plates alone) against `--ambush 24` (the smooth swell)
 
 ### underfall-water-beast
@@ -28,8 +26,7 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - kind: stream
 - state: ON BRANCH `claude/underfall-threat` (2027-01-02): simulation built (5.5 m kind 15 on a 936 m loop of deep water, 4.2 against a swimmer's 3.85 m/s, strikes only swimmers, holds one of the eight pool slots) and unmerged; no finned body: kind 15 has no baked skin and draws as boxes ("a periscope on a spider", seventh picture set), and the owner judges animals only with full skin; no sound; the finned body is OWED before it is shown again (owner 2027-01-02)
 - lives: [owner's words](../intent/first-hour-length.md); [the water beast](../intent/components.md#the-water-beast-the-same-message); [branches](../branches.md); on the branch only: `docs/context/places/underfall-beast.md`
-- uses: water-beast, bred-creatures, bred-record-and-body-rule, creature-generator, creature-skins (OWED: a finned body), underfall-lake-crossing, hunt-water-fights, splash-drawn, sound-cues (OWED), fight-sheet (OWED: no row)
-- used by: underfall-threat, first-hour-length
+- uses: water-beast, bred-creatures, bred-record-and-body-rule, creature-generator, creature-skins (OWED: a finned body), underfall-lake-crossing, hunt-water-fights, splash-drawn, sound-cues (OWED), fight-sheet (OWED: no row), fight-numbers (design: the beast's fight is owed a row in the common measure; fight-numbers line, 2027-01-02), finned-water-beast-body (design: owed; the beast is owed a finned skinned body; owner 2027-01-02 docs/context/intent/first-hour-length.md), lake-beast-loop (design: the beast wanders this loop of deep water; docs/context/places/underfall-beast.md on claude/underfall-threat)
 - try: on the branch `cargo test --release -p sim --test underfall_beast` (not run here)
 
 ### underfall-pod-guardian
@@ -39,7 +36,6 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - state: OWED (owner 2027-01-02: "reasonably beatable, or circumventable with a few well timed dodges. It should be hard but not an impossible fight"); no commit on `claude/underfall-threat` names it; the existing den guard is a crossing fight, not this
 - lives: [owner's words](../intent/first-hour-length.md); [Underfall](../places/underfall.md); [crossing fights](../places/underfall-exchange.md)
 - uses: underfall-tree-root, glide-pods, underfall-climb, bred-creatures, bred-homes-ecology, bred-moves-and-brain, knockdown-recovery, fight-numbers, hunt-bred-fights, fight-sheet (OWED: no row)
-- used by: underfall-threat, first-hour-length, underfall-onboarding
 - try: none yet; `cargo run --release -p hunt --example underfall_exchange -- 7 step den.replay` shows the neighbouring den guard
 
 ### underfall-unbeatable-monsters
@@ -48,8 +44,7 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - kind: stream
 - state: OWED (owner 2027-01-02, agreed in words: "I like the idea of one truly unbeatable monster ... one or two more that are hard enough you wouldn't reasonably beat them ... big, slow, and give up the chase easy enough you can escape them"); no big slow kind exists; the pass breaker's part is underfall-pass-clock; the analysis the owner asked for ("are there supposed to be insurmountable fights in the underfall") is not found written down
 - lives: [owner's words](../intent/first-hour-length.md); [design intent](../../design/intent.md)
-- uses: pass-breaker-monster, bred-creatures, creature-generator, bred-moves-and-brain, perception-filter, hit-resolution, fight-numbers, underfall-west-bank (inferred: where a chase could be given up)
-- used by: underfall-threat, first-hour-length
+- uses: pass-breaker-monster, bred-creatures, creature-generator, bred-moves-and-brain, perception-filter, hit-resolution, fight-numbers, underfall-west-bank (inferred: where a chase could be given up), near-unbeatable-monsters (design: the stream's one or two big slow escapable monsters are this kind; owner 2027-01-02, streams.md)
 - try: none yet
 
 ### underfall-ledge-fight
@@ -59,7 +54,6 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - state: ON BRANCH `claude/underfall-threat` (2027-01-02): the shelf is land, kind 29 sleeps on it, charges and goes over the lip, tested (`underfall_ledge.rs`, on the branch); the ledge fall rule it needs is built on this line (`crates/sim/tests/ledge_fall.rs`); open there: the lip rule for a connected lunge (test ignored until Combat lands it), pictures from the fighter's own camera (the eighth set reads the lane as legible)
 - lives: [owner's words](../intent/first-hour-length.md); [knockdown by kind](../creatures/knockdown-by-kind.md); on the branch only: `docs/context/places/underfall.md` (the lookout's shelf)
 - uses: knockdown-recovery, knockdown-fall, creature-climb, bred-creatures, underfall-west-bank, underfall-climb, floor-signs-telegraphs, fight-numbers, fight-sheet (OWED: no row)
-- used by: underfall-threat, first-hour-length
 - try: `./scripts/test-all.py -p sim --only ledge_fall` (on this line); `underfall_ledge` only on the branch
 
 ### fight-numbers
@@ -68,8 +62,7 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - kind: stream
 - state: PARTLY: the outside reference page was written 2027-01-02 (DS, Elden Ring, MH); the fight sheet is BUILT for one fight (the first hunt's animal); every other fight has no row (the crossing fights, the pass breaker, the beast, the guardian) and is OWED; owner 2027-01-02: "Lean towards dark souls on the fight numbers"
 - lives: [fight numbers reference](../../design/references/fight-numbers.md); [fight sheet](../creatures/fight-sheet.md); [fight feel](../intent/fight-feel.md); [owner's words](../intent/first-hour-length.md)
-- uses: fight-sheet, tell-fight-measures, hunt-report, hunt-scripted-hunter, anim-attack-track, overlay-hitbox-rule, floor-signs-telegraphs, windup-glint, defence-guard-dodge, first-hunt-rules, feel-properties-rule
-- used by: first-hunt, underfall-crossing-fights, underfall-water-beast, underfall-pod-guardian, underfall-unbeatable-monsters, underfall-ledge-fight, underfall-pass-clock
+- uses: fight-sheet, tell-fight-measures, hunt-report, hunt-scripted-hunter, anim-attack-track, overlay-hitbox-rule, floor-signs-telegraphs, windup-glint, defence-guard-dodge, first-hunt-rules, feel-properties-rule, first-hunt (design: the one built fight row is the first hunt's animal; fight-numbers line)
 - try: `cargo run --release -p hunt --example sheet` (path from the fight-sheet entry: `crates/hunt/examples/sheet.rs`; arguments not verified)
 
 ### weapons-never-break
@@ -79,7 +72,6 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - state: BUILT 2027-01-02 (owner: "No breaking weapons, ever."): `Carry::landed_blow` only counts, verified in `crates/sim/src/salvage.rs`; the removal of the two Oven knobs and the prose is the owner page's word, not re-checked
 - lives: `crates/sim/src/salvage.rs`; `crates/sim/tests/salvage.rs`; [owner's words](../intent/first-hour-length.md)
 - uses: novice-recruit-kit, kit-recruit
-- used by: recruit-first-job, first-hunt
 - try: `./scripts/test-all.py -p sim --only salvage`
 
 ### recruit-first-job
@@ -89,7 +81,6 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - state: PARTLY: the Recruit kit and the damage targets are measured by `crates/sim/tests/first_job.rs` (mid-single digits unarmed, teens armed, about twice that per class); whether a fresh player feels the step up is unchecked; the Reaver-mark audit against generated animals and a jumping right-click mark are OWED checks (classes.md); the owner's awkward running, motion and proportions pass is OWED and belongs to no other stream
 - lives: [first job](../intent/first-job.md); [classes](../classes.md); `crates/sim/tests/first_job.rs`; [cast look](../../design/cast-look.md)
 - uses: kit-recruit, novice-recruit-kit, weapons-never-break, move-tables, first-hunt-rules, class-models-drawn (design: the owner called out awkward running, movement and human proportions; docs/context/intent/first-job.md), class-motion-poses (design: the owner called out awkward running, movement and human proportions; docs/context/intent/first-job.md), class-advance-table (design: advancement gives the class its core actions; docs/context/intent/first-job.md)
-- used by: first-hunt, class-advancement, first-hour-length
 - try: `cargo test --release -p sim --test first_job -- --nocapture` (prints damage over 600 frames, per classes.md)
 
 ### player-abilities
@@ -98,8 +89,7 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - kind: stream
 - state: PAUSED by the owner (2026-12-30 "withhold the added ability layer from all players"; 2027-01-02 focus week: not this week); the five moves exist for the recorded crew; `Input::player_controls` filters player input (verified in `crates/sim/src/input.rs`); the first-cut system, its earning and PvP balance are OWED after the first hour
 - lives: [first job](../intent/first-job.md); [feel and fun](../intent/feel-and-fun.md); [0041 ability layer](../../design/exploration/0041_the_ability_layer.md); [classes](../classes.md)
-- uses: ability-layer, move-tables, input-controls, aiming, one-aim-rule, kit-champion, kit-reaver, kit-elementalist, kit-blood-mage, kit-dual-mage, vise-drawn, twin-lance-drawn, champion-bear-drawn, thorns-and-claimed-ground-drawn, lever-drawn, versus-stages
-- used by: class-advancement, intro-scene-opening
+- uses: ability-layer, move-tables, input-controls, aiming, one-aim-rule, kit-champion, kit-reaver, kit-elementalist, kit-blood-mage, kit-dual-mage, vise-drawn, twin-lance-drawn, champion-bear-drawn, thorns-and-claimed-ground-drawn, lever-drawn, versus-stages, intro-scene-opening (design: abilities are the promise of the intro's cutscene; owner, player-abilities line)
 - try: `cargo run -p sim --bin frametable` (every move and its aim kind)
 
 ### underfall-onboarding
@@ -108,8 +98,7 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - kind: stream
 - state: OWED ("NOT STARTED", roadmap section 3; the owner's 2026-12-28 play); partly met since: the morph is offered with a hand prompt at the wreck (built), the knots (clusters) are ON BRANCH `wt/clusters` (creatures.md), not verified here
 - lives: [intent section 5](../intent.md); [roadmap section 3](../roadmap.md); [morph in play](../../world/systems/morph-in-play.md); [Underfall](../places/underfall.md)
-- uses: underfall-wake-ledge, underfall-wreck-site, underfall-tree-root, glide-pods, glide-pods-stopgap, look-lights-and-pods, keep-bag-and-heel, novice-recruit-kit, morph-companion, bred-homes-ecology, underfall-growth-table, underfall-pod-guardian, blind-playtest-rig
-- used by: underfall-climb-out, first-hour-length
+- uses: underfall-wake-ledge, underfall-wreck-site, underfall-tree-root, glide-pods, glide-pods-stopgap, look-lights-and-pods, keep-bag-and-heel, novice-recruit-kit, morph-companion, bred-homes-ecology, underfall-growth-table, underfall-pod-guardian, blind-playtest-rig, animal-groups-and-packs (design: animals in clusters with open ground; docs/context/roadmap.md section 3)
 - try: `cargo run --release -p tell -- walk underfall`
 
 ### camp-east-arrival
@@ -119,7 +108,6 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - state: BUILT 2027-01-02 (45.5 s from arrival to the crest; owner: "call the intro piece good enough"); terrain and first-view refinements queued (land-ships-arrival); `claude/camp-advancement` has 3 commits not in this line (the captain open to the road, pointing a newcomer west; the first-view study)
 - lives: [plan section 7](../../design/plans/camp-before-the-hunt.md); [first hour](../first-hour.md#the-way-through-stage-by-stage); [focus week](../intent/focus-week.md); `crates/sim/src/harrow/mod.rs`
 - uses: harrowgate, harrowgate-east-rise, harrowgate-camp, harrowgate-training-yard, harrowgate-west-road, camp-drawn, camera-rig
-- used by: camp-before-the-hunt, lit-way-decision, first-hour-evidence, camp-span-and-trainees
 - try: `cargo run --release -p sim --example camp_plan -- walk`
 
 ### camp-span-and-trainees
@@ -128,8 +116,7 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - kind: stream
 - state: OWED (owner 2027-01-02: "The yard is fine. I like the idea of other hunters ... doing the shelf course"); plan measured (gap 12.0 m), built so far only two tests (`crates/sim/tests/recruit_jump.rs`, `span_gap.rs`); order in the plan: the Span measurement, the east arrival (built), the Span, the two courses, the trainees
 - lives: [camp shelf plan](../../design/plans/camp-shelf.md); [camp plan](../../design/plans/camp-before-the-hunt.md); [owner's words](../intent/first-hour-length.md)
-- uses: the-span, harrowgate, harrowgate-training-yard, camp-east-arrival, class-courses, challenge-course-tables, kit-recruit, movement-envelope, play-jump-measure, bulwark-not-a-mover-rule, class-advancement (OWED: the crossing after advancement)
-- used by: camp-before-the-hunt, first-hour-length
+- uses: the-span, harrowgate, harrowgate-training-yard, camp-east-arrival, class-courses, challenge-course-tables, kit-recruit, movement-envelope, play-jump-measure, bulwark-not-a-mover-rule, class-advancement (OWED: the crossing after advancement), recruit-course-first-cuts (design: the plan includes the Recruit's first_cuts course; camp-span-and-trainees line), camp-trainees (design: the trainees are part of this stream; docs/design/plans/camp-shelf.md), recruit-course-up (design: its Recruit course; docs/design/plans/camp-shelf.md)
 - try: `./scripts/test-all.py -p sim --only span_gap,recruit_jump`
 
 ### opening-look-and-reveal
@@ -138,8 +125,7 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - kind: stream
 - state: OWED (owner review open since 2026-12-30; the coordinator rejected creative sign-off for the baseline); not this week (focus week: "the opening's art review"); the live predator comes first (pass-breaker-gameplay)
 - lives: [owner review](../intent/intro-review.md); [quality evidence](../intent/quality-evidence.md); [look stream](../look-and-sound/look-stream.md); [ground break](../first-hour/ground-break.md)
-- uses: intro-cutscene, intro-camera-work, heave-plates-drawn, drawn-soil-mesh, pass-breaker-drawn, forms-drawn, underfall-bowl, sky-and-fog, look-sheets-tool, pass-breaker-ground-plates
-- used by: intro-scene-opening
+- uses: intro-cutscene, intro-camera-work, heave-plates-drawn, drawn-soil-mesh, pass-breaker-drawn, forms-drawn, underfall-bowl, sky-and-fog, look-sheets-tool, pass-breaker-ground-plates, bowl-continuity (design: trees in scale with the underground trunks; docs/context/intent/intro-review.md)
 - try: `cargo run --release -p game -- --introfilm`
 
 ### bowl-continuity
@@ -149,7 +135,6 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - state: PARTLY: the bowl is BUILT as a block-out; giant trunks not yet joined to a wood above ("backlog, not started", roadmap section 3); the owner found the trees small and crude (2026-12-30); the Shelf carrying the attacker's marks is OWED; the owner (2026-12-28): the bowl is "a strict Superset" of the scene continuity work
 - lives: [roadmap section 3](../roadmap.md); [late December](../intent/late-december.md); [owner review](../intent/intro-review.md#owner-review-after-pr-263--2026-12-30); [Underfall](../places/underfall.md); [shelf log](../../world/status/shelf.md)
 - uses: underfall-bowl, underfall-pit-roof, underfall-tree-root, underfall-growth-table, shelf, heave-bowl-failure, forms-drawn, plants-drawn, bowl-ground-colour, trunk-gap-measure
-- used by: intro-scene-opening, opening-look-and-reveal
 - try: `cargo test -p game trunk_gap -- --ignored --nocapture` (from the trunk-gap-measure entry; measures the trunks against the roots)
 
 ### land-ships-arrival
@@ -158,6 +143,5 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - kind: stream
 - state: OWED (owner 2027-01-02: "probably an eventual thing"; terrain and whaling fantasy work queued as the next refinements to the arrival and the opening); the owner has not decided hovering; not this week
 - lives: [roadmap section 3](../roadmap.md); [focus week](../intent/focus-week.md); [camp plan section 8](../../design/plans/camp-before-the-hunt.md)
-- uses: harpoon-cart, cart-drawn, intro-cutscene, camp-east-arrival, harrowgate-east-rise, drifts (inferred: a moving deck is a drift), camera-rig
-- used by: none
+- uses: harpoon-cart, cart-drawn, intro-cutscene, camp-east-arrival, harrowgate-east-rise, drifts (inferred: a moving deck is a drift), camera-rig, land-ships (design: the arrival's vessels; owner 2027-01-02, land-ships line)
 - try: none

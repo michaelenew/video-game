@@ -8,8 +8,7 @@ The game as text for blind testers ([play-text-game](tool.md#play-text-game) is 
 - kind: tool
 - state: BUILT; `tests/skill.rs`, `examples/skill_course.rs`, `skill_falls.rs`; the bot may only aim at and route through what the tester has seen (`play-sight-modes`)
 - lives: `crates/play/src/bot.rs`; `crates/play/src/hand.rs`; `crates/play/tests/skill.rs`; `crates/play/examples/skill_course.rs`; `crates/play/examples/skill_falls.rs`
-- needs: aiming (`look_onto`), play-sight-modes, play-reflexes
-- used by: play-text-game, blind-playtest-rig
+- needs: aiming (`look_onto`), play-sight-modes, play-reflexes, play-jump-measure
 - try: `./scripts/test-all.py -p play --only skill`
 
 ### play-reflexes
@@ -18,8 +17,7 @@ The game as text for blind testers ([play-text-game](tool.md#play-text-game) is 
 - kind: tool
 - state: BUILT; `tests/intents.rs`, `goto.rs`, `hop.rs`, `passing.rs`, `no_way.rs`, `stuck.rs`
 - lives: `crates/play/src/intent.rs`; `crates/play/src/path.rs`; `crates/play/src/reach.rs`; `crates/play/src/hop.rs`; `crates/play/src/passing.rs`; `crates/play/tests/goto.rs`; `crates/play/tests/passing.rs`
-- needs: terrain-queries, play-sight-modes
-- used by: play-bot-skill, play-text-game
+- needs: terrain-queries, play-sight-modes, play-jump-measure
 - try: `./scripts/test-all.py -p play --only goto,intents,hop,passing,no_way`
 
 ### play-sight-modes
@@ -28,8 +26,7 @@ The game as text for blind testers ([play-text-game](tool.md#play-text-game) is 
 - kind: tool
 - state: BUILT; `tests/screen_sight.rs`, `round.rs`, `seen.rs`, `sight.rs`, `eye_unnamed.rs`, `unseen_things.rs`
 - lives: `crates/play/src/screen.rs`; `crates/play/src/round.rs`; `crates/play/src/seen.rs`; `crates/play/src/pose.rs`; `crates/play/tests/screen_sight.rs`; [screen mode](../first-hour/evidence-screen-mode.md)
-- needs: eye-quick-picture, camera-eye, first-hunt-pose
-- used by: play-bot-skill, play-reflexes, play-text-game, first-hour-evidence
+- needs: eye-quick-picture, camera-eye, first-hunt-pose, eye-words
 - try: `./scripts/test-all.py -p play --only screen_sight,round,seen,sight`
 
 ### play-review-strip
@@ -39,7 +36,6 @@ The game as text for blind testers ([play-text-game](tool.md#play-text-game) is 
 - state: BUILT; `tests/strip.rs`
 - lives: `crates/play/src/strip.rs`; `crates/play/tests/strip.rs`
 - needs: play-text-game, eye-quick-picture
-- used by: blind-playtest-rig
 - try: `./scripts/test-all.py -p play --only strip`
 
 ### play-jump-measure
@@ -48,8 +44,7 @@ The game as text for blind testers ([play-text-game](tool.md#play-text-game) is 
 - kind: tool
 - state: BUILT; the same number feeds `fight-space-measure`
 - lives: `crates/play/src/jump.rs`; `crates/play/tests/far_goal.rs`
-- needs: fight-space-measure
-- used by: play-reflexes, play-bot-skill
+- needs: fight-space-measure, fight-space-rule
 - try: `./scripts/test-all.py -p play --only far_goal`
 
 ### play-start-scenarios
@@ -58,6 +53,5 @@ The game as text for blind testers ([play-text-game](tool.md#play-text-game) is 
 - kind: tool
 - state: BUILT; `tests/novice_morph.rs`, `morph.rs`, `lures.rs`, `climb_seam.rs`, `placed.rs`; the lures note says no cues since round 1 was cut
 - lives: `crates/play/src/loot_c.rs`; `crates/play/src/morph.rs`; `crates/play/src/lures.rs`; `crates/play/src/seam.rs`; `crates/play/tests/placed.rs`; [cut C](../../world/systems/cut-c.md); [morph Z](../../world/systems/morph-z.md); [lures](../../world/lures.md); [starts](../first-hour/evidence-order-dependencies.md)
-- needs: novice-recruit-kit, morph-creature, underfall-climb, egg-and-trophies
-- used by: play-text-game, first-hour-evidence
+- needs: novice-recruit-kit, morph-creature, underfall-climb, egg-and-trophies, tend-morph-stance
 - try: `./scripts/test-all.py -p play --only placed,novice_morph,morph,lures,climb_seam`
