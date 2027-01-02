@@ -2653,6 +2653,7 @@ impl Pool {
     ///
     /// Returns who is wanted back at rest and could not be put there: they
     /// walk home, if they have nobody to fight.
+    #[allow(clippy::too_many_arguments)] // the pool's one pass over the world: the frame, the hour, who and where
     fn tend(
         &mut self,
         now: i32,
