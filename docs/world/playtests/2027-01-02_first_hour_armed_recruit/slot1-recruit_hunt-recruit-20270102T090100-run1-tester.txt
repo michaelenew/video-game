@@ -1,0 +1,63 @@
+REPORT
+
+1. What I did, in order
+   frame 1204: Sent help, then "start recruit_hunt recruit". I was the Recruit with a guard's spear. The hunter said: "Over the rise, grazing by the stream. Bring me a plate from the big one."
+   frame 1384-1788: Walked west (-x) over the rise with raw w. A four-legged creature (b65, "about 5 m") appeared walking toward me at 62 m.
+   frame 1818-2305: Used `go b65`. Three small creatures (b66, b67, b68, "about 2 m") showed up with it. At 2305 the game said "a fight: from here it is your own presses".
+   frame 2356-2440: First telegraphs. A violet lane appeared on the floor and the creature dropped its head and raked a forefoot. I dodged sideways (a+dodge). The lane turned red and it charged straight past me.
+   frame 2477-3197: Learned its moves:
+     - violet lane, then red lane: a charge. Sidestep it.
+     - violet disc with a raised forefoot: a stomp. Leave the disc.
+     - crouch with head and tail to one side, then a spin: tail sweep. Dodge back.
+     - After the charge, the spin or the stomp, "head hanging, frill down" is a short opening. My hits did 15 then, against 8 otherwise.
+   frame 3262-4650: Kept chasing, re-aiming with `look at b65` between swings. Chaining look and raw commands with `;` worked. Its bar fell from full to about half.
+   frame 4816: The stomp hit me (first time hurt). I was lifted off my feet and my bar dropped to about three-quarters.
+   frame 5335: Stomped again, bar about two-thirds. I had stayed in the violet disc.
+   frame 5503: "kill you killed b65". It went down and "A loose plate lies at your feet". frame 5504: `take` gave me the quarry plate.
+   frame 6566-7011: Walked back with `do goto` to the hunters' camp (-55,0). The task targets ("The hunters in camp") could not be used with `go` by name, so I used coordinates.
+   frame 7012: `take` in front of the Elementalist: "You become the Elementalist." The kit became lmb stone pillar, mmb fire pillar, rmb air ball.
+   frame 7033-7143: Tried the spells. rmb threw a white ball. lmb raised a brown pillar only once I looked down. mmb raised an orange fire column.
+   frame 7427: Went to the Training teacher marker (-27.5,-8.5). Nothing appeared to talk to and `take` did nothing there (30663).
+   frame 8925-9869: Walked east into a stream gorge and hit a cliff wall. Tried `climb up`, which was rejected as a bad target. Built a pillar at the wall and stood on it at y 8.8, then fell back down (10164).
+   frame 13381, 15253: Two `do goto` calls ended "stuck" inside gorges. Each took about 1 to 2 minutes of game time.
+   frame 19403-20147: Went back west. Shot air ball and fire at the small creatures from 14 to 29 m. They stayed passive and no damage shown.
+   frame 23037-26781: Went far west to -312 and south to -300,8. Cliffs blocked me and orange dots floated on a far ridge. Stuck twice more.
+   frame 27107: Walked to the wreck area. frame 29215: Used jump, crouch, dodge and rmb together and was flung in the air to y 16.6.
+   frame 31370: Reached a grey tower near (28,20). `climb 28 13` said "as high as asked ... this climb did not look for higher steps".
+   frame 33928-37204: Walked east to a huge grey block wall at about (100,-30) and tried spells on it. Stood there until the session clock hit 10:00.
+
+2. The moments
+   Arrival: I expected a hunt scene. At frame 1204 I was on a dirt road on a green hill, the hunter behind me, with a clear order to bring a plate from "the big one". The picture helped. The reply text alone was very sparse.
+   First sight: At frame 1788 "b65 a four-legged creature, about 5 m d62 L17 ... walking toward you". Because of the "5 m" label I took it for the big one. The three small ones at frame 1977 were a surprise.
+   First fight: Frame 2305, "a fight: from here it is your own presses". I expected to swing and trade blows. The spear hits were tiny (8 or 15) against a big bar. I had to read the floor marks and the hanging head. The fight took about 3,200 frames.
+   First death: did not die. The lowest my bar got was about two-thirds (frames 4816 and 5335).
+
+3. Where I was lost, bored or stuck
+   frame 2560-3100: My swings did nothing at about 1 m. The creature moved while my `look` was fixed, so I aimed off it. Re-issuing `look at b65` before each swing fixed this (3771).
+   frame 3262-3700: A wake stopped every raw swing at the next creature event, which made the fight very slow. Dropping `wake` on the swing commands fixed it.
+   frame 6566-7011: `go The hunters in camp` gave "no_target". The quoted name was not a valid target.
+   frame 13381, 15253, 23037, 25694, 29095, 33928, 36160: Seven "stuck" stops when going to far points. Valleys and cliffs blocked the route. The bot gave only "no nearer the goal for 25s". I had no way to see a path other than `look round`.
+   frame 7451 and 30663: The Training teacher marker had nothing to interact with. The camp's other three characters were gone when I came back (30338).
+   frame 10164: The pillar climb failed. It lands about 10 m away at any pitch, so I could not stack steps against a wall.
+
+3b. Where I was when I stopped
+   frame 37204: I stood still at the foot of a grey stone wall at (92.5,-30.3). It was "something else": I had played past the 10:00 minimum, several goto routes were blocked, and nothing I tried gave a new response.
+   What I still wanted to do: find out what the orange dots on the ridge are, see what the 30 to 40 m tall bluish and grey structures are, go through the block wall, and try the Elementalist spells on the big creature. Cliffs and stuck goto stops prevented the first three. The last needed another big one and I did not look for it.
+
+4. I wish I could ...
+   - see my bar as a number and the creature's bar as a number. "about two-thirds" was hard to track when each hit took a sliver.
+   - have `look at` hold the creature. My aim slid off it every moment and I re-aimed about 60 times.
+   - say `go` with a plain name like "camp" and have it work. The hunters' marker text did not work as a target.
+   - get a reason when goto is "stuck". I wanted to be told which way is open.
+   - place a pillar at my feet. I wanted to climb a wall with it and the game put it 10 m away.
+
+5. It would be cool if ...
+   - the hanging-head opening was shown on the floor or by sound too, so I could hit it without reading the text each time.
+   - the teacher at the marker actually taught a spell.
+   - the orange dots on the ridge were reachable or explained.
+
+6. Would I go on?
+   Yes, for the fight. Reading the floor marks (violet then red) and getting the opening after each dodge gave a real rhythm, and the kill and plate pickup at 5503 felt earned. Becoming the Elementalist at 7012 made me want to use the spells on a big target. The long stuck walks afterwards would make me stop sooner.
+
+7. Answers at pauses
+   The game asked no questions at any pause.
