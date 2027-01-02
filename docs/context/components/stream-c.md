@@ -116,7 +116,7 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - kind: stream
 - state: OWED; plan measured, only two tests built; order: east arrival (built), the Span, the courses, the trainees
 - lives: [camp shelf plan](../../design/plans/camp-shelf.md); [camp plan](../../design/plans/camp-before-the-hunt.md); [owner's words](../intent/first-hour-length.md)
-- uses: the-span, harrowgate, harrowgate-training-yard, camp-east-arrival, class-courses, challenge-course-tables, kit-recruit, movement-envelope, play-jump-measure, bulwark-not-a-mover-rule, class-advancement (OWED: the crossing after advancement), recruit-course-first-cuts (design: the Recruit can do and finish the first_cuts and up courses at the camp; docs/context/intent/first-hour-length.md (On the camp before the hunt)), camp-trainees (design: the trainees are part of this stream; docs/design/plans/camp-shelf.md), recruit-course-up (design: its Recruit course; docs/design/plans/camp-shelf.md)
+- uses: the-span, harrowgate, harrowgate-training-yard, camp-east-arrival, class-courses, challenge-course-tables, kit-recruit, movement-envelope, play-jump-measure, bulwark-not-a-mover-rule, class-advancement (OWED: the crossing after advancement), first-cuts-course (design: the Recruit can do and finish the first_cuts and up courses at the camp; docs/context/intent/first-hour-length.md (On the camp before the hunt)), camp-trainees (design: the trainees are part of this stream; docs/design/plans/camp-shelf.md), recruit-course-up (design: its Recruit course; docs/design/plans/camp-shelf.md)
 - try: `./scripts/test-all.py -p sim --only span_gap,recruit_jump`
 
 ### opening-look-and-reveal

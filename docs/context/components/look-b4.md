@@ -102,17 +102,17 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - try: not verified
 
 ### captain-gesture
-- is: the captain at Harrowgate turns to a newcomer within 8 m and throws an arm out toward the saddle where the hunt is, held about three seconds with a jab, a pace toward the road; made again each approach while the hunt is unwon (re-armed past 14 m); no text, no mark
+- is: The camp captain turns to a newcomer who walks near and points toward the saddle where the hunt is, again on each approach while the hunt is unwon, with no text and no marker. Could carry any wordless 'go there' nudge from a character in the world.
 - aka: the captain's answer, captain points, captain.rs, the gesture, captain answers a newcomer
 - kind: look
-- state: BUILT 2027-01-02 (drawn only: a function of the frame and two positions, kept in the renderer's own `Camp`, never in the simulation); made again the same day because the first was too small to read
+- state: BUILT (drawn only, renderer-side)
 - lives: `crates/game/src/camp/captain.rs`; `crates/game/src/camp.rs`
 - needs: harrowgate-camp
 
 ### veteran-class-shows
-- is: a Recruit who comes within 7 m of one of the camp's five veterans gets that class's signature move once (2.5 s, bigger than anything a Recruit can do), then the veteran goes back to work; again on the next approach after 12 m
+- is: A newcomer who walks up to one of the camp's veterans sees that class's signature move once, bigger than anything a Recruit can do, so they want it. Could support any 'this is what you could become' showcase in the camp.
 - aka: veterans' shows, class-move shows, show.rs, the veterans show the class, signature move shown
 - kind: look
-- state: BUILT 2027-01-02 (drawn only, like the captain's gesture: the class's own joints bent plus pooled meshes, no clip added, nothing in the simulation; nothing drawn for a non-Recruit or during the flash)
+- state: BUILT (drawn only, renderer-side)
 - lives: `crates/game/src/camp/show.rs`; `crates/game/src/camp.rs`
 - needs: harrowgate-camp

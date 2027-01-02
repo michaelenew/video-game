@@ -11,15 +11,6 @@ Entries of kind `system` for work owed or on a branch; format in [the catalogue]
 - needs: the-span, harrowgate-camp, drifts, camp-drawn
 - try: none yet; planned `./scripts/test-all.py -p sim --only harrow_span`
 
-### recruit-course-first-cuts
-- is: The Recruit's first target course: five targets, a turn each way and one on a raised top, with medal and time the only reward. Could teach the basic stroke.
-- aka: `first_cuts`, the Recruit courses, the first cuts course
-- kind: system
-- state: OWED; proposed in the camp shelf plan, the Recruit has no course today
-- lives: [camp shelf plan](../../design/plans/camp-shelf.md) (the courses section); rows to go in `crates/sim/src/targetcourses.rs`
-- needs: class-courses (design: one of the class courses; docs/context/first-hour/courses.md), challenge-course-tables, kit-recruit (design: sized to the Recruit kit; docs/design/plans/camp-shelf.md)
-- try: none yet
-
 ### recruit-course-up
 - is: The Recruit's course ending at the foot of the Span: across the yard and over a fence to the stair, with the last target on the second stair. Could teach jumping and climbing on the way out.
 - aka: `up`, the Recruit courses, the course that ends at the Span's start
