@@ -1,5 +1,5 @@
 //! A second heavy blow must never deny every answer to the first. For each
-//! class as defender against the Champion's grounded hammer, this measures
+//! class as defender (the Recruit too) against the Champion's grounded hammer, this measures
 //! when each answer (wait, jump, roll four ways, air recovery) first works and
 //! what the attacker's follow-up hammer, started on every frame from contact,
 //! does to it: a new knockdown (K), a wound only (w) or a miss (-).
@@ -210,6 +210,8 @@ fn a_second_heavy_blow_never_denies_every_answer() {
         Class::DualMage,
         Class::Elementalist,
         Class::Bulwark,
+        // The first hunt is fought by the Recruit: bare hands, no armour.
+        Class::Recruit,
     ] {
         for (label, hurt) in [("full", 1), ("half", 2)] {
             let base = first_blow(class, hurt);

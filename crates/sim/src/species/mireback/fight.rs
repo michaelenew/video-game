@@ -1228,6 +1228,7 @@ fn release(w: &mut World, _slot: usize, m: &mut Monster, spit: bool) {
             blocked: false,
             parried: false,
             interrupts: true,
+            floors: true,
         },
     );
     tar(p);

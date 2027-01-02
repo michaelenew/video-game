@@ -50,6 +50,12 @@ fn show(f: &Fight) {
             f.guarded_frames as f32 / 60.0,
             f.frames as f32 / 60.0
         );
+        println!(
+            "  damage taken while open {}; frill down {:.1} s, {} swings thrown in it",
+            f.open_damage,
+            f.open_frames as f32 / 60.0,
+            f.open_swings
+        );
     }
     println!(
         "  floored {} times, {:.1} s down",
@@ -235,9 +241,15 @@ fn reach(kinds: &[usize]) {
 }
 
 fn main() {
-    let class = arg("--class")
-        .map(|n| hunt::class::named_or_exit(&n))
-        .unwrap_or(sim::Class::Champion);
+    // `--novice` fights as the Recruit (spear from the wreck, no class): the
+    // crossing's fighter, whatever `--class` says.
+    let class = if std::env::args().any(|a| a == "--novice") {
+        sim::Class::Recruit
+    } else {
+        arg("--class")
+            .map(|n| hunt::class::named_or_exit(&n))
+            .unwrap_or(sim::Class::Champion)
+    };
     let kinds: Vec<usize> = match arg("--kind") {
         Some(k) => k.split(',').filter_map(|s| s.trim().parse().ok()).collect(),
         None => vec![3, 4, 20],

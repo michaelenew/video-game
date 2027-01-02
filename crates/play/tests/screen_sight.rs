@@ -159,6 +159,8 @@ fn every_move_of_the_first_quarry_is_seen_in_its_own_phase_once() {
             let strike = spec.startup..spec.startup + spec.active;
             assert!(strike.contains(&told[2].0), "{k:?} {told:?}");
             assert!(told[3].0 >= strike.end && told[4].0 < end, "{k:?} {told:?}");
+            // Spent through the whole recovery: its head is up again at the end of it.
+            assert!(told[4].0 >= end - 4, "{k:?} up at {} of {end}", told[4].0);
         }
         let words = Pose::Drawn(spec.kind).sentence(Pose::Level).unwrap();
         assert!(!drawn.contains(&words), "two moves drawn alike: {words}");
@@ -210,6 +212,288 @@ fn the_lane_is_told_as_the_picture_has_it_and_whether_you_stand_in_it() {
         r.contains("ev a violet lane on the floor ahead of it\n"),
         "{r}"
     );
+}
+
+/// The moves whose mark is a disc or a fan, and how each is told.
+const LANDING: [(MoveKind, &str); 4] = [
+    (MoveKind::Stomp, "disc on the floor ahead of it"),
+    (MoveKind::RearSlam, "disc on the floor ahead of it"),
+    (MoveKind::BackKick, "disc on the floor under its hind legs"),
+    (MoveKind::TailSweep, "fan on the floor behind it"),
+];
+
+fn spec_of(kind: MoveKind) -> sim::breed::build::MoveSpec {
+    kit().into_iter().find(|m| m.kind == kind).unwrap()
+}
+
+#[test]
+fn each_disc_and_the_fan_are_told_at_first_sight_and_once_red() {
+    for (kind, mark) in LANDING {
+        let spec = spec_of(kind);
+        // The very first frame it is drawn, before the body has shown anything.
+        let mut s = staged(true, "champion", kind, (3, 11));
+        let from = s.world().frame;
+        let r = s.run("step 1 wake");
+        assert!(
+            r.contains(&format!("\n  ev a violet {mark}\n")),
+            "{kind:?}: {r}"
+        );
+        assert!(
+            r.contains(&format!("\nfloor: a violet {mark}")),
+            "{kind:?}: {r}"
+        );
+        // The time to take it in runs from the mark, not from the pose over it.
+        assert_eq!(
+            s.world().frame,
+            from + 1 + hunt::REACTION as u32,
+            "{kind:?}"
+        );
+        let mut s = staged(true, "champion", kind, (3, 11));
+        let r = s.run(&format!("step {}", spec.startup + spec.active + 4));
+        let said: Vec<&str> = r
+            .lines()
+            .filter(|l| l.starts_with("  ev ") && l.contains(" on the floor"))
+            .collect();
+        let shape = mark.split(' ').next().unwrap();
+        assert_eq!(
+            said,
+            [
+                format!("  ev a violet {mark}"),
+                format!("  ev the {shape} on the floor turns red")
+            ],
+            "{kind:?}: {r}"
+        );
+        // The mark before the pose.
+        let at = |w: &str| r.find(w).unwrap_or_else(|| panic!("{w}: {r}"));
+        assert!(at(mark) < at(Pose::Drawn(kind).sentence(Pose::Level).unwrap()));
+        assert_eq!(leaks(&r), Vec::<String>::new(), "{r}");
+        // While it is out, and never after.
+        let mut s = staged(true, "champion", kind, (3, 11));
+        let i = slot(&s);
+        s.world_mut().bred.live[i].act_a = spec.startup as i16;
+        let r = s.run("step 1");
+        assert!(
+            r.contains(&format!("ev a red {mark}")),
+            "first seen red, {kind:?}: {r}"
+        );
+        assert!(!r.contains("\nfloor: "), "{kind:?}: {r}");
+    }
+}
+
+/// The mark on the screen and the animal off it, then turned toward: its pose is new
+/// on the frame it comes into view, however long the mark has lain there.
+#[test]
+fn a_pose_first_seen_long_after_its_mark_is_waited_for() {
+    for (kind, off) in [(MoveKind::RearSlam, (8, 1)), (MoveKind::Charge, (10, 2))] {
+        let pose = Pose::Drawn(kind).sentence(Pose::Level).unwrap();
+        let mut late = 0;
+        for yaw in (0..360).step_by(15) {
+            let mut s = staged(true, "champion", kind, off);
+            let (i, q, me) = (
+                slot(&s),
+                s.world().bred.live[slot(&s)],
+                s.world().players[0],
+            );
+            s.world_mut().bred.live[i].act = 0;
+            s.run(&format!("look {yaw} -20"));
+            s.run("step 120");
+            s.world_mut().bred.live[i].act = 0;
+            s.run("step 1");
+            // Looking that way already as the move begins.
+            s.world_mut().bred.live[i] = q;
+            s.world_mut().players[0] = me;
+            let r = s.run("step 1");
+            if !r.contains("ev a violet ") || r.contains(pose) {
+                continue;
+            }
+            s.run("step 4");
+            s.run("look at b65");
+            for _ in 0..30 {
+                let from = s.world().frame;
+                let r = s.run("step 1");
+                if r.contains(pose) {
+                    let took = s.world().frame - from;
+                    assert!(
+                        took >= hunt::REACTION as u32,
+                        "{kind:?} looking {yaw}: back {took} frames after it came into view, \
+                         the mark {} old: {r}",
+                        s.world().bred.live[i].act_a
+                    );
+                    late += 1;
+                    break;
+                }
+            }
+        }
+        assert!(late > 0, "{kind:?}: never turned toward");
+    }
+}
+
+#[test]
+fn whether_you_stand_in_a_disc_or_the_fan_is_what_its_blow_can_reach() {
+    let words = ", you are standing in it";
+    for (kind, mark) in LANDING {
+        let mut answers = [0; 2];
+        for off in [
+            (2, 0),
+            (-1, 1),
+            (-2, 0),
+            (-4, 0),
+            (0, 3),
+            (4, 1),
+            (0, 8),
+            (9, 0),
+        ] {
+            let mut s = staged(true, "champion", kind, off);
+            let r = s.run("step 1");
+            // The ground its blow reaches, as the game draws it, as the reply ends.
+            let (w, l) = (s.world(), s.world().bred.live[slot(&s)]);
+            let (ground, me) = (w.terrain(), w.players[0].pos);
+            let (now, o) = (w.frame as i32, w.map_origin());
+            let on = match world::blow_wedge(&l, now, o, &ground) {
+                Some((at, reach, start, span, inner)) => {
+                    let to = me.sub(at);
+                    let (x, z) = (to.x.to_f32_for_render(), to.z.to_f32_for_render());
+                    let turn = z.atan2(x) / std::f32::consts::TAU - start.to_f32_for_render();
+                    to.flat_len() <= inner
+                        || to.flat_len() <= reach
+                            && turn.rem_euclid(1.0) <= span.to_f32_for_render()
+                }
+                None => {
+                    let (at, r) = world::blow_area(&l, now, o, &ground).unwrap();
+                    me.sub(at).flat_len() <= r
+                }
+            };
+            let Some(line) = r.lines().find(|l| l.starts_with("floor: ")) else {
+                // Behind the look, or under it: not on the screen, so not told.
+                continue;
+            };
+            assert!(line.contains(&format!("a violet {mark}")), "{kind:?}: {r}");
+            assert_eq!(line.ends_with(words), on, "{kind:?} from {off:?}: {r}");
+            answers[usize::from(on)] += 1;
+        }
+        assert!(answers[0] > 0 && answers[1] > 0, "{kind:?}: {answers:?}");
+    }
+}
+
+#[test]
+fn getting_out_of_a_disc_or_the_fan_is_logged_as_out_of_the_lane() {
+    for (kind, _) in LANDING {
+        for keys in ["s 20", "s+dodge 6"] {
+            // Before it could have been taken in, in the line it showed in.
+            let mut s = staged(true, "champion", kind, (2, 0));
+            let r = reactions(&mut s, &format!("raw - 6; raw {keys}"));
+            for what in ["chained answer", "early press"] {
+                assert!(
+                    r.iter().any(|l| l.contains(what) && l.contains("of=mark")),
+                    "{kind:?} {keys} {what}: {r:?}"
+                );
+            }
+            assert_eq!(s.early_presses().len(), 1, "{kind:?} {keys}");
+            // Chained, in good time; and read first, then left.
+            let mut s = staged(true, "champion", kind, (2, 0));
+            let r = reactions(&mut s, &format!("step 60 wake; raw {keys}"));
+            assert!(
+                r.len() == 1 && r[0].contains("chained answer") && r[0].contains("of=mark"),
+                "{kind:?} {keys}: {r:?}"
+            );
+            let mut s = staged(true, "champion", kind, (2, 0));
+            s.run("step 1 wake");
+            let r = reactions(&mut s, &format!("raw {keys}"));
+            assert!(r.is_empty(), "{kind:?} {keys}: {r:?}");
+        }
+    }
+}
+
+#[test]
+fn the_step_back_is_told_when_it_steps_back_and_never_after_its_run() {
+    const SAID: &str = "ev it walks away from you, head up";
+    // Each move to the last frame of its recovery, with you close or far off it.
+    let after = |kind: MoveKind, off: (i32, i32)| {
+        let spec = spec_of(kind);
+        let mut s = staged(true, "champion", kind, (3, 9));
+        let i = slot(&s);
+        let end = spec.startup + spec.active + spec.recovery;
+        s.world_mut().bred.live[i].act_a = (end - 20) as i16;
+        let w = s.world_mut();
+        let middle = world::stands(&w.bred.live[i]);
+        let mut at = middle.add(V3::new(
+            Fx::from_int(off.0),
+            Fx::from_int(8),
+            Fx::from_int(off.1),
+        ));
+        at.y = w.terrain().ground_under(at);
+        w.players[0].pos = at;
+        // As it is when it has made the move itself.
+        let l = &mut w.bred.live[i];
+        l.brain.last = l.index;
+        l.brain.rest = 108;
+        s.run("look at b65");
+        s.run("step 100")
+    };
+    assert!(after(MoveKind::TailSweep, (4, 0)).contains(SAID));
+    assert!(!after(MoveKind::TailSweep, (10, 0)).contains(SAID));
+    for off in [(4, 0), (0, 3), (-4, 0), (10, 0)] {
+        let r = after(MoveKind::Charge, off);
+        assert!(!r.contains(SAID), "{off:?}: {r}");
+    }
+}
+
+#[test]
+fn the_picture_draws_a_disc_and_the_fan_violet_and_then_red_in_every_mode() {
+    for (kind, mark) in LANDING {
+        let spec = spec_of(kind);
+        let s = staged(false, "champion", kind, (8, 0));
+        let mut opts = eye::Options::new(480, 270);
+        opts.look = Some(eye::Look {
+            aim: 32768,
+            pitch: -3000,
+        });
+        // The same frame with and without its mark: what is left is the mark's.
+        let shot = |f: i32| {
+            let mut w = s.world().clone();
+            w.bred.live[slot(&s)].act_a = f as i16;
+            eye::draw_with(&w, 0, &opts)
+        };
+        let n = |img: &eye::Image, f: fn(&&[u8; 3]) -> bool| img.px.iter().filter(f).count();
+        let violet =
+            |p: &&[u8; 3]| p[2] > p[1].saturating_add(40) && p[0] > p[1].saturating_add(20);
+        let red = |p: &&[u8; 3]| p[0] > 120 && p[1] < 110 && p[2] < 75;
+        let (wound, live, over) = (
+            shot(spec.startup - 1),
+            shot(spec.startup),
+            shot(spec.startup + spec.active),
+        );
+        let (v, r) = (n(&wound, violet), n(&live, red));
+        assert!(
+            v > 150 && n(&live, violet) < v / 10,
+            "{kind:?} violet {v}, {} live",
+            n(&live, violet)
+        );
+        assert!(
+            r > n(&over, red) + 100,
+            "{kind:?} red {r}, {} after",
+            n(&over, red)
+        );
+        let shape = mark.split(' ').next().unwrap();
+        let says = |img: &eye::Image, c: &str| {
+            img.bright
+                .iter()
+                .any(|b| b.what == format!("a {c} {shape} on the floor"))
+        };
+        assert!(says(&wound, "violet") && says(&live, "red"), "{kind:?}");
+        assert!(!says(&over, "red") && !says(&over, "violet"), "{kind:?}");
+    }
+}
+
+#[test]
+fn without_the_mode_a_disc_is_told_as_it_was() {
+    let mut s = staged(false, "champion", MoveKind::Stomp, (2, 0));
+    let r = s.run("step 30 wake");
+    assert!(
+        r.contains("ev +1 windup b65 WINDUP stomp 41/42f -- the floor shivers in a ring 4 m across, its middle "),
+        "{r}"
+    );
+    assert!(!r.contains(" disc ") && !r.contains("violet"), "{r}");
 }
 
 #[test]
@@ -807,10 +1091,10 @@ fn stepping_out_of_the_lane_too_soon_is_logged() {
     let mut s = staged(true, "champion", MoveKind::Charge, (9, 0));
     s.run("step 5");
     assert!(reactions(&mut s, "raw d 20").is_empty());
-    let mut s = staged(true, "champion", MoveKind::Stomp, (3, 11));
+    let mut s = staged(true, "champion", MoveKind::Bite, (3, 11));
     assert!(
         reactions(&mut s, "raw - 10; raw d 5").is_empty(),
-        "no lane to leave"
+        "nothing on the floor to leave"
     );
 }
 

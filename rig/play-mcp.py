@@ -554,6 +554,9 @@ def main():
                     exe, launched = pin_binary(binpath)
                     launched_hands = hands()
                     launched_sight = sight_now()
+                    # the run log's first SIGHT record is written when the log opens, which can be before
+                    # `walks.py ready --screen` wrote its marker: name the mode the game is actually launched in.
+                    log("SIGHT", launched_sight or "text")
                     play = Play([exe] + (["--sight", launched_sight] if launched_sight else [])
                                 + (["--hands"] if launched_hands else []) + argv)
                     if restart:

@@ -6267,6 +6267,12 @@ pub fn bred_knock() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredKnock))
 }
 
+/// How much of a running creature's throw goes along its run, rather than
+/// aside out of its lane (`1` is all of it).
+pub fn bred_lane_forward() -> Fx {
+    Fx::ratio(oven::scalar(Scalar::BredLaneForward).clamp(0, 100), 100)
+}
+
 /// Frames a flinch holds a bred creature, at least.
 pub fn bred_flinch_base() -> i32 {
     oven::scalar(Scalar::BredFlinchBase).max(0)
@@ -7490,6 +7496,11 @@ pub fn teach_from() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::TeachFrom))
 }
 
+/// The first hunt's small grazers' health, in times the teacher's.
+pub fn first_small_health() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstSmallHealth))
+}
+
 /// The first small hunt's animal's health, as a multiple of the teacher's.
 pub fn first_hunt_health() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstHuntHealth))
@@ -8258,6 +8269,33 @@ pub fn first_hunt_leash() -> Fx {
 /// before it rouses.
 pub fn first_rouse_share() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstRouseShare))
+}
+
+/// How far off the first hunt's animal steps back while it draws breath.
+pub fn first_breath_out() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstBreathOut))
+}
+
+/// What the first hunt's animal takes of a blow in a recovery, in percent.
+pub fn first_opening_bonus() -> i32 {
+    oven::scalar(Scalar::FirstOpeningBonus)
+}
+
+/// What every recovery of the first hunt's animal is multiplied by.
+pub fn first_recovery_scale() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstRecoveryScale))
+}
+
+/// Frames the first hunt's animal draws breath after a close move.
+pub fn first_breath() -> i32 {
+    oven::scalar(Scalar::FirstBreath)
+}
+
+/// How much of its health the first hunt's animal must have lost before it
+/// uses its quick moves: the bite and the back kick, whose warnings barely
+/// outlast a reaction.
+pub fn first_quick_after() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstQuickAfter))
 }
 
 /// How many of its own lengths off the first hunt's animal notices a fighter

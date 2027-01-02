@@ -267,7 +267,8 @@ def main(argv):
     out = []
     P = out.append
     P("### %s" % (opt["--title"] or args[0].split("/")[-1]))
-    sight = next((e["text"].strip() for e in entries if e["kind"] == "SIGHT"), "text (no SIGHT record: an older log)")
+    sights = [e["text"].strip() for e in entries if e["kind"] == "SIGHT"]
+    sight = sights[-1] if sights else "text (no SIGHT record: an older log)"  # the last: the mode the game was launched in
     P("- **Sight mode**: %s" % sight)
     P("- **Tester model**: %s" % tester_model(opt["--model"], opt["--transcript"]))
     if any(e["kind"] == "HANDS" for e in entries):

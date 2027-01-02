@@ -1,0 +1,66 @@
+REPORT
+
+1. What I did, in order
+   frame 0: `help`, then `start harrowgate_hunt champion`. My first try, `start harrowgate champion`, was refused because the slot only plays the `_hunt` one. The hunter said: "Over the rise, grazing by the stream. Bring me a plate from the big one."
+   frame 734: walked to the training teacher at -27,-8 (`go teacher` failed, so I used coordinates) and used `take`. That started a sword course of 5 targets.
+   frames 818-1280: broke the sword targets. The high ones needed a jump plus a swing in the air. I killed 3 and the course reported "0 left, complete". The quills dropped by the targets were picked up automatically.
+   frame 1281: `take` started a hammer course (13 targets). I hit a couple, then skipped it.
+   frames 1464-1465: `take previous` twice put me back at camp at about -62,24.
+   frames 1489-19774: a very long search for the grazing herd. I walked east (40,30), (80,30), (130,30) and got stuck on a slope at 4780. I tried (100,70), (90,130), (60,-40), (110,-60) and (45,80). I crossed water and climbed slopes with held jumps. At 18867 a 25 m cliff blocked me.
+   frame 19774: went west to -140,0 and at 19935 saw the first creature, b65, 83 m away.
+   frames 20524-22221: the boss fight (described below). I killed b65, the 5 m "big one", at 22221.
+   frame 22229: `take` picked up the quarry plate. The game also pointed me to a marker "The rise on the road back".
+   frame 23189: walked back to the hunter at the start (-89,40) and used `take`. Hunter: "That's a kill. The country's yours. Bring back what you find."
+   frame 23190: `score` showed "REACTION early presses: 0 of 57; chained answers: 0". `bag` held 6 gnats quills. At frame 23190 `feed 1` gave one to the morph, which grew a gnats knob and gave "blows cost you less for 45 s". The bonus lapsed by 26815.
+   frames 23215-26815: `climb -75 120` up a cliff side, then tried `crouch`.
+   frames 29366-33828: went back west and killed the three small red creatures b66, b67 and b68, each about 2 m, with sword, spear and hammer. b66 died at 32723, b67 at 33147 and b68 at 33828.
+   frames 33888-36138: walked back toward camp, trying the hammer while moving and a jump-swing on the way. Stopped at frame 36138 (session time 10:02).
+
+2. The moments
+   Arrival: at frame 0 I expected a tutorial or a clear goal. I got a hunter's line pointing "over the rise" and a glowing marker for a training teacher. The picture was blocky, with flat teal grass, tan dirt and grey cliffs. The line about a "little creature" following me was slightly baffling.
+   First sight: at frame 19935 I saw b65, "a four-legged creature, about 5 m d83". A banner-like dark shape and red creatures were on the horizon first (frame 19894). I expected a long hunt, and it took about 19,000 frames to get there.
+   First fight: at frame 20573 I expected to just swing at the big one. Instead a violet lane appeared on the floor ahead of it, with "head low, legs braced". At 20583 I dodged sideways with `d+dodge` and took no damage. Then the small ones rushed me. The lane turned red at 20638 and the charge went past me on the left. Over the next 1,600 frames I learned the pattern:
+   - Telegraphs show up as violet floor shapes: a lane (charge), a disc (stomp) and a fan (tail sweep).
+   - After a charge, stomp or sweep it goes "head hanging, frill down". That is the opening for hits.
+   - I took one hit at 20933 (a stomp disc, bar full to about three-quarters), which knocked me down for about 2 seconds.
+   - My first real hit was 55 at 20814. I finished it at 22221 with the message "kill you killed b65".
+   First death: did not die. My bar never dropped below about three-quarters.
+
+3. Where I was lost, bored or stuck
+   - Frames 1489-19774 (about 5 minutes of game time): I could not find the herd. "Over the rise, by the stream" did not tell me which way. `go water` and `go teacher` failed as targets. `do goto` kept ending in "stuck" or "not_walkable" on steep slopes and cliffs. Holding jump while walking (`raw w+jump`) got me up slopes that plain walking could not.
+   - The only hint was a faint "thud far off from front-left" at frame 1464. I never found out for sure where the herd had been meant to be.
+   - Many `raw` walks ran 300-900 frames before I could react.
+   - Aiming was awkward. `look at <id>` often swung my pitch far up or far down, and my swings then went past the creature. Several lmb or rmb swings did nothing (frames 20740, 20770, 21195-21265, 33368-33518). Fixes that worked: stand still, re-run `look at`, wait about 15-30 frames for the hand to turn, then swing.
+   - `wake` cut a swing short. With `raw lmb 20 wake` a new event stopped it at about 5 frames and the blow never landed. Without `wake` it landed.
+   - After the fights, `do goto` failed with "screen_only ... a fight is fought with your own presses" even though no creature was near (frames 33888-33890). I had to walk by `raw`.
+   - The hammer course target count read "13 left" and I never finished it.
+
+3b. Where I was when I stopped, and why
+   frame 36138: near the camp at about (19,39), walking back with jump-runs after killing everything. Reason: something else (I had passed 10:00 of session time and over 36,000 frames and had done what the game pointed at). The hunter job was complete.
+   What I still wanted to do:
+   - finish the hammer course;
+   - find the orange dots in the sky;
+   - find where "the rise on the road back" marker led;
+   - feed the morph all 6 quills and watch what changed;
+   - use the teacher's route `take again`.
+   What stopped me: I decided to stop, not a game barrier.
+
+4. I wish I could ...
+   - know which direction the hunter's "over the rise" pointed (frame 0, and again through the long search).
+   - get a compass or a marker on the grazing herd (frames 1489-19774).
+   - read the swing range and my own aim directly (frames 20740-21265, 33368-33518).
+   - turn to a creature in one step. `look at` drifted in pitch, and I kept missing at close range.
+   - cancel a raw walk when a creature appears. A `wake` walk stops only on events, and stopping aborted attacks, so I had to switch between the two.
+   - read how many swings or how much time a tell gives me before the violet shape turns red (frames 21099-21155).
+
+5. It would be cool if ...
+   - the violet-lane, disc and fan telegraphs came with a short sound cue as well as the floor mark. I only got them from the text events.
+   - the exhausted "head hanging, frill down" window had a visible timer or an audio cue.
+   - the game said which weapon I was currently holding. The meter line flipped between sword, hammer and spear and I had to work out which button counted.
+   - killing the small ones dropped parts I could feed the morph. The quills only came from training targets.
+
+6. Would I go on?
+   Yes. The fight against the big creature at frames 20573-22221 was satisfying once I read the telegraphs: dodge the violet shape, wait for it to hang its head, then hit. I would go on to see what the morph becomes with more food and what the rest of "the country" offers. The 5-minute search and the aiming friction are what I would not want to repeat.
+
+7. Answers at pauses
+   The game did not ask any question at a pause.

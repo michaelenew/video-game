@@ -1080,8 +1080,13 @@ impl Kind {
             // The flat base gives a small grazer too much staying power.
             // Weight the herd by relative length. The quarry keeps its full share.
             let quarry_length = proportions(genome_of(homes::FIRST_HUNT)).len;
+            let share = if kind == homes::FIRST_HUNT {
+                tuning::first_hunt_health()
+            } else {
+                tuning::first_small_health()
+            };
             Fx::from_int(health)
-                .mul(tuning::first_hunt_health())
+                .mul(share)
                 .mul(length.div(quarry_length))
                 .to_int()
         } else if kind < KINDS {
@@ -2001,6 +2006,9 @@ pub struct Blow {
     pub damage: i32,
     /// Outward velocity delivered by the moving body, in metres per second.
     pub shove: Fx,
+    /// Which way a charge or a rush is running, flat and unit: what knocks a
+    /// body it meets aside out of its lane. Zero for any other blow.
+    pub run: V3,
     pub hit: Hit,
 }
 
@@ -2028,6 +2036,25 @@ fn shove_of(k: &Kind, spec: &MoveSpec) -> Fx {
         _ => Fx::ZERO,
     };
     shove.max(tuning::bred_knock())
+}
+
+/// **The lane a runner is in**: which way a charge or a rush is going this
+/// frame, flat and unit, read off the body the record was loaded into (its
+/// root's step), so it is no state of its own. Zero for anything else, and for
+/// a runner standing still.
+fn run_of(k: &Kind, spec: &MoveSpec) -> V3 {
+    use build::MoveKind::*;
+    match spec.kind {
+        Charge | Rush => {
+            let v = V3::new(k.actor.velocity.x, Fx::ZERO, k.actor.velocity.z);
+            if v.flat_len() > Fx::ZERO {
+                v.normalized()
+            } else {
+                V3::ZERO
+            }
+        }
+        _ => V3::ZERO,
+    }
 }
 
 /// Its fighters and what it has to eat, as it senses them: at most eight
@@ -2204,6 +2231,7 @@ impl Pool {
                         index: 0,
                         damage,
                         shove: tuning::bred_knock(),
+                        run: V3::ZERO,
                         hit,
                     },
                 );
@@ -2391,6 +2419,16 @@ impl Pool {
                             index: l.index,
                             damage: stone::damage_of(&k.actor, &spec),
                             shove: shove_of(k, &spec),
+                            // **Only the first hunt's animal knocks a body aside, for
+                            // now** (2027-01-02): the same rule for every bred Charge or
+                            // Rush threw a walker into the Underfall's lake by the ambusher
+                            // (`underfall_water`, `underfall_land`); an aside throw does not
+                            // know where the ground is. A design call, for the coordinator.
+                            run: if usize::from(l.kind) == homes::FIRST_HUNT {
+                                run_of(k, &spec)
+                            } else {
+                                V3::ZERO
+                            },
                             hit,
                         })
                     }
@@ -2720,14 +2758,21 @@ impl Pool {
         // Resting plates, braced plates and the exposed recovery. The
         // strike latch and marks still register a positive blow even if
         // the braced share would round a small attack down to nothing.
-        let damage = if !internal && l.kind as usize == homes::FIRST_HUNT && !open(l) {
-            let share = if l.act == 3 {
-                tuning::first_brace_share()
+        let damage = if !internal && l.kind as usize == homes::FIRST_HUNT {
+            if open(l) {
+                // **The window where more damage is dealt** (the owner,
+                // 2027-01-02): a blow in the recovery of its own move is worth
+                // more, and none is ever turned away.
+                damage * tuning::first_opening_bonus() / 100
             } else {
-                tuning::first_guard_share()
-            };
-            let scaled = Fx::from_int(damage).mul(share).to_int();
-            scaled.max(i32::from(l.act == 3 && damage > 0 && share > Fx::ZERO))
+                let share = if l.act == 3 {
+                    tuning::first_brace_share()
+                } else {
+                    tuning::first_guard_share()
+                };
+                let scaled = Fx::from_int(damage).mul(share).to_int();
+                scaled.max(i32::from(l.act == 3 && damage > 0 && share > Fx::ZERO))
+            }
         } else {
             damage
         };
@@ -3382,7 +3427,7 @@ pub fn stone_cue(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Optio
         return None;
     }
     let origin = origin_of(l, map_origin);
-    with_kind(l.kind as usize, |k| {
+    let mut cue = with_kind(l.kind as usize, |k| {
         if k.actor.genome.organ.magic != super::Magic::Stone
             && !homes::is_first_quarry(&k.actor.genome)
         {
@@ -3390,7 +3435,124 @@ pub fn stone_cue(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Optio
         }
         load(k, l, now, origin);
         k.actor.stone(place)
-    })
+    })?;
+    // **The overlay draws what the hit test uses**: the first hunt's heavy
+    // moves are told on the ground that their own spheres can reach.
+    if l.kind as usize == homes::FIRST_HUNT
+        && cue.line.is_none()
+        && cue.field.is_some()
+        && let Some(area) = blow_area(l, now, map_origin, place)
+    {
+        cue.field = Some(area);
+    }
+    Some(cue)
+}
+
+/// **The ground a sweeping move can strike, as the wedge it is**: the tail's
+/// sweep swings round its root, so its ground is a sector of a circle there,
+/// not the circle round everything it touches. Returns where it pivots, how far
+/// out it reaches, and the arc, as where it starts (turns, taken from the
+/// animal's rear) and how wide it is, and the small circle round the root that
+/// the parts too near it to make an arc still reach; nothing for any move that
+/// is not a sweep. Whoever stands outside both cannot be struck.
+pub fn blow_wedge(
+    l: &Live,
+    now: i32,
+    map_origin: V3,
+    place: &dyn Place,
+) -> Option<(V3, Fx, Fx, Fx, Fx)> {
+    if !l.alive() || l.act != 3 || l.kind as usize != homes::FIRST_HUNT {
+        return None;
+    }
+    let (kind, from, to, root) = with_kind(l.kind as usize, |k| {
+        let (spec, _) = k.actor.kit[l.index as usize]?;
+        Some((
+            spec.kind,
+            spec.startup,
+            spec.startup + spec.active,
+            build::proportions(&k.actor.genome).front,
+        ))
+    })?;
+    if kind != build::MoveKind::TailSweep {
+        return None;
+    }
+    let behind = l.facing().add(Fx::from_raw(Fx::ONE.raw() >> 1));
+    let pivot = l.pos().add(V3::from_turns(l.facing()).scale(root.neg()));
+    let mut probe = *l;
+    let (mut lo, mut hi, mut reach, mut inner, mut any) =
+        (Fx::MAX, Fx::MIN, Fx::ZERO, Fx::ZERO, false);
+    for f in from..to {
+        probe.act_a = f as i16;
+        let hit = blow_out(&probe, now, map_origin, place);
+        for s in &hit.spheres[..hit.count] {
+            let d = V3::new(s.at.x.sub(pivot.x), Fx::ZERO, s.at.z.sub(pivot.z));
+            let dist = d.flat_len();
+            let fat = s.radius.add(tuning::body_radius());
+            // Too near the root to make an arc: a small circle round it.
+            if dist <= fat.add(fat) {
+                inner = inner.max(dist.add(fat));
+                continue;
+            }
+            // The arc it covers, as seen from the pivot, and a little more
+            // where a sphere and a fighter's body are wide.
+            let mid = super::actor::wrap_half(crate::math::atan2_turns(d.z, d.x).sub(behind));
+            let half = crate::math::atan2_turns(fat, dist);
+            any = true;
+            lo = lo.min(mid.sub(half));
+            hi = hi.max(mid.add(half));
+            reach = reach.max(dist.add(fat));
+        }
+    }
+    (any || inner > Fx::ZERO).then(|| (pivot, reach.max(inner), behind.add(lo), hi.sub(lo), inner))
+}
+
+/// **The ground a move can strike**: the flat circle round every sphere the
+/// move's hit is made of ([`blow_out`], the spheres [`reaches`] tests a
+/// fighter against), over each of its live frames, widened by a fighter's
+/// body. Whoever stands outside it cannot be struck by the move.
+pub fn blow_area(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Option<(V3, Fx)> {
+    if !l.alive() || l.act != 3 {
+        return None;
+    }
+    let (from, to) = with_kind(l.kind as usize, |k| {
+        let (spec, _) = k.actor.kit[l.index as usize]?;
+        Some((spec.startup, spec.startup + spec.active))
+    })?;
+    let at = |probe: &mut Live, f: i32| -> Hit {
+        probe.act_a = f as i16;
+        blow_out(probe, now, map_origin, place)
+    };
+    let mut probe = *l;
+    // The box round every sphere, then the circle round that.
+    let (mut lo, mut hi, mut any) = ((Fx::MAX, Fx::MAX), (Fx::MIN, Fx::MIN), false);
+    for f in from..to {
+        let hit = at(&mut probe, f);
+        for s in &hit.spheres[..hit.count] {
+            any = true;
+            lo = (
+                lo.0.min(s.at.x.sub(s.radius)),
+                lo.1.min(s.at.z.sub(s.radius)),
+            );
+            hi = (
+                hi.0.max(s.at.x.add(s.radius)),
+                hi.1.max(s.at.z.add(s.radius)),
+            );
+        }
+    }
+    if !any {
+        return None;
+    }
+    let mid = |a: Fx, b: Fx| Fx::from_raw((a.raw() >> 1) + (b.raw() >> 1));
+    let centre = V3::new(mid(lo.0, hi.0), l.pos().y, mid(lo.1, hi.1));
+    let mut radius = Fx::ZERO;
+    for f in from..to {
+        let hit = at(&mut probe, f);
+        for s in &hit.spheres[..hit.count] {
+            let d = V3::new(s.at.x.sub(centre.x), Fx::ZERO, s.at.z.sub(centre.z)).flat_len();
+            radius = radius.max(d.add(s.radius));
+        }
+    }
+    Some((centre, radius.add(tuning::body_radius())))
 }
 
 /// **What a light gland shows while its flash gathers and goes off**, for the
@@ -3473,8 +3635,9 @@ pub fn open(l: &Live) -> bool {
     spent_cue(l).is_some()
 }
 
-/// The first quarry's opening. The longer pause before it chooses another
-/// attack includes time back under guard, even when it is standing still.
+/// The first quarry's opening: the recovery of a move of its own, a window where
+/// a blow is worth more (`FirstOpeningBonus`). What follows it, the step back
+/// and the pause before it chooses again, is not part of it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Spent {
     /// Frames since the last active frame, starting with zero.

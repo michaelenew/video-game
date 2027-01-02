@@ -10,7 +10,7 @@
 //! the floor answer). Output is one line per contact; `--summary` folds them.
 //!
 //! Usage: first_hunt_falls [CLASS] [--step-m 1.0] [--angles 8]
-use hunt::bred::harrowgate;
+use hunt::bred::harrow_world;
 use sim::{
     Fx, Input, V3, World,
     breed::{
@@ -129,15 +129,14 @@ fn main() {
             );
         }
     }
-    for class in sim::class::MOVERS {
+    for class in sim::class::MOVERS.into_iter().chain([sim::Class::Recruit]) {
         if only
             .as_ref()
             .is_some_and(|o| !format!("{class:?}").eq_ignore_ascii_case(o))
         {
             continue;
         }
-        let start = harrowgate(class).expect("camp arrival");
-        let mut base = start.world();
+        let mut base = harrow_world(class).expect("camp arrival");
         // Let the animal wake: walk the fighter up to it on the ordinary road.
         for goal in [base.harrow_witness(), base.harrow_saddle()] {
             for _ in 0..2400 {

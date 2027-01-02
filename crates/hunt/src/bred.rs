@@ -47,6 +47,20 @@ pub fn harrowgate(class: Class) -> Option<sim::replay::Start> {
     sim::replay::Camp::arrival(&w, &[]).filter(|start| start.classes[0] == class)
 }
 
+/// **The world at the first hunt's camp for `class`**, the hunter's start
+/// included. A Recruit (the class that fights it in the story) is not a
+/// camp arrival's class, so it is the Champion's arrival recast in place, in
+/// bare hands as `World::recruited` leaves it.
+pub fn harrow_world(class: Class) -> Option<World> {
+    if class != Class::Recruit {
+        return harrowgate(class).map(|start| start.world());
+    }
+    let mut w = harrowgate(Class::Champion)?.world();
+    w.players[0].kit = sim::salvage::Carry::NONE;
+    w.recruited(0);
+    Some(w)
+}
+
 /// Walk at it.
 pub const APPROACH: Intent = Intent("Approach");
 /// In reach and not being struck at: swing.
@@ -597,6 +611,11 @@ pub struct Fight {
     /// Recoveries it offered, struck in or not.
     pub offered: u32,
     pub guarded_frames: u32,
+    /// Health it lost while its frill was down (in an opening).
+    pub open_damage: i32,
+    /// Frames its frill was down, and the swings thrown in them.
+    pub open_frames: u32,
+    pub open_swings: u32,
     /// The longest run of frames with neither a warning to answer nor an opening.
     pub longest_dead: u32,
     pub frames: u32,
@@ -712,7 +731,16 @@ pub fn play_from(
     let mut was_open = false;
     while w.frame < limit && matches!(w.phase, Phase::Fighting) {
         plan.watch(&w);
+        let swings_then = plan.swings;
         let input = plan.act(&w);
+        if kind == sim::breed::homes::FIRST_HUNT
+            && w.bred
+                .slot_of(kind)
+                .is_some_and(|sl| world::open(&w.bred.live[sl]))
+        {
+            fight.open_frames += 1;
+            fight.open_swings += plan.swings - swings_then;
+        }
         let before = w.clone();
         w.advance([input, Input::default()]);
         fight.frames = w.frame;
@@ -797,7 +825,10 @@ pub fn play_from(
         {
             let open = world::open(&l);
             let hurt = was.is_some_and(|p| p.health > l.health);
-            if !open {
+            // Guarded means in the fighter's way: a step back out of reach
+            // (six metres from its middle) is not a guard.
+            let near = l.pos().sub(w.players[0].pos).flat_len() <= Fx::from_int(6);
+            if !open && near {
                 fight.guarded_frames += 1;
             }
             let warning = l.act == 3
@@ -807,6 +838,9 @@ pub fn play_from(
             fight.longest_dead = fight.longest_dead.max(dead);
             if open && !was_open {
                 fight.offered += 1;
+            }
+            if was.is_some_and(|p| world::open(&p)) {
+                fight.open_damage += was.map_or(0, |p| i32::from(p.health - l.health)).max(0);
             }
             was_open = open;
             if open && hurt && !in_opening {

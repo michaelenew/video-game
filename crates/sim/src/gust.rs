@@ -436,6 +436,7 @@ pub fn step(
                         blocked: guarding,
                         parried,
                         interrupts: true,
+                        floors: true,
                     },
                 );
                 if burst_radius.is_some() {

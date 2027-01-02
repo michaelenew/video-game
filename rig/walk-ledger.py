@@ -18,7 +18,9 @@ Stretches (each ends at the event named):
   camp       -> the first sight of the quarry (b65) in camp: lessons, wandering, finding it
   hunt       -> the quarry plate lifted
   plate      -> the hunter's notch ("cuts a notch")
-Also counted: deaths (`ev dead` / 'you died'), and the first frame of a lesson ("(N left)").
+Also counted per stretch: THREATS (a creature's wind-up within 15 m, the moments a tester had to act to
+avoid harm; one per `ev ... windup ... d<m>` line; the screen-only mode scrubs that line, so its walks
+count '-') and BLOWS taken (`ev hit`, or 'you are struck' in screen mode). Also counted: deaths (`ev dead` / 'you died'), and the first frame of a lesson ("(N left)").
 A walk is the game time of its log; a frame counter that rewinds (`fork`) is not handled.
 """
 import re
@@ -46,6 +48,8 @@ def ledger(path):
     lesson = None
     started = False
     last = 0
+    counts = {n: [0, 0] for n in NAMES}  # stretch -> [threats, blows taken]
+    screen_words = False
     pending = []  # events printed above their reply's own status line: dated by that line
     lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
     for line in lines:
@@ -95,7 +99,24 @@ def ledger(path):
                 ev["plate"] = frame
         if re.search(r"ev dead\b|you died", line):
             deaths += 1
+        here = next((n for n in NAMES if n not in ev and not (ev.get("__camp_from_start") and n in ("wreck", "walk", "climb", "summit"))), "plate")
+        w = re.search(r"\bev (?:\+\d+ )?windup .*\bd(\d+)\s*$", line)
+        if w and int(w.group(1)) <= 15:
+            counts[here][0] += 1
+        if re.search(r"\bev (?:\+\d+ )?hit\b", line) or "you are struck" in line:
+            counts[here][1] += 1
+        if "you are struck" in line or "your bar drops" in line:
+            screen_words = True
+    ev["__counts"] = counts
+    ev["__screen"] = screen_words
     return ev, lesson, deaths, last
+
+
+def cell(c, screen):
+    """threats/blows for one stretch; '-' for threats where the mode scrubs the wind-up line."""
+    if screen:
+        return "-/%d" % c[1]
+    return "%d/%d" % (c[0], c[1]) if c[0] or c[1] else "0"
 
 
 def rows(path):
@@ -124,10 +145,16 @@ def main(argv):
         return 2
     head = ["walk"] + NAMES + ["played", "lesson@", "deaths"]
     table = [head]
+    per = [["walk (threats/blows)"] + NAMES]
     for p in paths:
         r, lesson, deaths, last, camp = rows(p)
         name = re.sub(r"^.*/", "", p)
         table.append([name] + [mmss(v) for v in r] + [mmss(last), mmss(lesson) if lesson is not None else "-", str(deaths)])
+        cnt = ledger(p)[0]["__counts"]
+        screen = ledger(p)[0]["__screen"]
+        per.append([name] + [cell(cnt[n], screen) for n in NAMES])
+    if "--counts" in argv:
+        head, table = per[0], per
     if md:
         print("| " + " | ".join(head) + " |")
         print("|" + " --- |" * len(head))

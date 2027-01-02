@@ -861,6 +861,7 @@ pub fn travel(
     .unwrap();
     let block = ledger(&r.log);
     r.log.push_str(&block);
+    writeln!(r.log, "  {}", crate::exchange::tell_hunt(&r.tape)?).unwrap();
     Ok((r.log, r.tape))
 }
 

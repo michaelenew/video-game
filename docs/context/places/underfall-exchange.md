@@ -216,4 +216,4 @@ the guard stayed stuck in both versions.
 
 Both `7 step` and `7 clear` replayed exactly. Re-record `22 step` for
 the new checksum. U07 turns differently at 4275. Excluding its live
-record, all 4,588 checksums matched. The six spear contacts held.
+record, all 4,588 checksums matched. The six spear contacts held. Graded pilots as the Recruit: [skill tables](underfall-skill-tables.md).

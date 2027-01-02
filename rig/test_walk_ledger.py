@@ -60,5 +60,25 @@ class LedgerTest(unittest.TestCase):
         self.assertEqual(r[:4], [None] * 4)
 
 
+class CountsTest(unittest.TestCase):
+    def test_threats_and_blows_are_counted_in_the_stretch_they_happen(self):
+        log = LOG.replace("""    t=13000 champion hp1000/1000 @-62.0,24.0 y0.0 look 78/0
+    b65 a four-legged creature d20""", """    ev +5 windup b65 WINDUP charge 39/66f -- a line churns along the floor from it, 12 m long d12
+    ev +9 windup b65 WINDUP stomp 30/40f d30
+    ev +12 hit -350 from L10 swing 10f hp650
+    t=13000 champion hp1000/1000 @-62.0,24.0 y0.0 look 78/0
+    b65 a four-legged creature d20""")
+        with tempfile.NamedTemporaryFile("w", suffix=".log", delete=False) as f:
+            f.write(log)
+        try:
+            ev = wl.ledger(f.name)[0]
+        finally:
+            os.remove(f.name)
+        # the windup at 30 m is not a moment to act; the one at 12 m is. A wind-up line names the
+        # quarry, so the quarry is sighted by then and the counts land in the hunt stretch.
+        self.assertEqual(ev["__counts"]["hunt"], [1, 1])
+        self.assertEqual(ev["__counts"]["walk"], [0, 0])
+
+
 if __name__ == "__main__":
     unittest.main()

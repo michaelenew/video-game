@@ -1,0 +1,58 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started harrowgate_hunt as the elementalist. The hunter said to find the big one grazing by the stream over the rise and bring back a plate. I saw camp, a far cliff and a green slope.
+   frame 0: Read `kit`. The buttons are lmb stone pillar, mmb fire pillar, rmb air ball, dodge, jump and crouch.
+   frame 733: Walked to the Training teacher and used `use`. Target dummies appeared.
+   frame 758-788: Aimed at a dummy with lmb, released, and the stone killed it (frame 788). A gnats quill dropped. `take previous` sent me back to the start at frame 789.
+   frame 814-2455: Spent a long time wandering east from camp without knowing where the beast was. I picked up the quill (frame 1254). At frame 1854 the little creature "eyed my pack", so I used `feed 1`. It grew a knob and blows cost me less for 45 s.
+   frame 2755-2815: Stuck against a low wall. `go` reported stuck, and a jump forward got me over it.
+   frame 3615-9195: Ran into cliffs and a gully, and went in circles back toward camp. I walked into shallow water (frame 6609).
+   frame 9195-9311: A wall corner stopped me. The `hop` command, with `hop run 0.5s air forward`, cleared it.
+   frame 10918-11311: Tried to climb a stone ledge. `climb` worked for 5 m, a hop went up 5 m, and the next hop missed and dropped me 11 m. I tried raising a stone pillar there (frame 11005); it landed on the ledge ahead of me, not under me.
+   frame 11811-21639: More uphill slopes and two `goto` attempts that both ended "stuck". I ended back near camp at frame 21639.
+   frame 22788: Went west with `goto -160 20` and finally saw a four-legged creature, b68.
+   frame 23256: Saw four red beasts: three about 2 m and one about 5 m (b65).
+   frame 23284-23335: Tried lmb and rmb at b65 as it ran at me.
+   frame 23375: A violet lane appeared on the floor in front of b65. I dodged sideways (frames 23383, 23475).
+   frame 23429-24728: Fought b65. Fire pillars did 45 on the first hit and 5 to 9 per tick. It sometimes dropped its head with its frill down (dazed, "head hanging"), and I hit it then. It swung its quilled tail (frame 23887), a 38 hit flinched it (frame 24257), and it ran at me twice more along the lane. Its bar went full, three-quarters, two-thirds, half, a third, a quarter, nearly empty. I killed it at frame 24728.
+   frame 24831: Picked up the quarry plate with `take`.
+   frame 26649: Walked to the teacher marker at (-28,-8). That was wrong. The hunter was at the start point (-91,40).
+   frame 27614-27615: Went to the hunter and used `take`. "That's a kill. The country's yours. Bring back what you find."
+   frame 28200-36693: Explored west. I found a flagged structure from afar, tried attacking the small red beasts with air ball (frames 28473-28513), which did nothing because they were too far, and hit cliffs at (-300,-1) and (-280,-14). I swam in the stream (frame 32848) and tried crouch, dodge and jump (frames 33408-33478). I went back to the teacher at frame 36693 (10:11).
+
+2. The moments
+   Arrival: I expected a camp with a clear direction. I got a dirt camp, a hunter who only said "over the rise" and a teacher. `obs` gave no landmark for the quarry. Frame 0.
+   First sight: I did not see any creature until frame 22788 (b68, 70 m away). At frame 23256 the red four-legged beasts were visible on the screen, and b65 was the big one.
+   First fight: The dummies at frame 788 were the first kill, then b65 at frames 23284 to 24728. I expected a brawl. It was a dodge-and-punish fight: I dodged out of the violet lane and hit it while it was dazed. I took no damage at all; my bar stayed full throughout.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frames 814 to 22788 (about 6 minutes of game time): I could not find the beast. The hunter's hint gave no bearing. I went east, south-east and north-east, and every route ended at a cliff or a steep slope. I tried `look round`, `go` and `do goto`, none of which pointed the right way.
+   frames 2755, 8009-8809, 15712, 18039: stuck on low walls, a wall corner and slopes. `goto` said "no way on from here". `hop` fixed the wall. `hop` with an air direction got me over.
+   frame 10942: `climb` said it "did not look for higher steps". Hops up a ledge worked once and then missed.
+   frame 26649: I went to the teacher for the hand-in. The hunter was at the start point all along.
+   frames 28200-30237 and 36693: I kept hitting huge cliff walls west of the valley.
+
+3b. Where I was when I stopped, and why
+   frame 36693: standing at the Training teacher marker after walking back. The quest was done (frame 27615). I had passed the 10-minute mark at frame 36000 and well over 100 commands.
+   What I still wanted to do: reach the flagged structure I saw to the west (frame 28200), see what was on the far side of the big cliffs, and fight the three small red beasts. I did not get to any of these because I decided to stop. The cliffs kept blocking me and the small beasts would not come to me.
+
+4. I wish I could ...
+   - know which way the quarry was. I wanted a landmark or bearing on the screen, and `obs` never listed a "landmarks:" line.
+   - see my hunter on `obs` as a landmark I could `go` to. I went to the teacher by mistake.
+   - climb steep slopes without sliding sideways. `w` on a green slope kept carrying me along the cliff base.
+   - get an error saying why a `take` or `go` target is wrong. "no `plate` lies about here" was unhelpful while the plate was 5 m away.
+   - know how much one hit cost the beast. Its bar words ("about a third") were coarse.
+
+5. It would be cool if ...
+   - a lane warning told me before the red lane started. The violet lane was very readable, and I dodged from it every time.
+   - the stone pillar could raise me up a ledge. I tried it at frame 11005 to climb.
+   - the teacher's course finished with a reward.
+   - the small herd beasts reacted to me. They walked and stood and ignored my air ball.
+
+6. Would I go on?
+   Yes. The fight with b65 was the best part: reading the violet lane, dodging out of it, hitting while it was dazed and watching its bar drop. The long stretch of searching before the fight was slow and frustrating. Knowing the hunter was at the camp marker and where the quarry lay would have saved most of it. I would go on to see what the flagged structure and the far cliffs hide.
+
+7. Answers at pauses
+   The game did not ask any questions at a pause.

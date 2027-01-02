@@ -456,6 +456,14 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
                 c.neck_pitch = fx(-1, 4);
                 c.tail_pitch = Fx::ZERO;
                 c.pitch = fx(1, 90);
+                // And the whole body crouches, so that the silhouette reads
+                // at nineteen metres where a head going down does not.
+                c.lift = h.mul(fx(-1, 7));
+                // Seen head-on, which is how the charge is met: the chest swells
+                // wider behind the frill and the head is thrust out low from
+                // it, so the animal grows and its horns come at the eye.
+                c.swell = fx(1, 5);
+                c.neck_reach = fx(1, 4);
             }
             for side in 0..2 {
                 swing_foot(&mut c, STATIONS - 1, side, fx(-1, 5), Fx::ZERO);
@@ -466,7 +474,7 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
                 0,
                 0,
                 fx(-1, 6),
-                if first { fx(1, 10) } else { fx(1, 3) },
+                if first { fx(1, 4) } else { fx(1, 3) },
             );
             s.neck_pitch = fx(-1, 10);
             s.surge = if super::homes::is_first_quarry(g) {
@@ -483,6 +491,12 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
         TailSweep => {
             c.tail_yaw = fx(-1, 24);
             c.neck_yaw = fx(1, 12);
+            if super::homes::is_first_quarry(g) {
+                // Cocked out to the side and up, where a hunter standing at
+                // its hind quarters, the one the sweep is for, can see it.
+                c.tail_yaw = fx(-1, 12);
+                c.tail_pitch = fx(1, 30);
+            }
             c.lift = h.mul(fx(-1, 20));
             s.tail_yaw = fx(1, 12);
             // The body turns with the tail to wind it, then spins through:
