@@ -1385,10 +1385,11 @@ pub static COURSES: [Course; 33] = [
         start: (-2700, 0),
         face: (0, 0),
         // The script (`tests/first_cuts.rs`): a Recruit with the wreck's spear
-        // walks A, jumps onto the low top and strikes B on the way up, walks C
-        // and X, jumps and strikes the hung D in the air, walks E and jumps
-        // for the last, F. Legs heading -47, +58, -55, +57, -67, +56 and -42
-        // degrees off the yard's length: a turn each way, never back.
+        // walks A, hops at the low top's face and strikes B on it in the air
+        // (a blow from the floor stops on the face), walks C and X, jumps and
+        // strikes the hung D, walks E and jumps for the last, F. Legs heading
+        // -47, +58, -55, +57, -67, +56 and -42 degrees off the yard's length:
+        // a turn each way, never back.
         targets: &[
             one(&[STROKE], -2000, 0, -850),
             one(&[STROKE], -900, 150, 850),

@@ -86,15 +86,18 @@ pub enum Pick {
 /// The classes that have courses on this build, in the rotation's order, each
 /// with its courses' numbers in the order they are run.
 pub fn courses_by_class() -> impl Iterator<Item = (Class, Vec<usize>)> {
-    sim::class::ROTATION.into_iter().filter_map(|class| {
-        let own: Vec<usize> = sim::targetcourses::COURSES
-            .iter()
-            .enumerate()
-            .filter(|(_, c)| c.class == class)
-            .map(|(n, _)| n)
-            .collect();
-        (!own.is_empty()).then_some((class, own))
-    })
+    // The Recruit's first (2027-01-02: `first_cuts`), as the story meets it.
+    std::iter::once(Class::Recruit)
+        .chain(sim::class::ROTATION)
+        .filter_map(|class| {
+            let own: Vec<usize> = sim::targetcourses::COURSES
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| c.class == class)
+                .map(|(n, _)| n)
+                .collect();
+            (!own.is_empty()).then_some((class, own))
+        })
 }
 
 /// **A choice, as the settings a link is made of.**

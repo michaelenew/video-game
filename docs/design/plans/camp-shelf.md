@@ -264,6 +264,8 @@ neighbour of the far end (drop reach 8.4-11 m): the Recruit can reach it from ab
 
 ## 8. The Recruit's course set (step B)
 
+**`first_cuts` BUILT 2027-01-02** (seven targets, not five: see [courses](../../context/first-hour/courses.md); `hops` and `up` not built). The text below is the plan as proposed.
+
 Today `targets::has_lesson` is false for a Recruit (`COURSES.iter().any(|c| c.class == class)`,
 `crates/sim/src/targets.rs:92`), so the teacher offers nothing and `guidance.rs` (lines 154, 312) shows
 no prompt. Propose **three** courses, basic-four style (the champion's `sword` at

@@ -2,7 +2,7 @@
 
 Short timed courses of targets, per class, run at the camp under the city wall. A target can ask for a
 particular click or use of it. Best time and medals are kept. BUILT with
-[32 courses](../../../crates/sim/src/targetcourses.rs).
+[33 courses](../../../crates/sim/src/targetcourses.rs).
 
 ## Seeing a blow that did not count
 
@@ -77,6 +77,7 @@ standalone control.
 | Dual mage | `dark`, `light`, `chain`, `both_hands` | `span`, `chain_jump` |
 | Elementalist | `stone`, `fire`, `wind`, `wildfire` | `ride`, `structure` |
 | Blood mage | `claw`, `spike`, `scythe`, `bleed_and_spike` | `climb`, `zip` |
+| Recruit | `first_cuts` (BUILT 2027-01-02; `hops`, the Span's `up` PLANNED, [camp-shelf](../../design/plans/camp-shelf.md)) | none |
 
 - The fifth courses and the five mechanic courses are on the line (merged 2026-12-28; each has a film in [docs/world/first-hour/courses/](../../world/first-hour/courses)):
   - The fifth course of four classes, with movement hints: `ride` (Elementalist: updraft up a 3 m top, then across a 12 m gap to a 5 m top), `climb` (Blood mage: the rising spike, reap and scythe cast), `tower` (Reaver: drive, tumble, whirl, dive, shadow dash), `span` (Dual mage: hops and the chain ride). The plain walker cannot finish the first three (a mark it cannot make, such as an updraft or a drive); it does finish `span`, in about 32 s and seven send-backs against a good 10.7 s, which the owner's word ("some moderate challenge to complete it at all") was ruled to cover. The fall rule alone does not stop a walker on a ranged class's course, since her blows reach the target from the floor: the gate is a takeoff mark or a clock.
@@ -89,6 +90,7 @@ standalone control.
   - What a failed part says is one table, `sim::targets::SAYS_AFTER` / `says_after(slug, part, why)` (2026-12-28): a fall line per part naming that class's own move (held by `a_fall_says_its_own_classs_move` in `crates/sim/tests/targets.rs`), the dash jump's slow line naming the jump, and the structure jump's line, which has no send-back: `course_hud` shows it for a second after she lands from a stone ride (message only, no rule). Stills `message_*.jpg` in the films folder. Add a part's line to that table; the default is generic.
 - ON BRANCH `origin/claude/world-picture` (commit `d3254599`): three more target marks (burning, on the beat, never strike), not gated or merged.
 - The Bulwark has none.
+- **The Recruit's `first_cuts`** (BUILT 2027-01-02, builder, `claude/camp-advancement`): seven targets, left click only (the Recruit's one stroke: bare, the wreck's spear or a maul all count, `targets::mark_of`), no ability. Walk to A; jump over the 1.5 m top's face and strike B on it in the air; walk C and X; jump and strike D hung 5.2 m up (the spear's floor reach ends at 4.75 m, bare hands and maul at 3.25; a jump reaches past 6 m); walk E; jump for F, hung too. Script (spear) **12.75 s** (765 frames, `measured`, held by `crates/sim/tests/first_cuts.rs`), bare hands 12.4 s, maul 16.3 s on their own timings; a plain first try 14.4 s (1.13x: silver); a walker who never jumps **cannot pass B** (the top's face stops a blow from the floor). So the Recruit's gap between fast and plain is not the dictionary's 2x: it has one speed (7 m/s, the dodge's burst a few percent) and a blow costs it 16 frames of slowed walking on the floor and none in the air; the walker is held by the jump instead. The first-timer's 45 to 75 s is a guess, not measured. X at the teacher starts it (Recruit and class alike: `targets::has_lesson`), Shift+X returns; the captain's prompt and the blue marker now appear for a Recruit. `crates/hunt` has no script for it yet (its course tests loop every course).
 - Hints (BUILT on the line): a movement hint is a `Section.hints` entry (`Hint`, `Until`); a blow's hint is read from its target's mark with no entry. The bar shows one hint at a time, the one for the next target in the table's order (`Course::next_target`) and none if that target needs none; `crates/sim/tests/targets.rs` (`a_hint_is_for_a_target_that_can_be_next`) holds every hint to a target that can be the next. Words: "+" means together, "then" one after the other. Open: where the bar sits (it overlaps the fighter in some frames; awaiting the owner).
 - Films and stills of every run: [docs/world/first-hour/courses/](../../world/first-hour/courses).
 

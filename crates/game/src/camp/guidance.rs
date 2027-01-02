@@ -774,7 +774,10 @@ mod tests {
     fn a_recruit_is_offered_first_cuts_and_sent_to_the_teacher() {
         let mut w = arrival(Hunt::HarrowLaid);
         w.players[0].class = Class::Recruit;
-        assert!(signals(&w, 0)[0].is_some(), "the yard's marker leads a Recruit");
+        assert!(
+            signals(&w, 0)[0].is_some(),
+            "the yard's marker leads a Recruit"
+        );
         let t = sim::harrow::TEACHER;
         w.players[0].pos = sim::V3::new(sim::arena::cm(t.x), sim::Fx::ZERO, sim::arena::cm(t.z))
             .sub(w.map_origin());
@@ -782,7 +785,10 @@ mod tests {
         assert_eq!(prompt(&w, 0), Some("X  Train with the captain"));
         assert!(signals(&w, 0)[0].is_none(), "gone at the captain");
         stand(&mut w, sim::harrow::ROAD);
-        assert!(signals(&w, 0)[0].is_some(), "the marker stands until he is reached");
+        assert!(
+            signals(&w, 0)[0].is_some(),
+            "the marker stands until he is reached"
+        );
     }
 
     #[test]
