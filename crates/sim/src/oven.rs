@@ -1568,8 +1568,6 @@ scalars! {
     // gear as equipment that lasts a fight, a carried salve, and bare hands
     // that are slow rather than weak. Appended for the reason every knob above is.
     SalvageHandRest,      "Salvage",  "Bare hands, frames from one swing sent to the next",     Frames, 0, 255;
-    SalvageSpearBlows,    "Salvage",  "Spear, blows that land before the shaft splinters",      Int, 1, 255;
-    SalvageMaulBlows,     "Salvage",  "Maul, blows that land before the head works loose",      Int, 1, 255;
     SalvageJerkinSoak,    "Salvage",  "Jerkin, share of every hit it turns (%)",                Percent, 0, 100;
     SalvageJerkinWorth,   "Salvage",  "Jerkin, damage it turns before it splits",               Int, 1, 5000;
     SalvageMailSoak,      "Salvage",  "Mail, share of every hit it turns (%)",                  Percent, 0, 100;
@@ -1915,6 +1913,8 @@ scalars! {
     FirstChargeDamage, "Bred creatures", "The first hunt's quarry's charge: what it deals to one who stays in its lane", Int, 0, 2000;
     FirstChargeFrom, "Bred creatures", "The first hunt's quarry begins its charge at anybody this far off or nearer (m)", Fixed, fx(2,1), fx(40,1);
     FirstRouseShare,  "Bred creatures", "The first hunt's animal, spent, rouses when it has lost this share of its health in one rest", Fixed, fx(5,100), fx(100,100);
+    FirstTurn,        "Bred creatures", "The first hunt's animal turns at this many times the turn of a creature of its build: a fighter who gets behind it is not a dead stretch", Fixed, fx(1,1), fx(10,1);
+    FirstFightNotice, "Bred creatures", "Once its fight has begun (it has been struck, or is after somebody), the first hunt's animal keeps a fighter who stops in mind within this many of its own lengths", Fixed, fx(1,1), fx(20,1);
     FirstNoticeLengths, "Bred creatures", "The first hunt's animal notices a fighter, still or not, within this many of its own lengths", Fixed, fx(1,1), fx(10,1);
     FirstRouseRange,  "Bred creatures", "Roused by somebody further off than this (m), the first hunt's animal spits at once, with no Shake", Fixed, fx(1,1), fx(12,1);
     FirstQuickAfter,  "Bred creatures", "The first hunt's animal keeps its quick moves (bite, back kick) back until it has lost this share of its health", Fixed, 0, fx(100,100);
@@ -2159,6 +2159,13 @@ scalars! {
     ImpactOctave, "Hit recovery", "Extra helpless frames per doubling of force", Frames, 1, 30;
     ImpactProne, "Hit recovery", "Frames to jump or roll before standing", Frames, 1, 60;
     ImpactRise, "Hit recovery", "Frames to stand without a recovery input", Frames, 1, 45;
+    // **A small animal thrown by a heavy blow** (`breed::world::Pool::throw`): its weight is its
+    // height over a fighter's, and the fighter's own tumble knobs above do the rest.
+    BredThrownWeightMin, "Hit recovery", "A thrown animal weighs at least this share of a fighter", Fixed, fx(1,20), fx(1,1);
+    // **A knockdown is the answer to a heavy blow, both ways**: the fighting small kinds (every one
+    // above the weight floor) take this many times their weight's threshold, so a light thrust
+    // never floors them and a maul, a hammer, a Fire pillar or a Black spike does.
+    BredThrownToughness, "Hit recovery", "A thrown animal above the weight floor is this many times as hard to throw", Fixed, fx(1,1), fx(8,1);
 }
 
 // ---------------------------------------------------------------------------

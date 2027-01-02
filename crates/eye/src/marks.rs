@@ -23,6 +23,18 @@ const COMING: Skin = (
 const LANE: Skin = ("a violet lane on the floor", [0.40, 0.025, 0.68]);
 const LANE_FILL: Skin = ("", [0.52, 0.04, 1.0]);
 const LANE_LIVE: Skin = ("a red lane on the floor, it is running", [1.0, 0.025, 0.01]);
+/// Its other heavy moves, as the game paints them: violet from the first frame
+/// of the windup and red while the blow is out (`crates/game/src/spoor.rs:243-247`
+/// for the fan, `Batch::wedge`; `:261-265` for the disc, `Batch::disc`). The
+/// gathering is in how solid the violet is there, which a veil does not show.
+const DISC: [Skin; 2] = [
+    ("a violet disc on the floor", [0.52, 0.04, 1.0]),
+    ("a red disc on the floor", [1.0, 0.025, 0.01]),
+];
+const FAN: [Skin; 2] = [
+    ("a violet fan on the floor", [0.52, 0.04, 1.0]),
+    ("a red fan on the floor", [1.0, 0.025, 0.01]),
+];
 const FILL: Skin = ("", [1.0, 0.50, 0.05]);
 const LIVE: Skin = ("a red mark on the floor, a blow landing", [1.0, 0.12, 0.08]);
 const SAFE: Skin = ("a green mark on the floor", [0.25, 0.95, 0.45]);
@@ -196,7 +208,14 @@ pub(crate) fn draw(b: &mut Brush, world: &World) {
         for l in &world.bred.live {
             let cue =
                 sim::breed::world::stone_cue(l, world.frame as i32, world.map_origin(), &terrain);
-            let skins = if l.kind as usize == sim::breed::homes::FIRST_HUNT {
+            // Only the first hunt's has a field and no core: `stone_marks` lets
+            // a field go as the blow lands, and the game does not (`spoor.rs`).
+            let first = l.kind as usize == sim::breed::homes::FIRST_HUNT;
+            if let Some(c) = cue.as_ref().filter(|c| first && c.line.is_none()) {
+                landing(b, l, c, world, &terrain);
+                continue;
+            }
+            let skins = if first {
                 [LANE, LANE_FILL, LANE_LIVE]
             } else {
                 [COMING, FILL, LIVE]
@@ -316,6 +335,27 @@ const BEAM: i32 = 16;
 
 fn on(terrain: &sim::arena::Terrain, at: V3) -> V3 {
     V3::new(at.x, terrain.floor_below(at), at.z)
+}
+
+/// **Where a heavy blow of the first hunt's animal lands**, as `game::spoor::draw`
+/// has it: the fan its tail sweeps, with the small disc round the root, or the disc.
+fn landing(
+    b: &mut Brush,
+    l: &sim::breed::world::Live,
+    cue: &sim::breed::stone::Cue,
+    world: &World,
+    terrain: &sim::arena::Terrain,
+) {
+    let (now, origin, live) = (world.frame as i32, world.map_origin(), cue.live as usize);
+    if let Some((pivot, reach, start, span, inner)) =
+        sim::breed::world::blow_wedge(l, now, origin, terrain)
+    {
+        let at = on(terrain, pivot);
+        b.floor_fan(at, reach, start, span, FAN[live]);
+        b.floor_disc(at, inner, ("", FAN[live].1));
+    } else if let Some((at, radius)) = cue.field {
+        b.floor_disc(on(terrain, at), radius, DISC[live]);
+    }
 }
 
 /// The floor under a blow: its footprint, what of it has filled, and the lane

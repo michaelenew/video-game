@@ -6283,6 +6283,19 @@ pub fn bred_flinch_max() -> i32 {
     oven::scalar(Scalar::BredFlinchMax).max(0)
 }
 
+/// The least a thrown animal weighs, as a share of a fighter
+/// (`breed::world::Pool::throw`): so a mite is not thrown by a breath.
+pub fn bred_thrown_weight_min() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredThrownWeightMin))
+}
+
+/// How many times harder a small animal above the weight floor is to throw
+/// than its weight alone says (`breed::world::Pool::throw`): a knockdown is the
+/// answer to a heavy blow, not to a thrust.
+pub fn bred_thrown_toughness() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredThrownToughness)).max(Fx::ONE)
+}
+
 /// Frames after a flinch in which a bred creature cannot be flinched again.
 pub fn bred_flinch_grace() -> i32 {
     oven::scalar(Scalar::BredFlinchGrace).max(0)
@@ -7106,14 +7119,6 @@ pub fn slope_round() -> bool {
 /// Frames from one bare-handed swing sent to the next.
 pub fn salvage_hand_rest() -> i32 {
     oven::scalar(Scalar::SalvageHandRest)
-}
-/// Blows that land before a looted spear's shaft splinters.
-pub fn salvage_spear_blows() -> i32 {
-    oven::scalar(Scalar::SalvageSpearBlows)
-}
-/// Blows that land before a looted maul's head works loose.
-pub fn salvage_maul_blows() -> i32 {
-    oven::scalar(Scalar::SalvageMaulBlows)
 }
 /// Percent of every hit a jerkin turns.
 pub fn salvage_jerkin_soak() -> i32 {
@@ -8286,6 +8291,17 @@ pub fn first_breath() -> i32 {
 /// outlast a reaction.
 pub fn first_quick_after() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstQuickAfter))
+}
+
+/// How many times its build's turn the first hunt's animal turns at.
+pub fn first_turn() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstTurn))
+}
+
+/// How far a fighter who stops is kept in mind once its fight has begun, in
+/// the first hunt's animal's own lengths.
+pub fn first_fight_notice() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstFightNotice))
 }
 
 /// How many of its own lengths off the first hunt's animal notices a fighter

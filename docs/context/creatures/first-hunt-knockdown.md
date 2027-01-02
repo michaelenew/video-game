@@ -31,7 +31,7 @@ so it approximates the old line, not bit for bit). 10 fights per cell: small dif
 - **It costs the hunter openings** where it is frequent (Champion normal 91 of 177 used against 113 of 178; Reaver beginner 9 of 60 against 20 of 76): a hunter on the ground when the animal's recovery opens cannot take it. Guarded share barely moves (0.58 to 0.69).
 - Not only the charge floors: of 106 floored fights 80 had a charge blow and 26 did not (Stomp, RearSlam and the tail hit for 150 to 230). The harness does not name the flooring blow.
 - Film and stills of the fall, the roll and the window ring: [knockdown film](../../world/first-hour/first-hunt/knockdown/README.md).
-- The animal is never floored here. Its opening stays the recovery of its own move. A toppled small animal is a separate, later step ([streams](../streams.md)).
+- The animal is never floored here. Its opening stays the recovery of its own move. A small animal thrown by a heavy blow is built separately: [small animals are thrown](knockdown-by-kind.md#small-animals-are-thrown) (the first hunt's own kinds are left out for now).
 - Longest stretch with neither warning nor opening, on against off, worst of 10: Champion beginner 16.9 s against 5.4 s, expert 5.1 against 2.5; Blood mage expert 4.0 against 1.6; elsewhere not systematically longer.
 
 ## Which move floors which class, and the recovery it leaves
@@ -85,6 +85,10 @@ Measured 2027-01-02, all tables in [knockdown by kind](knockdown-by-kind.md) (`f
 | 15 lake filter feeder | 1.86 / 2.07 (1.03 / 1.15) | yes: Rush | yes, near | yes, near |
 | 65 first quarry | 5.00 / 3.85 (2.78 / 2.14) | yes: Charge, Stomp, RearSlam | yes | yes |
 | 66 to 68 small grazers | 2.10 / 1.38 (1.17 / 0.76) | no attacks | n/a | n/a |
+
+**Built 2027-01-02 (the coordinator's ruling: height).** `Hit::floors` (`state.rs`), set in `trade_with_the_bred` (`state/bred.rs`) from `world::size_of(kind).1 >= t::body_height()`, read by `Fall::from_hit`
+(false returns None). Everything else of the blow is as it was: wound, flinch (`bred_stun`), freeze and the shove's ordinary knock; every other `Hit` (fighters, critters, monsters) has `floors: true`. No Oven number.
+Tests: `crates/sim/tests/size_rule.rs`; `knockdown_by_kind` prints "size rule" per move. Under it 4, 7, 23, 65 floor and 0, 1, 2, 5, 11, 22 (and every kind under 1.80 m) do not.
 
 **Proposed rule (a measured fact set, not a decision):** a bred animal shorter than a fighter wounds and flinches but cannot floor; one as tall or taller can. **Use height.**
 The two readings agree on every route kind (4, 7, 23, 65 floor; 5, 22 do not; 17 never did) and on 30 of the 35 kinds measured (0 to 32, 65, 66). They disagree on 3 (1.97 m long, 0.51 m tall ceiling

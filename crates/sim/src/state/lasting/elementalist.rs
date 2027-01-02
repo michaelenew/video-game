@@ -61,6 +61,7 @@ impl World {
                         blocked: guarding,
                         parried,
                         interrupts: true,
+                        floors: true,
                     },
                 );
                 if parried {
@@ -232,6 +233,7 @@ impl World {
                     blocked: guarding,
                     parried,
                     interrupts: true,
+                    floors: true,
                 },
             );
         }
@@ -292,6 +294,7 @@ impl World {
                     blocked: guarding,
                     parried,
                     interrupts: true,
+                    floors: true,
                 },
             );
             if parried {
@@ -346,6 +349,7 @@ impl World {
                     blocked: false,
                     parried: false,
                     interrupts: true,
+                    floors: true,
                 },
             );
         }

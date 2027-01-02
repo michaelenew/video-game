@@ -244,3 +244,19 @@ the state hash.
   warming as it grows, is the view's to design.
 - **Stale moves**: weakening a move that was just used. The stun half of that
   is the string decay above; the damage half is not built.
+
+## A small animal wounds and flinches but does not floor
+
+A bred animal shorter than a fighter (`size_of` height under `body_height()`, 1.80 m) cannot throw one off their feet: `Hit::floors` is false for its blow and
+`Fall::from_hit` returns None; the wound, hitstun, freeze and shove are unchanged. Taller ones floor as before. Built 2027-01-02, see
+[knockdown by kind](../context/creatures/knockdown-by-kind.md).
+
+## A small animal is thrown by a heavy blow
+
+A bred animal shorter than a fighter that takes a fighter's melee blow over its own threshold (the same rule, weight = its height over a fighter's, floored by `BredThrownWeightMin`, and 2.2 times as tough above the floor, `BredThrownToughness`, so only a heavy blow throws a fighting kind; no armour, no swell) is thrown and floored in the fighter's phases:
+Air, Floor, Rise, and then an ordinary creature with a flinch's grace; the fall costs time, not health. A tall animal, the quarry, a swarm and a herd are never thrown. See
+[knockdown by kind](../context/creatures/knockdown-by-kind.md#small-animals-are-thrown).
+
+**A bred animal that runs off an edge falls** (2027-01-02): any bred body (any size) whose ground drops more than `StepUp` below it goes into the same Air phase at its own run, falls under the fighter gravity and
+lies and rises as a thrown animal does, at no cost in health; a land body that falls into water deeper than it can stand in is swept out of the fight (not slain, no reward) and is at home again once the fighters
+have left. See [falling off a ledge](../context/creatures/knockdown-by-kind.md#small-animals-are-thrown).

@@ -39,3 +39,26 @@ wake to the fall's foot 1:41 · climb 0:56 · summit 0:05 · camp (lesson and th
 - **"The long walk" the testers complained of is 0:40 to 1:39 of game time** (about 2,400 to 6,000 frames). It feels long because nothing happens in it, not because it is long on the clock: it needs a reason to be there more than it needs to be shorter.
 - **Deaths and retries: none in any of the fifteen tester walks**; the pilot's single defeat is scripted. So the target's "expected retries" has no observed number today.
 - To meet 45 to 55 the first hour needs roughly ten times more content between the wreck and the class; the ledger is how each new beat will be read: which stretch grew, and whether a retry cost minutes.
+
+## Engagement, not length: moments to act (added 2027-01-02, after the owner: "45 to 55 minutes is a benchmark, not a quota ... a short time can feel like a long time")
+Per stretch, **threats / blows taken**: a THREAT is a creature's wind-up within 15 m (a moment the tester had to act to avoid harm; from the tester's `ev ... windup ... d<m>` lines), a BLOW is `ev hit` (falls included) or, in screen mode, "you are struck". Screen-only walks scrub the wind-up line, so their threats are `-`. `python3 rig/walk-ledger.py --counts --md <logs>`. A walk that never takes a class stays in the `summit` stretch (the plateau) until 10:00.
+
+| Walk | wreck | walk | climb | summit | camp | hunt | plate |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| baseline 1 | 0/1 | 0 | 0 | 5/7 | 0 | 0 | 0 |
+| baseline 2 | 0/1 | 1/0 | 0 | 0 | 0 | 7/1 | 0/1 |
+| baseline 3 | 0/1 | 1/0 | 0 | 0 | 0 | 13/5 | 0/1 |
+| taste: demanding | 0 | 0 | 0 | 15/8 | 0 | 0 | 0 |
+| taste: wanderer | 0 | 0 | 0 | 11/9 | 0 | 0 | 0 |
+| taste: scene lover | 0 | 0 | 0 | 1/0 | 0/1 | 0 | 0 |
+| repeat 1 | 0 | 0 | 0 | 6/3 | 0 | 0 | 0 |
+| repeat 2 | 0 | 0 | 0 | 11/7 | 0 | 0 | 0 |
+| repeat 3 | 0 | 0 | 0 | 3/0 | 0 | 0 | 0 |
+| camp-start Champion | 0 | 0 | 0 | 0 | 0/1 | 0 | 0 |
+| camp-start Reaver | 0 | 0 | 0 | 0 | 0 | 7/1 | 0/1 |
+| camp-start Elementalist | 0 | 0 | 0 | 0 | 0/1 | 9/0 | 0/1 |
+| screen-only Champion | -/0 | -/0 | -/0 | -/0 | -/0 | -/0 | -/0 |
+| screen-only Reaver | -/0 | -/0 | -/0 | -/0 | -/0 | -/0 | -/1 |
+| screen-only Elementalist | -/0 | -/0 | -/0 | -/0 | -/0 | -/1 | -/0 |
+
+Reading it: **in the Underfall proper (wreck, walk, climb) across the nine wreck-start walks there were two threats in total (one each in two walks) and one blow taken in three walks** (a hard landing or a crawler); the threats and blows cluster on the plateau after the top and at the quarry (7 to 13 threats in a won hunt). That is the owner's "little threat or challenge" measured. Limits: counts come from the text tester's `ev` lines, which carry wind-ups the screen would show only as pose; a cell of 0 for a stretch the walk never entered is not a measurement; blows include falls; the screen-only walks' blows are the only thing comparable there.

@@ -122,11 +122,8 @@ pub(crate) fn fx3(v: sim::V3) -> Vec3 {
 /// The wording of what a frame did to the kit.
 pub fn say(n: Note) -> String {
     match n {
-        Note::Broke(Broke::Weapon(Weapon::Spear)) => "The spear splinters. Bare hands.".into(),
-        Note::Broke(Broke::Weapon(Weapon::Maul)) => "The maul comes apart. Bare hands.".into(),
         Note::Broke(Broke::Armour(Armour::Jerkin)) => "The jerkin splits and falls off.".into(),
         Note::Broke(Broke::Armour(Armour::Mail)) => "The mail coat gives; you shrug it off.".into(),
-        Note::Cracked => "Your weapon is cracked: about 5 blows left.".into(),
         Note::Turned { back, of } => format!("Your armour turns {back} of {of}."),
     }
 }

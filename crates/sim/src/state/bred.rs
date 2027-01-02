@@ -366,6 +366,7 @@ impl World {
                         blocked: false,
                         parried: false,
                         interrupts: true,
+                        floors: true,
                     },
                 );
                 self.bred.live[slot].struck |= 1 << i;
@@ -436,6 +437,10 @@ impl World {
                         blocked: guarding,
                         parried,
                         interrupts: true,
+                        // The size rule: shorter than a fighter wounds and
+                        // flinches, and cannot floor.
+                        floors: world::size_of(blow.kind as usize).1.raw()
+                            >= t::body_height().raw(),
                     },
                 );
                 freeze(
@@ -502,6 +507,13 @@ impl World {
                 let worth = crate::water::worth(worth, share);
                 let met = self.bred_met(slot, &box_out);
                 let dealt = self.strike_bred(slot, attacker.class, worth, met);
+                // **A heavy blow throws a small animal**, as it floors a
+                // fighter (`Pool::throw`): impulse times hitstun over its
+                // threshold. The swell and the armour are between fighters.
+                if dealt > 0 && m.grabs == 0 {
+                    self.bred
+                        .throw(slot, attacker.pos, m.knockback, m.launch, m.hitstun);
+                }
                 // The raised plates catch a blade while the quarry
                 // commits. A clean interrupt or a hit in recovery still
                 // earns the normal follow-up. Marks and chip survive

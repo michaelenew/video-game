@@ -1,5 +1,7 @@
 # Three screen-only walks from camp (2027-01-02)
 
+**2027-01-02, later: every number here was taken on the hunt before the Fights lead's offer (merged 2db8a19).** The animal has **433** health now (it was 379 in these walks; 285 was an unmerged step between), takes 85% of a blow outside its recoveries and 150% inside them, and its other heavy moves mark the floor: [the fight sheet](../creatures/fight-sheet.md), [the mode](evidence-screen-mode.md). The blows quoted (23, 2, 6, 12, 1; the stones' 1 to 7) are the old guard's; none has been walked again.
+
 Labelled **screen-only** ([the mode](evidence-screen-mode.md): `--sight screen`, bots refused in a fight, reaction log, pose sentences for the first quarry only), sealed start `harrowgate <class>`, unchanged dispatch. Audits PASS ×3. Reports: [folder](../../world/playtests/2027-01-02_first_hour_screen_only/).
 Limits: model testers; the fight is told in clean sentences, easier to tell apart than silhouettes, so this tests the warning's idea, not the picture; the reviewer's two standing limits (on-foot evasion logged only for the Charge lane; the reply hold leaves 14 of 34 recovery frames on Bite and BackKick) apply; slot 1 did not meet the 10:00 minimum after four resumes (ran out of effort, not because of the game).
 
@@ -20,7 +22,7 @@ Limits: model testers; the fight is told in clean sentences, easier to tell apar
 ## My reading
 1. **The warning reads in words.** Two of two who met the quarry read the lane and avoided the charge with no number, frame count or move name; the drooped head and frill was read as an opening by the one whose blows could use it. For the charge, what the picture must carry is the violet-to-red lane, the lowered head with a forefoot raking, and the drooping head after: all three were used by testers as cues.
 2. **The fight is still easy for a reader.** No blow was taken by the Reaver; the Elementalist took none either. Caution: the sentences are cleaner than a screen, and the reaction limit (15 frames) leaves the tester as much time as a person.
-3. **A class whose hit is tiny against a 379 hp body cannot punish the opening**: stones did 1 to 7; the fight ended by the creature leaving, not by a win. A problem for the fight lead, not the rig.
+3. **A class whose hit is tiny against a 379 hp body (433 now) cannot punish the opening**: stones did 1 to 7; the fight ended by the creature leaving, not by a win. A problem for the fight lead, not the rig.
 4. **Discovery from camp is still the bottleneck**: in six camp-start walks (three earlier, three here) three never left the lessons or found nothing; the two who reached the quarry did so west, after walking. A `harrowgate_hunt` placed start (below) removes that for fight reading only.
 5. **A rig defect to fix:** the fight rule refused `go c1` on practice targets ("a fight: from here it is your own presses") in the Champion walk and the Elementalist's, because targets count as creatures; it should not.
 

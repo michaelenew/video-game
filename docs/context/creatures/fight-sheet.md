@@ -35,14 +35,19 @@ The animal: 433 health (0.46 of the teacher's); a blow outside its recovery take
 
 ## Set beside Dark Souls and Monster Hunter
 
-From `docs/design/references/fight-numbers.md`: **every figure marked (E) is an estimate and every sourced (S) figure comes from a search tool's summary of a page, not the page; nothing was opened.** Read them as a range, not a measurement.
+From `docs/design/references/fight-numbers.md`: **(O) was read on the page, (C) is computed from such figures, (S) comes from a search summary, (E) is an estimate.** Read them as a range, not a measurement.
 
 | Fight | 1. Dodges needed | 2. Dodge window (player) | 3. Hits to kill | 4. Safe hit window | 5. Hits to die | 6. Length, count |
 | --- | --- | --- | --- | --- | --- | --- |
 | **Ours: first hunt, armed Recruit** | 10-15 | 12 f (0.2 s) invulnerable on a 26 f dodge; 4-7 f to whiff a quick move | 29 (in windows) | 1-2 s, 2-4 hits | 3-7 | 85-165 s, 1 |
-| DS1 Hollow Soldier, longsword | 1-2 (E) | 11 f at 30 = 0.37 s (S) | 2-3 (E; 85 HP is S) | 0.7-1.5 s, 1-2 hits (E) | 5-8 (E) | 3-10 s, 1-3 at once (E) |
-| DS1 Taurus Demon, longsword | 8-15 (E) | 0.37 s (S) | 12-18 (E; 1,215 HP is S) | 1-2 s, 1-3 hits (E) | 2-3 (E) | 1-3 min, 1 (E) |
-| DS3 Iudex Gundyr, longsword | 15-30 (E) | 0.43 s (S) | 9-14 (E; 1,037 HP is S) | 1-2 s, 1-3 hits (E) | 3-4 (E) | 1.5-5 min, 1 (E) |
+| DS1 Hollow Soldier, longsword | 1-2 (E) | 11 f at 30 = 0.37 s (O) | 3 (C; 85 HP is O) | 0.7-1.5 s, 1-2 hits (E) | 5-8 (E) | 3-10 s, 1-3 at once (E) |
+| DS1 Taurus Demon, longsword, no plunges | 8-15 (E) | 0.37 s (O) | 32-39 one-handed, 22-26 two-handed (C; 1,215 HP is O) | 1-2 s, 1-3 hits (E) | 2-3 (E) | 2-5 min, 1 (E) |
+| DS3 Iudex Gundyr, longsword | 15-30 (E) | 0.43 s (S) | 9-14 (E; 1,037 HP is O) | 1-2 s, 1-3 hits (E) | 3-4 (E) | 1.5-5 min, 1 (E) |
 | MHW Great Jagras, solo | 20-60 (E) | 0.23 s (S) | 100-160 (E) | 1-2 s, 2-4 hits (E) | 4-6 a cart, 3 carts (E) | 14-20 min new, 1 |
 
-Read against it: our hits to kill and hits to die are in the Gundyr/Taurus range, and the windows (1-2 s) now match; our own dodge window (0.2 s of invulnerable frames on a 0.43 s dodge) is tighter than the Souls roll's 0.37-0.43 s, and for the Charge and the Tail sweep the way out is position, not frames.
+Read against it: our hits to die are in the Gundyr/Taurus range, our hits to kill (29) sit between Gundyr's estimate and the Taurus Demon's, and the windows (1-2 s) now match; our own dodge window (0.2 s of invulnerable frames on a 0.43 s dodge) is tighter than the Souls roll's 0.37-0.43 s, and for the Charge and the Tail sweep the way out is position, not frames.
+
+
+## Correction and the armed rows (2027-01-02, later)
+
+The Recruit rows above (scripts) were fought **bare-handed**: `bredfight --novice` never gave the Recruit the spear (a poke of 5 and 1.9 m reach against the spear's 10 and 3.4 m). Now armed (the wreck's spear; `HUNT_BARE=1` for the old behaviour), against the committed values (433 HP, windows 64-118 frames), 8 seeds: the scripts win **expert 8/8 in 62 s, normal 5/8 in 75 s, the plan pilot 8/8 in 64 s taking no damage**; easy and beginner 0/8 (dies at 51-53 s). **The window pilot** (`--window`: thrust only while the animal is in its recovery; between, keep 3 m off and wait): **8/8 in 76 s taking no damage, longest stretch with nothing to answer 3.2 s**; with a 2 m room 126 s; by the normal and expert lapses it often stalls (waits for an opening it did not see), 1 and 5 of 8. A flawless window player is therefore a lower bound of about 76 s at 433 HP; a person with mistakes is slower. **The spear splinters after 45 landed blows** (`SalvageSpearBlows`): the hunt needs 29 in windows and up to 51 outside them, so a player who wastes thrusts loses the spear mid-fight (the maul lasts 26 blows of 16; bare hands do 5): a real constraint the sheet row should carry.

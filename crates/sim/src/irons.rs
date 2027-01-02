@@ -650,6 +650,7 @@ impl World {
                         blocked: false,
                         parried: false,
                         interrupts: true,
+                        floors: true,
                     },
                 );
                 false

@@ -46,6 +46,6 @@ Specification: [species.md](../../../design/species.md), one page each in `docs/
 | Module | Lines | What it holds | Specified by |
 | --- | --- | --- | --- |
 | `underfall/wreck.rs` | 170 | The wagon's solids on the landing (`HULK`) | [wreck8](../../../world/wreck8/README.md) |
-| `salvage.rs` | 630 | The Novice and its kit: `Piece`, `Weapon`, `Armour`, `Carry`, `WRECK` (8 pieces); weapons splinter, salves | [cut-c](../../../world/systems/cut-c.md) |
+| `salvage.rs` | 630 | The Novice and its kit: `Piece`, `Weapon`, `Armour`, `Carry`, `WRECK` (8 pieces); weapons never break (owner, 2027-01-02), armour wears, salves | [cut-c](../../../world/systems/cut-c.md) |
 | `wreck.rs` | 250 | Read-only view of it for the game: `Camp`, `offer_line` | same |
 | `underfall/orders.rs` | 90 | The dying hunter's lines | [open20](../../../world/open20/README.md) |
