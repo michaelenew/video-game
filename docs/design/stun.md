@@ -225,6 +225,18 @@ unassisted rise (14 frames). A 20-frame window accepts exactly 20 inputs, includ
 [real-hit tests](../../crates/sim/tests/recovery.rs) compare ordinary
 controls from the same contact.
 
+**Wary, and a stagger is never replaced by a knockdown** (2027-01-02, from
+review and the gate). A fighter just off a fall is *wary* until their first
+grounded, actionable frame: a blow then wounds and flinches (its throw bounded
+as for a fall) but cannot floor them again, so a chain of heavy blows cannot
+deny every answer to the one before
+([decision table](../../crates/sim/tests/recovery_decisions.rs), the
+[feel log](feel-log.md)). The Reaver's Plunge is taken the same way: its prize
+is a stagger, and a knockdown's frames under it made the stagger 44 or 38
+instead of its own; `Fall::from_hit` already refuses a staggered fighter and
+the Plunge's hit must not floor before its stagger lands. The wary bit is in
+the state hash.
+
 ## Not in yet
 
 - **The swell on the view.** The HUD prints `launch xN.N` beside a fighter's

@@ -5003,7 +5003,22 @@ impl World {
                     } else {
                         hit.damage.min(snapshot[defender].health)
                     };
+                    // **The Plunge's prize is a stagger, never a knockdown**: the
+                    // blow is taken as if the victim were already wary of a fall
+                    // (wounds and flinches, cannot floor), so no knockdown's
+                    // frames ride under the stagger and no launch turns him over.
+                    let plunged_on = !hit.blocked
+                        && !hit.parried
+                        && snapshot[attacker].class == Class::ShadowReaver
+                        && snapshot[attacker].action.attack_kind() == Some(moves::reaver::PLUNGE);
+                    let fall_before = self.players[defender].impact;
+                    if plunged_on && !fall_before.active() {
+                        self.players[defender].impact = Fall::wary();
+                    }
                     apply_hit(&mut self.players[defender], hit);
+                    if plunged_on {
+                        self.players[defender].impact = fall_before;
+                    }
                     // A full shield's Slam staggers what its shake catches
                     // unguarded: the area stagger weight buys. Blocked, it is an
                     // ordinary blocked Slam -- its frames do not change with weight.

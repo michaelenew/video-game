@@ -114,6 +114,12 @@ pub struct Ridgeback {
     /// Slam. Felt, not seen: the shield took the hit in the present, so there
     /// is no reaction delay on knowing the creature's move is over.
     answer_left: u16,
+    /// Frames until it may again act on the beat it has been counting, after
+    /// being thrown: REACTION from the moment it is back on its feet. Floored,
+    /// it could not leave, but the count ran on; standing, the counted-out
+    /// opening fired at once, a press a hand could not have chosen (it has to
+    /// look at the creature again first).
+    stood_left: u16,
     /// The shield's weight last frame, to feel a blow land on it.
     weight_was: Fx,
     dodge_left: u16,
@@ -173,6 +179,7 @@ impl Ridgeback {
             climb_left: 0,
             cooldown: 0,
             answer_left: 0,
+            stood_left: 0,
             weight_was: Fx::ZERO,
             dodge_left: 0,
             hit_due: i32::MAX,
@@ -444,6 +451,12 @@ impl Ridgeback {
         self.climb_left = self.climb_left.saturating_sub(1);
         self.dodge_left = self.dodge_left.saturating_sub(1);
         self.answer_left = self.answer_left.saturating_sub(1);
+        self.stood_left =
+            if w.players[self.who].impact_recovery() == sim::state::ImpactRecovery::None {
+                self.stood_left.saturating_sub(1)
+            } else {
+                REACTION as u16
+            };
         let me = w.players[self.who];
         let weight = sim::bulwark::weight(&me);
         if weight.raw() > self.weight_was.raw() {
@@ -756,7 +769,13 @@ impl Ridgeback {
         // leave after, and be gone by the end of it. The dodge is how they
         // leave, and it goes out the side the station is on.
         let close = to_beast.flat_len().raw() < CLOSE.raw();
-        if close && seen.open && window <= EXIT && self.dodge_left == 0 && me.action.actionable() {
+        if close
+            && seen.open
+            && window <= EXIT
+            && self.dodge_left == 0
+            && self.stood_left == 0
+            && me.action.actionable()
+        {
             self.intent = EVADE;
             self.dodge_left = sim::tuning::dodge_frames();
             let out = V3::from_turns(seen.beast_yaw.add(this_side));
