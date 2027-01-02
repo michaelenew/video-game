@@ -1673,6 +1673,7 @@ scalars! {
     BredFlinchScale,  "Bred creatures", "A blow worth all its health adds this long to a flinch", Frames, 0, 600;
     BredFlinchLeast,  "Bred creatures", "A blow worth less than this share of its health does not flinch it", Fixed, 0, fx(1,1);
     BredFlinchMax,    "Bred creatures", "A flinch holds a creature at most this long", Frames, 0, 180;
+    BredSweptReturn,  "Bred creatures", "An animal that fell out of sight into deep water with nobody by wakes afresh at home after", Frames, 0, 3600;
     BredFlinchGrace,  "Bred creatures", "A flinched creature cannot be flinched again for", Frames, 0, 300;
     // **How a chase ends** (`crate::pursuit`): the same four for every bred creature.
     BredLeash,        "Bred creatures", "A chase goes no further than this from its home (m)", Fixed, fx(5,1), fx(300,1);

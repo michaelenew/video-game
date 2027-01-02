@@ -198,6 +198,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("CartLineMost", 648806), // cart.one_line_pulls_at_most_(m/s2) = 9.9
     ("Temper1Lead", 110), // tempers.temper_i,_lead_(%_of_its_own) = 110
     ("EarthStoneKeepFlat", 26214), // elementalist.earth_jump,_stone_keeps_of_her_run_(x) = 0.4
+    ("BredSweptReturn", 600), // bred_creatures.an_animal_that_fell_out_of_sight_into_deep_water_with_nobody_by_wakes_afresh_at_home_after = 600
     ("VaultPitch", 3604), // champion.vault_plants_below_(turns) = 0.055
     ("SweepThird", 98304), // blood_mage.sweep,_the_third_of_a_string_hits_(x) = 1.5
     ("CastSlow", 39322), // blood_mage.cast,_slows_a_fighter_it_holds_to_(x) = 0.6

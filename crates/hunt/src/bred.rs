@@ -974,6 +974,12 @@ pub fn play_from(
         {
             fight.hits_dealt += 1;
         }
+        if fight.killed.is_none() && w.bred.is_slain(kind) {
+            // A kill credited with no carcass: the animal went over an edge
+            // (`Pool::beaten`) and its record was freed, so `alive()` never
+            // saw it die.
+            fight.killed = Some(w.frame);
+        }
         if a.health <= 0 && fight.died.is_none() {
             fight.died = Some(w.frame);
         }

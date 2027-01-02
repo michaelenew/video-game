@@ -88,3 +88,19 @@ fn no_other_animal_is_rocked() {
     l.kind = (FIRST_HUNT + 1) as u8;
     assert_eq!(opening_rock(&l, 0.0, 1.0), 0.0);
 }
+
+#[test]
+fn the_opening_rocks_harder_and_longer_than_the_ordinary_recoil() {
+    use view::hits::{OPEN_ROCK, OPEN_TURN, opening_turn};
+    // 2027-01-02: the ordinary recoil could not be seen at play size; the
+    // first hunt's opening turns twice as far (capped at 15 degrees), for
+    // 22 frames not 14.
+    let heavy = opening_turn(1.0, 0.0);
+    assert!(heavy > 0.0 && heavy <= OPEN_TURN, "{heavy}");
+    assert!(
+        opening_turn(0.1, 2.0) > rock_angle(0.1, 2.0),
+        "a light blow shows more"
+    );
+    assert!(opening_turn(1.0, ROCK + 2.0) > 0.0 && rock_angle(1.0, ROCK + 2.0) == 0.0);
+    assert_eq!(opening_turn(1.0, OPEN_ROCK), 0.0);
+}

@@ -600,7 +600,9 @@ pub struct Pool {
     pub pack_dead: [u8; homes::PACKS.len()],
     /// **Swept out of the fight** (`tumble`): a bit a kind (`swept_bit`), set when a land
     /// animal that fell or was thrown landed in water deeper than it can
-    /// stand in. Gone, not dead: not slain, no reward, no carcass. It does not
+    /// stand in **with no fighter within `bred_far` of it**. Gone, not dead: not
+    /// slain, no carcass. (With a fighter by, it is beaten instead: [`Pool::beaten`],
+    /// the slain bit, no carcass, and this bit stays clear.) It does not
     /// wake again while a fighter stays within the waking distance of its
     /// home, and the bit clears as the rest of the awake ones are put back
     /// (`tend`: nobody within `bred_far` of its home), so it is there again
@@ -2011,6 +2013,14 @@ fn load(k: &mut Kind, l: &Live, now: i32, origin: V3) {
         )
     };
     a.age = l.age;
+    // May it go over an edge by its own lunge? Not a herd's, the quarry's, the
+    // first hunt's, a swarm's, the run's, or one on a wall or roof.
+    let kind = l.kind as usize;
+    a.may_fall = l.surface & 3 == 0
+        && !is_herd(l)
+        && run::part(kind).filter(|_| up(l)).is_none()
+        && !homes::is_first_hunt_kind(kind)
+        && a.genome.mind.swarm.count == 0;
     a.feeding = if l.alive() && l.act == 0 { l.act_a } else { 0 };
     a.velocity = V3::ZERO;
     a.act = match l.act {
@@ -2283,6 +2293,12 @@ impl Pool {
         // Who wakes and who rests is settled on the bodies as they were left.
         let left = self.hour(now.wrapping_sub(1));
         self.lie(now, fighters);
+        // **An unseen sweep does not strand a fight**: every `BredSweptReturn`
+        // frames of the pool's clock (10 s) those swept away wake afresh at
+        // home, fighter by or not, so one is gone for at most that long.
+        if self.swept != 0 && now.rem_euclid(tuning::bred_swept_return()) == 0 {
+            self.swept = 0;
+        }
         let hour = self.hour(now);
         let homeward = self.tend(now, left, fighters, place, map_origin, kinds, seen);
         if !self.live.iter().any(Live::alive) {
@@ -2347,11 +2363,19 @@ impl Pool {
             // Thrown: no brain and no moves, the floor and the air alone.
             if l.act == THROWN {
                 if tumble(l, place) {
-                    // Into water it cannot stand in: gone from the fight, for
-                    // as long as a fighter stays by its home.
+                    // Into water it cannot stand in: gone from the fight. With
+                    // a fighter by, it is beaten: the kill is the fighters'
+                    // (no carcass: the water has it). With none, it is gone
+                    // for as long as a fighter stays by its home.
                     let kind = l.kind as usize;
+                    let at = l.pos();
                     *l = Live::EMPTY;
-                    self.swept |= swept_bit(kind);
+                    let watched = fighters.iter().any(|f| gap(f.at, at) <= tuning::bred_far());
+                    if watched {
+                        self.beaten(kind);
+                    } else {
+                        self.swept |= swept_bit(kind);
+                    }
                 }
                 continue;
             }
@@ -2969,6 +2993,28 @@ impl Pool {
         self.damage_at(slot, damage, self.live[slot].pos(), true)
     }
 
+    /// **A kind is beaten**: what every kill records, whoever did it and
+    /// whether or not a carcass is left: the kind's slain bit (the first
+    /// hunt's and its small ones have their own), and the run's foe its
+    /// wound. It does not wake again until the pool is forgotten
+    /// ([`Pool::forget`]). The one place a kill is written.
+    fn beaten(&mut self, kind: usize) {
+        if kind == homes::FIRST_HUNT {
+            self.first_hunt = if self.first_hunt == FirstHunt::HarrowLaid {
+                FirstHunt::HarrowWon
+            } else {
+                FirstHunt::Won
+            };
+        } else if let Some(i) = homes::first_small_index(kind) {
+            self.first_small |= 1 << i;
+        } else {
+            self.slain |= 1u64 << kind;
+            if run::FOES >> kind & 1 != 0 {
+                self.set_wound(kind, 0);
+            }
+        }
+    }
+
     fn damage_at(&mut self, slot: usize, damage: i32, point: V3, internal: bool) -> i32 {
         let l = &mut self.live[slot];
         if !l.alive() {
@@ -3007,20 +3053,7 @@ impl Pool {
         l.health -= dealt as i16;
         if l.health <= 0 {
             let kind = l.kind as usize;
-            if kind == homes::FIRST_HUNT {
-                self.first_hunt = if self.first_hunt == FirstHunt::HarrowLaid {
-                    FirstHunt::HarrowWon
-                } else {
-                    FirstHunt::Won
-                };
-            } else if let Some(i) = homes::first_small_index(kind) {
-                self.first_small |= 1 << i;
-            } else {
-                self.slain |= 1u64 << kind;
-                if run::FOES >> kind & 1 != 0 {
-                    self.set_wound(kind, 0);
-                }
-            }
+            self.beaten(kind);
             let l = &mut self.live[slot];
             // Where it died: a rush had carried it on from its record's place.
             let at = stands(l);
@@ -3209,6 +3242,15 @@ fn fall_from(l: &mut Live, from: V3, velocity: V3, run: Fx) {
     l.struck = 0;
 }
 
+/// **How deep a fallen land body must land to be swept away**: over its head,
+/// which is the depth the world already has a body swim at
+/// (`tuning::water_swim_from`, 1.6 m), or all of its height if it is shorter
+/// (a 0.6 m animal is swept at 0.6 m, a 2.17 m one at 1.6). Anything shallower it
+/// lands in, lies, rises and wades back from.
+pub fn swept_depth(height: Fx) -> Fx {
+    height.min(tuning::water_swim_from())
+}
+
 /// **One frame of a thrown animal** ([`THROWN`]): carried by its velocity under
 /// gravity over the floor the place has under it, stopped sideways by anything
 /// solid; down, it lies for the fighter's prone window, and stands in the
@@ -3258,7 +3300,7 @@ fn tumble(l: &mut Live, place: &dyn Place) -> bool {
                 && with_kind(l.kind as usize, |k| {
                     !k.actor.caps.swims
                         && k.actor.genome.form.medium == super::Medium::Land
-                        && surface.sub(bed) >= crate::water::draught(k.actor.height())
+                        && surface.sub(bed) >= swept_depth(k.actor.height())
                 })
             {
                 return true;
