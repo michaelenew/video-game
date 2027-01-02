@@ -71,6 +71,27 @@ page links to, or a page over its length. `./scripts/gate.sh` runs it too.
   2026-12-27 on, so the old line is simply replaced.
 - Full sentences, plain words. No session ids, model names or personal details.
 
+## The component catalogue
+
+Owner direction, 2027-01-02 ([components](intent/components.md)): every meaningful piece is listed on its own,
+with its own state, what it needs and what uses it, from the day it is made, whoever first needed it.
+The catalogue is [components/README.md](components/README.md); the entries are in `components/<kind>.md`.
+
+- **Before you build or design anything**, `python3 scripts/components.py find <word>` (try the words a
+  thing might have gone by). If it is there, use it and add yourself to its `used by`. `why <id>` shows what it
+  needs and what uses it.
+- **When you make a module or a meaningful piece** (a system, a creature, a place, a scene, a tool, a look, a
+  sound, a rule, a table), **its entry is in the same commit**, with its own state. Its state is never copied
+  from what first used it: a scene that is PAUSED says nothing about the systems inside it.
+- **A new stream says what it stands on:** its entry has a `uses:` line of component ids (a workstream is an entry
+  too, kind `stream`). Name every naming trap in `aka`.
+- **State changes are edits to that entry**, not to a second line on a subject page; a subject page keeps its
+  narrative and points at the id.
+- Run `python3 scripts/components.py gen` after editing entries (it rewrites the README list); `check-context.py`
+  fails on a stale list, a missing kind, state or pointer, an id that does not resolve, and a stream with no `uses:`.
+  It also counts the top-level modules no entry covers; that count becomes a hard failure at the end of the
+  first sweep.
+
 ## How the index is shaped
 
 - The top page, [README.md](README.md), has one line per page. A subject page has one or two lines

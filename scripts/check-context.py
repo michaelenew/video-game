@@ -66,6 +66,12 @@ def main():
     for page in all_pages:
         if page != top and page not in linked:
             bad.append(f"{os.path.relpath(page, ROOT)}: no page links to it")
+    # The component catalogue's own rules (scripts/components.py).
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import components
+
+    more, _ = components.check(hard_modules=os.environ.get("COMPONENTS_HARD") == "1")
+    bad += more
     for b in bad:
         print(b)
     print(f"check-context: {'FAIL' if bad else 'PASS'}: {len(all_pages)} pages, {len(bad)} faults")

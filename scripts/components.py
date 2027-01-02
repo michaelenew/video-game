@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+"""The component catalogue (docs/context/components/): look up, trace, generate, check.
+
+    python3 scripts/components.py find <word>...   # what already exists? (id, aka, what it is, lives)
+    python3 scripts/components.py why <id>         # what it needs, what uses it, in both directions
+    python3 scripts/components.py gen              # rewrite docs/context/components/README.md
+    python3 scripts/components.py check            # the catalogue's hard rules (check-context.py runs this)
+
+One entry per component, a markdown block in docs/context/components/<kind>.md:
+
+    ### heave-plates
+    - is: one line of what it is
+    - aka: other words a reader would search
+    - kind: system            (system creature place scene tool look sound rule data stream)
+    - state: BUILT 2026-12-26 ...   (BUILT, PARTLY, ON BRANCH, PAUSED, OWED, PROPOSED, SCRAP, STALE)
+    - lives: `crates/sim/src/heave.rs`; [design](../../design/x.md)
+    - needs: terrain, aim               (component ids; a stream writes `uses:`)
+    - used by: intro-scene (BUILT use), pass-breaker-ground (OWED)
+    - try: `cargo run -p game -- --heave`
+
+Read docs/context/components/README.md first. The rules are in MAINTAINING.md.
+"""
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DIR = os.path.join(ROOT, "docs", "context", "components")
+KINDS = ("system", "creature", "place", "scene", "tool", "look", "sound", "rule", "data", "stream")
+STATES = ("BUILT", "PARTLY", "ON BRANCH", "PAUSED", "OWED", "PROPOSED", "SCRAP", "STALE")
+SOFT = "docs/context/components/README.md"
+EXCUSED = re.compile(r"branch|removed|deleted|not merged|unmerged|planned|owed|proposed|gone|missing", re.I)
+FIELD = re.compile(r"^- ([a-z ]+):\s*(.*)$")
+ID = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+
+
+def files():
+    if not os.path.isdir(DIR):
+        return []
+    return sorted(
+        os.path.join(DIR, f) for f in os.listdir(DIR) if f.endswith(".md") and f != "README.md" and not f.startswith("_")
+    )
+
+
+def parse():
+    """{id: entry}, and the faults found while reading."""
+    out, bad = {}, []
+    for path in files():
+        rel = os.path.relpath(path, ROOT)
+        cur = None
+        for n, line in enumerate(open(path, encoding="utf-8").read().split("\n"), 1):
+            m = re.match(r"^### (\S+)\s*$", line)
+            if m:
+                cur = {"id": m.group(1), "file": os.path.basename(path), "line": n, "rel": rel}
+                if not ID.match(cur["id"]):
+                    bad.append(f"{rel}:{n}: bad id {cur['id']!r} (lowercase, digits, hyphens)")
+                if cur["id"] in out:
+                    bad.append(f"{rel}:{n}: duplicate id {cur['id']} (also {out[cur['id']]['rel']}:{out[cur['id']]['line']})")
+                out[cur["id"]] = cur
+                continue
+            f = FIELD.match(line)
+            if f and cur is not None:
+                cur[f.group(1).strip()] = f.group(2).strip()
+    return out, bad
+
+
+def ids(text):
+    """Component ids named in a needs / used by line: leading word of each comma item."""
+    found = []
+    for item in re.split(r"[;,]", text or ""):
+        item = item.strip().strip("`")
+        if item:
+            found.append(re.split(r"[\s(]", item)[0].strip("`"))
+    return found
+
+
+def pointers(text):
+    paths = [re.sub(r":\d+(-\d+)?$", "", p).rstrip(".,;:") for p in re.findall(r"`([^`\s]+)`", text or "")]
+    links = re.findall(r"\]\(([^)\s#]+)", text or "")
+    return paths, links
+
+
+def norm(p):
+    p = p.rstrip("/")
+    return p[:-3] if p.endswith(".rs") else p
+
+
+def modules():
+    """Top-level modules: crates/<c>/src/<stem>, .rs file and directory of one stem being one module."""
+    found = set()
+    base = os.path.join(ROOT, "crates")
+    for c in sorted(os.listdir(base)):
+        src = os.path.join(base, c, "src")
+        if os.path.isdir(src):
+            for e in os.listdir(src):
+                if e in ("lib.rs", "main.rs", "mod.rs") or e.startswith("."):
+                    continue
+                if os.path.isdir(os.path.join(src, e)) or e.endswith(".rs"):
+                    found.add(f"crates/{c}/src/{norm(e)}")
+    return sorted(found)
+
+
+def uncovered(entries):
+    lives = set()
+    for e in entries.values():
+        for p in pointers(e.get("lives", ""))[0]:
+            lives.add(norm(p))
+    out = []
+    for m in modules():
+        if not any(l == m or l.startswith(m + "/") or m.startswith(l + "/") for l in lives):
+            out.append(m)
+    return out
+
+
+def check(hard_modules=False, quiet=False):
+    entries, bad = parse()
+    for e in entries.values():
+        where = f"{e['rel']}:{e['line']} {e['id']}"
+        if not e.get("is"):
+            bad.append(f"{where}: no `is` line")
+        kind = e.get("kind")
+        if kind not in KINDS:
+            bad.append(f"{where}: kind {kind!r} is not one of {', '.join(KINDS)}")
+        if kind and e["file"] != "README.md" and kind in KINDS and os.path.splitext(e["file"])[0] != kind:
+            bad.append(f"{where}: kind {kind} belongs in components/{kind}.md, not {e['file']}")
+        state = e.get("state", "")
+        if not any(state.startswith(s) for s in STATES):
+            bad.append(f"{where}: state must start with one of {', '.join(STATES)}: {state[:40]!r}")
+        paths, links = pointers(e.get("lives", ""))
+        if not paths and not links and not EXCUSED.search(e.get("lives", "") + state):
+            bad.append(f"{where}: no `lives` pointer")
+        excused = bool(EXCUSED.search(e.get("lives", "") + " " + state))
+        for p in paths:
+            if p.startswith(("crates/", "docs/", "scripts/", "rig/", "art/", ".claude/")) and not re.search(r"[<>*{}$|]|\.\.\.", p):
+                if not os.path.exists(os.path.join(ROOT, p)) and not excused:
+                    bad.append(f"{where}: lives path does not exist: {p}")
+        for l in links:
+            if not re.match(r"[a-z]+:", l) and not os.path.exists(os.path.normpath(os.path.join(DIR, l))) and not excused:
+                bad.append(f"{where}: lives link leads nowhere: {l}")
+        for field in ("needs", "uses", "used by"):
+            for i in ids(e.get(field, "")):
+                if i and i not in entries and i not in ("none", "nothing", "-"):
+                    bad.append(f"{where}: `{field}` names {i!r}, which has no entry")
+        if kind == "stream" and not e.get("uses") and not e.get("needs"):
+            bad.append(f"{where}: a stream needs a `uses:` line (the components it stands on)")
+    if entries and generated(entries) != current_readme():
+        bad.append(f"{SOFT}: stale: run python3 scripts/components.py gen")
+    gap = uncovered(entries) if entries else []
+    if gap:
+        msg = f"{len(gap)} top-level modules no component entry covers (e.g. {gap[0]})"
+        if hard_modules:
+            bad.append("components: " + msg)
+        elif not quiet:
+            print("components: (soft, until the sweep is done) " + msg)
+    return bad, len(entries)
+
+
+def readme_path():
+    return os.path.join(DIR, "README.md")
+
+
+def current_readme():
+    try:
+        return open(readme_path(), encoding="utf-8").read()
+    except OSError:
+        return ""
+
+
+HEAD = """# Components: every meaningful piece, with its own state, what it needs and what uses it
+
+**Before you build anything, look it up:** `python3 scripts/components.py find <word>` (searches names, aka words,
+what it is, where it lives); `python3 scripts/components.py why <id>` shows what a piece needs and what uses it.
+**When you make a module or a meaningful piece, its entry is in the same commit.** A new stream says what it stands on
+(`uses:`). The owner (2027-01-02): a component is listed when it is made, whoever first needed it, with its **own**
+state; "the plates are as much a workstream and component as the intro cutscene". See [the owner's direction](../intent/components.md),
+[the proposal](../intent/components-proposal.md) and [MAINTAINING.md](../MAINTAINING.md#the-component-catalogue).
+
+**One entry** (a block in `components/<kind>.md`, one line per field, ids lowercase-with-hyphens, one id space for
+components and streams):
+
+    ### heave-plates
+    - is: one line of what it is
+    - aka: the other words a reader would search (every naming trap: quarry = pass breaker = the tail)
+    - kind: system
+    - state: BUILT 2026-12-26 (its own state, never inherited from what first used it)
+    - lives: `crates/sim/src/heave.rs`; [design](../../design/exploration/0046_ground_that_breaks.md)
+    - needs: terrain, aim
+    - used by: intro-scene, pass-breaker-ground (OWED)
+    - try: the command or test that shows it
+
+**Kinds:** system (rules and machinery), creature, place, scene (a staged sequence or film), tool (something that makes or
+checks other things), look (how something is drawn), sound, rule (a standing constraint with a test), data (tables and
+baked sets), **stream** (a workstream: a player outcome; it writes `uses:` for the components it stands on).
+**States:** BUILT, PARTLY, ON BRANCH, PAUSED, OWED, PROPOSED, SCRAP, STALE (as [MAINTAINING](../MAINTAINING.md#how-to-write-an-entry)); a component that
+is real but used by nothing yet is BUILT with an empty `used by`. `needs` and `uses` are checked; `used by` may add a use
+that is OWED. `python3 scripts/components.py check` (run by `check-context.py`) fails on a missing kind, state, pointer or
+id, and on a stream with no `uses:`."""
+
+
+def generated(entries):
+    head = HEAD
+    lines = [head.rstrip("\n"), "", f"_Generated by `python3 scripts/components.py gen` from {len(entries)} entries: do not edit._", ""]
+    for kind in KINDS:
+        mine = sorted((e for e in entries.values() if e.get("kind") == kind), key=lambda e: e["id"])
+        if not mine:
+            continue
+        lines += [f"## {kind} ({len(mine)})", ""]
+        for e in mine:
+            state = e.get("state", "").split(" ")[0] if not e.get("state", "").startswith("ON BRANCH") else "ON BRANCH"
+            lines.append(f"- [{e['id']}]({e['file']}#{e['id']}) ({state}): {e.get('is', '')}")
+        lines.append("")
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def cmd_gen():
+    entries, bad = parse()
+    open(readme_path(), "w", encoding="utf-8").write(generated(entries))
+    print(f"wrote {SOFT}: {len(entries)} entries" + (f"; {len(bad)} faults" if bad else ""))
+    return 0
+
+
+def users(entries, i):
+    inv = []
+    for o in entries.values():
+        if i in ids(o.get("needs", "")) + ids(o.get("uses", "")):
+            inv.append((o["id"], "needs it"))
+    for o in ids(entries[i].get("used by", "")):
+        if o not in [x for x, _ in inv]:
+            inv.append((o, "declared"))
+    return inv
+
+
+def cmd_find(words):
+    entries, _ = parse()
+    hits = []
+    for e in entries.values():
+        hay = " ".join([e["id"], e.get("is", ""), e.get("aka", ""), e.get("lives", "")]).lower()
+        if all(w.lower() in hay for w in words):
+            hits.append(e)
+    if not hits:
+        print("nothing listed for: " + " ".join(words) + "  (if it exists, add its entry)")
+        return 1
+    for e in sorted(hits, key=lambda e: e["id"]):
+        print(f"{e['id']}  [{e.get('kind')}, {e.get('state', '')[:40]}]  {e.get('is', '')}\n    lives: {e.get('lives', '')}")
+    return 0
+
+
+def cmd_why(i):
+    entries, _ = parse()
+    if i not in entries:
+        print(f"no entry {i}")
+        return 1
+    e = entries[i]
+    print(f"{i} [{e.get('kind')}] {e.get('state', '')}\n  is: {e.get('is', '')}")
+    print("  needs: " + (", ".join(ids(e.get("needs", "")) + ids(e.get("uses", ""))) or "nothing"))
+    u = users(entries, i)
+    print("  used by: " + (", ".join(f"{x}" + ("" if how == "needs it" else " (declared)") for x, how in u) or "nothing listed"))
+    return 0
+
+
+def main(argv):
+    if not argv or argv[0] not in ("find", "why", "gen", "check"):
+        sys.stdout.write(__doc__)
+        return 2
+    cmd, rest = argv[0], argv[1:]
+    if cmd == "gen":
+        return cmd_gen()
+    if cmd == "find" and rest:
+        return cmd_find(rest)
+    if cmd == "why" and len(rest) == 1:
+        return cmd_why(rest[0])
+    if cmd == "check":
+        bad, n = check(hard_modules="--modules" in rest)
+        for b in bad:
+            print(b)
+        print(f"components: {'FAIL' if bad else 'PASS'}: {n} entries, {len(bad)} faults")
+        return 1 if bad else 0
+    sys.stdout.write(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
