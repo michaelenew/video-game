@@ -3389,7 +3389,7 @@ pub fn stone_cue(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Optio
         return None;
     }
     let origin = origin_of(l, map_origin);
-    with_kind(l.kind as usize, |k| {
+    let mut cue = with_kind(l.kind as usize, |k| {
         if k.actor.genome.organ.magic != super::Magic::Stone
             && !homes::is_first_quarry(&k.actor.genome)
         {
@@ -3397,7 +3397,66 @@ pub fn stone_cue(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Optio
         }
         load(k, l, now, origin);
         k.actor.stone(place)
-    })
+    })?;
+    // **The overlay draws what the hit test uses**: the first hunt's heavy
+    // moves are told on the ground that their own spheres can reach.
+    if l.kind as usize == homes::FIRST_HUNT
+        && cue.line.is_none()
+        && cue.field.is_some()
+        && let Some(area) = blow_area(l, now, map_origin, place)
+    {
+        cue.field = Some(area);
+    }
+    Some(cue)
+}
+
+/// **The ground a move can strike**: the flat circle round every sphere the
+/// move's hit is made of ([`blow_out`], the spheres [`reaches`] tests a
+/// fighter against), over each of its live frames, widened by a fighter's
+/// body. Whoever stands outside it cannot be struck by the move.
+pub fn blow_area(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Option<(V3, Fx)> {
+    if !l.alive() || l.act != 3 {
+        return None;
+    }
+    let (from, to) = with_kind(l.kind as usize, |k| {
+        let (spec, _) = k.actor.kit[l.index as usize]?;
+        Some((spec.startup, spec.startup + spec.active))
+    })?;
+    let at = |probe: &mut Live, f: i32| -> Hit {
+        probe.act_a = f as i16;
+        blow_out(probe, now, map_origin, place)
+    };
+    let mut probe = *l;
+    // The box round every sphere, then the circle round that.
+    let (mut lo, mut hi, mut any) = ((Fx::MAX, Fx::MAX), (Fx::MIN, Fx::MIN), false);
+    for f in from..to {
+        let hit = at(&mut probe, f);
+        for s in &hit.spheres[..hit.count] {
+            any = true;
+            lo = (
+                lo.0.min(s.at.x.sub(s.radius)),
+                lo.1.min(s.at.z.sub(s.radius)),
+            );
+            hi = (
+                hi.0.max(s.at.x.add(s.radius)),
+                hi.1.max(s.at.z.add(s.radius)),
+            );
+        }
+    }
+    if !any {
+        return None;
+    }
+    let mid = |a: Fx, b: Fx| Fx::from_raw((a.raw() >> 1) + (b.raw() >> 1));
+    let centre = V3::new(mid(lo.0, hi.0), l.pos().y, mid(lo.1, hi.1));
+    let mut radius = Fx::ZERO;
+    for f in from..to {
+        let hit = at(&mut probe, f);
+        for s in &hit.spheres[..hit.count] {
+            let d = V3::new(s.at.x.sub(centre.x), Fx::ZERO, s.at.z.sub(centre.z)).flat_len();
+            radius = radius.max(d.add(s.radius));
+        }
+    }
+    Some((centre, radius.add(tuning::body_radius())))
 }
 
 /// **What a light gland shows while its flash gathers and goes off**, for the
