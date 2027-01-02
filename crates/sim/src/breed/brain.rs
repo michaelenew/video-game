@@ -861,6 +861,15 @@ impl Brain {
                 && dist.add(fx(1, 2)) >= r.near)
                 .then_some(k)
         };
+        // **A fighter who stays at its face through a bite is answered with
+        // the rear slam** (the coordinator, 2027-01-02): the most readable
+        // mark on the floor for "do not stand at the face", and it is the
+        // position the player chose, not the damage they dealt.
+        if last == Some(MoveKind::Bite)
+            && let Some(k) = reaches(MoveKind::RearSlam)
+        {
+            return Some(k);
+        }
         // A hunter who passes the charge can hit the hindquarters in
         // recovery. Staying there invites the club. At the ribs the
         // forefoot comes down, leaving the opposite flank untouched.

@@ -1673,6 +1673,7 @@ scalars! {
     BredFlinchScale,  "Bred creatures", "A blow worth all its health adds this long to a flinch", Frames, 0, 600;
     BredFlinchLeast,  "Bred creatures", "A blow worth less than this share of its health does not flinch it", Fixed, 0, fx(1,1);
     BredFlinchMax,    "Bred creatures", "A flinch holds a creature at most this long", Frames, 0, 180;
+    BredSweptReturn,  "Bred creatures", "An animal that fell out of sight into deep water with nobody by wakes afresh at home after", Frames, 0, 3600;
     BredFlinchGrace,  "Bred creatures", "A flinched creature cannot be flinched again for", Frames, 0, 300;
     // **How a chase ends** (`crate::pursuit`): the same four for every bred creature.
     BredLeash,        "Bred creatures", "A chase goes no further than this from its home (m)", Fixed, fx(5,1), fx(300,1);
@@ -1915,6 +1916,8 @@ scalars! {
     FirstChargeDamage, "Bred creatures", "The first hunt's quarry's charge: what it deals to one who stays in its lane", Int, 0, 2000;
     FirstChargeFrom, "Bred creatures", "The first hunt's quarry begins its charge at anybody this far off or nearer (m)", Fixed, fx(2,1), fx(40,1);
     FirstRouseShare,  "Bred creatures", "The first hunt's animal, spent, rouses when it has lost this share of its health in one rest", Fixed, fx(5,100), fx(100,100);
+    FirstMendHp,      "Bred creatures", "The first hunt's animal, left alive by every hunter (none near its mark), regains this much health a second", Int, 0, 100;
+    FirstResetFar,    "Bred creatures", "The first hunt's animal is whole at once only when no hunter is within this many metres of its mark (the camp is beyond)", Fixed, fx(10,1), fx(400,1);
     FirstTurn,        "Bred creatures", "The first hunt's animal turns at this many times the turn of a creature of its build: a fighter who gets behind it is not a dead stretch", Fixed, fx(1,1), fx(10,1);
     FirstFightNotice, "Bred creatures", "Once its fight has begun (it has been struck, or is after somebody), the first hunt's animal keeps a fighter who stops in mind within this many of its own lengths", Fixed, fx(1,1), fx(20,1);
     FirstNoticeLengths, "Bred creatures", "The first hunt's animal notices a fighter, still or not, within this many of its own lengths", Fixed, fx(1,1), fx(10,1);
@@ -2154,6 +2157,13 @@ scalars! {
     ImpactOctave, "Hit recovery", "Extra helpless frames per doubling of force", Frames, 1, 30;
     ImpactProne, "Hit recovery", "Frames to jump or roll before standing", Frames, 1, 60;
     ImpactRise, "Hit recovery", "Frames to stand without a recovery input", Frames, 1, 45;
+    // **A small animal thrown by a heavy blow** (`breed::world::Pool::throw`): its weight is its
+    // height over a fighter's, and the fighter's own tumble knobs above do the rest.
+    BredThrownWeightMin, "Hit recovery", "A thrown animal weighs at least this share of a fighter", Fixed, fx(1,20), fx(1,1);
+    // **A knockdown is the answer to a heavy blow, both ways**: the fighting small kinds (every one
+    // above the weight floor) take this many times their weight's threshold, so a light thrust
+    // never floors them and a maul, a hammer, a Fire pillar or a Black spike does.
+    BredThrownToughness, "Hit recovery", "A thrown animal above the weight floor is this many times as hard to throw", Fixed, fx(1,1), fx(8,1);
 }
 
 // ---------------------------------------------------------------------------

@@ -6293,6 +6293,25 @@ pub fn bred_flinch_max() -> i32 {
     oven::scalar(Scalar::BredFlinchMax).max(0)
 }
 
+/// The least a thrown animal weighs, as a share of a fighter
+/// (`breed::world::Pool::throw`): so a mite is not thrown by a breath.
+pub fn bred_thrown_weight_min() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredThrownWeightMin))
+}
+
+/// How long an animal swept away unseen (`Pool::swept`) stays gone, frames:
+/// it wakes afresh at home after this, with or without a fighter by.
+pub fn bred_swept_return() -> i32 {
+    oven::scalar(Scalar::BredSweptReturn).max(1)
+}
+
+/// How many times harder a small animal above the weight floor is to throw
+/// than its weight alone says (`breed::world::Pool::throw`): a knockdown is the
+/// answer to a heavy blow, not to a thrust.
+pub fn bred_thrown_toughness() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredThrownToughness)).max(Fx::ONE)
+}
+
 /// Frames after a flinch in which a bred creature cannot be flinched again.
 pub fn bred_flinch_grace() -> i32 {
     oven::scalar(Scalar::BredFlinchGrace).max(0)
@@ -8288,6 +8307,16 @@ pub fn first_breath() -> i32 {
 /// outlast a reaction.
 pub fn first_quick_after() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstQuickAfter))
+}
+
+/// Health a left first-hunt animal regains in a second.
+pub fn first_mend_hp() -> i32 {
+    oven::scalar(Scalar::FirstMendHp)
+}
+
+/// How far from its mark every hunter must be for it to be whole at once, metres.
+pub fn first_reset_far() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstResetFar))
 }
 
 /// How many times its build's turn the first hunt's animal turns at.

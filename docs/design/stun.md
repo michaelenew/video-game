@@ -250,3 +250,14 @@ the state hash.
 A bred animal shorter than a fighter (`size_of` height under `body_height()`, 1.80 m) cannot throw one off their feet: `Hit::floors` is false for its blow and
 `Fall::from_hit` returns None; the wound, hitstun, freeze and shove are unchanged. Taller ones floor as before. Built 2027-01-02, see
 [knockdown by kind](../context/creatures/knockdown-by-kind.md).
+
+## A small animal is thrown by a heavy blow
+
+A bred animal shorter than a fighter that takes a fighter's melee blow over its own threshold (the same rule, weight = its height over a fighter's, floored by `BredThrownWeightMin`, and 2.2 times as tough above the floor, `BredThrownToughness`, so only a heavy blow throws a fighting kind; no armour, no swell) is thrown and floored in the fighter's phases:
+Air, Floor, Rise, and then an ordinary creature with a flinch's grace; the fall costs time, not health. A tall animal, the quarry, a swarm and a herd are never thrown. See
+[knockdown by kind](../context/creatures/knockdown-by-kind.md#small-animals-are-thrown).
+
+**A bred animal that is carried over an edge falls** (2027-01-02; the owner: "a well timed dodge near the edge is a way to beat the fight"): only when something carries it (its own committed lunge, a Charge, Rush or Pounce, a throw, a shove). A body that merely walks stops at an edge as it always did, and the world never empties itself. Over a drop of more than `StepUp` it goes into the same Air phase at its own run, falls under the fighter gravity and
+lies and rises as a thrown animal does, at no cost in health. A land body that lands in water over its head (its height or the 1.6 m swim depth, the less) is gone with no carcass: **beaten, as any kill, if a fighter is within `bred_far` of it** (its slain bit is set and it does not wake again until the pool is reset), otherwise swept (not credited, at home again within 10 s). See [falling off a ledge](../context/creatures/knockdown-by-kind.md#small-animals-are-thrown).
+**The dodge decides the fall** (coordinator's ruling, 2027-01-02): a lunge that **hit a fighter** (its record's `struck` bit) does not go over; at the last frame before its posed root would pass over the lip it stops there and goes into its recovery (no fall, no beating, the fighter hurt). Only a lunge that hit nobody, because its fighter dodged, goes over.
+
