@@ -25,8 +25,8 @@ Format and rules: [README](README.md). Naming trap: **"scene" is three things**:
 - aka: intro, the opening, the opening film, introcut, introfilm, `--introfilm`, the cutscene, INTRO_CUT, INTRO_SHEET, the Story opening, Story (the first-hour story mode)
 - kind: scene
 - state: PARTLY. The intro's art review is not this week (focus week); its scene plays in Story; not paused as a system (coordinator, 2027-01-02; the code was not re-read for this line). The older `PAUSED 2026-12-26` wording is gone from the pages.
-- lives: `crates/game/src/introcut.rs`; `crates/game/src/introfilm.rs`; `crates/game/src/introland.rs`; `crates/game/src/introcast.rs`; `crates/game/src/opening.rs`; [intro scene page](../first-hour/intro-scene.md); [intro review](../intent/intro-review.md)
-- needs: opening-tapes, intro-camera-work, heave-bowl-failure, look-class-colours, dying-hunter-drawn, heave-plates-drawn, pass-breaker-drawn, bowl-ground-colour (design: the opening's ground uses the meadow palette up to rupture; docs/context/first-hour/ground-break.md)
+- lives: `crates/game/src/introcut.rs`; `crates/game/src/introfilm.rs`; `crates/game/src/introland.rs`; `crates/game/src/introcast.rs`; `crates/game/src/opening.rs`; [intro scene page](../first-hour/intro-scene.md); [intro review](../intent/intro-review.md); `crates/game/src/story.rs`; `crates/game/src/bowl_holes/breakage.rs`
+- needs: opening-tapes, intro-camera-work, look-class-colours, dying-hunter-drawn, bowl-ground-colour (design: the opening's ground uses the meadow palette up to rupture; docs/context/first-hour/ground-break.md)
 - try: `INTRO_CUT=0` for the single take; `INTRO_SHEET=1` one still per shot; `--introfilm`
 
 ### intro-camera-work

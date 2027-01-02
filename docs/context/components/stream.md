@@ -62,7 +62,7 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: PARTLY: plan step 1 BUILT 2027-01-02; the Span, the courses and the trainees are not built (plan header); on `claude/camp-advancement` per branches.md
 - lives: [plan](../../design/plans/camp-before-the-hunt.md); [shelf plan](../../design/plans/camp-shelf.md); [branches](../branches.md)
-- uses: camp-east-arrival, camp-span-and-trainees, harrowgate, harrowgate-east-rise, harrowgate-training-yard, class-courses, lit-way-decision, first-hour-evidence, shelf (design: owed; the Span idea reuses the shelf tier; docs/design/plans/camp-shelf.md)
+- uses: camp-east-arrival, camp-span-and-trainees, harrowgate, harrowgate-east-rise, harrowgate-training-yard, class-courses, lit-way-decision, first-hour-evidence
 - try: `cargo run --release -p sim --example camp_plan -- walk` (from the plan text); `python3 scripts/camp-plan-picture.py`
 
 ### lit-way-decision

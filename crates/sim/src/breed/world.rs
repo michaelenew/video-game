@@ -101,7 +101,7 @@ pub const WOOD_KINDS: usize = {
 /// Every kind the pool can hold: the Underfall's rows, then the Wood's. **One
 /// pool serves whichever place the fighters are in** ([`kinds_of`]): only that
 /// place's rows are candidates to wake, so only one place's creatures are
-/// live at a time and the four records are the same four.
+/// live at a time and the eight records are the same eight.
 pub const ALL: usize = KINDS + WOOD_KINDS;
 // A bit a kind in `Pool::slain`, and a kind is a byte with `NONE` over it.
 const _: () = assert!(ALL <= 64 && ALL < NONE as usize);

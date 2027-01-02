@@ -44,5 +44,5 @@ Parts of [eye-quick-picture](tool.md#eye-quick-picture) and [tend-morph-reader](
 - kind: tool
 - state: BUILT; `tests/walk.rs`, `camp.rs`, `offer.rs`
 - lives: `crates/tend/src/walk.rs`; `crates/tend/tests/walk.rs`; `crates/tend/tests/camp.rs`; [morph in play](../../world/systems/morph-in-play.md)
-- needs: morph-creature
+- needs: morph-creature, terrain-queries, critters-and-packs, brackenmaw
 - try: `./scripts/test-all.py -p tend`

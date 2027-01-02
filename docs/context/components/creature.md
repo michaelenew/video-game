@@ -80,7 +80,7 @@ Format and rules: [README](README.md). Naming traps first: **"quarry" means two 
 - kind: creature
 - state: BUILT (code map); state in play not verified
 - lives: `crates/sim/src/species/lakestilts/`; `crates/sim/src/family/`; `crates/sim/tests/lakestilts.rs`; `crates/game/src/waders.rs`; [page](../../world/creatures/lakestilts.md); [the lake scene (history)](../../world/creatures/scene-lake.md); [animal look and motion standard](../../world/playbook/animal-look-and-motion.md)
-- needs: hand-built-monsters, wader-poses
+- needs: hand-built-monsters, wader-poses, critters-and-packs, brackenmaw, aiming
 - try: `./scripts/test-all.py -p sim --only lakestilts`
 
 ### critters-and-packs

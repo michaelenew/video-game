@@ -116,7 +116,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; "the river" is named in engine/open-work.md as an OWED load saving
 - lives: `crates/game/src/river.rs`; `crates/game/src/river.wgsl`
-- needs: underfall-bowl
+- needs: underfall-bowl, land-drawn, cave-and-pit-lights
 - try: any bowl start: `./scripts/cargo.sh run --release -p game -- --novice`
 
 ### falls-drawn

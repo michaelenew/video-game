@@ -152,7 +152,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; a change to the skeleton is a model rebuild (tests/model.rs)
 - lives: `crates/view/src/skeleton.rs`; `crates/view/src/pose.rs`; `crates/view/src/ik.rs`; `crates/view/src/math.rs`; `crates/view/tests/kinematics.rs`
-- needs: 
+- needs: move-tables, world-snapshot
 - try: `cargo test -p view --test kinematics`
 
 ### clip-playing

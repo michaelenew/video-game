@@ -8,7 +8,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - kind: system
 - state: BUILT; `tests/meet.rs`, `rooms_reading.rs`, `books_online.rs`; the browser and desktop halves are checked by `./scripts/web-smoke.sh` and `./scripts/room-desktop.sh` (not run here)
 - lives: `crates/net/src/meet.rs`; `crates/net/src/mqtt.rs`; `crates/net/src/seal.rs`; `crates/net/src/browser.rs`; `crates/net/src/native.rs`; `crates/net/src/direct.rs`; `crates/net/src/loopback.rs`; [web design](../../design/web.md)
-- needs: (none)
+- needs: crowd-field, net-lobby-drop-in
 - try: `./scripts/test-all.py -p net --only meet,rooms_reading`; `./scripts/room-desktop.sh`
 
 ### net-rollback-session

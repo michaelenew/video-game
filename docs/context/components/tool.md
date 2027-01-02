@@ -96,7 +96,7 @@
 - kind: tool
 - state: BUILT; the quick form skips drawing in some steps; `--full` runs before main
 - lives: `scripts/web-smoke.sh`; `crates/web/build-game.sh`; [web design](../../design/web.md)
-- needs: setup-tools-script, one-platform-rule
+- needs: setup-tools-script (design: the script tells you to install the tools with it; scripts/web-smoke.sh)
 - try: `./scripts/web-smoke.sh`
 
 ### frame-table-tool

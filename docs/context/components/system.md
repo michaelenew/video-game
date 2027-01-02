@@ -42,9 +42,9 @@ One entry per piece, each with its own state. Format and rules: [README](README.
 - is: bred creatures in the world as eight `Live` records in the snapshot (a bit per kind that has died, their wounds, two carcasses) with the derived body and brain kept outside it as scratch rebuilt from the record; the eight awake are the eight nearest a fighter; a swarm is one record drawn as many
 - aka: World::bred, Pool, Live, the pool, the eight awake, LIVE, the 1 KiB ceiling, bred world, Pool::tend, Pool::shift, the records
 - kind: system
-- state: BUILT. About 1,008 B of its 1 KiB ceiling used; every new field in a `Live` costs bytes and a new position goes into `Pool::shift`. Trap: the header of `breed/quarry.rs` still says "one of the pool's four records" (stale, it is eight)
+- state: BUILT. About 1,008 B of its 1 KiB ceiling used; every new field in a `Live` costs bytes and a new position goes into `Pool::shift`
 - lives: `crates/sim/src/breed/world.rs`; `crates/sim/src/breed/world/`; `crates/sim/src/state/bred.rs`; `crates/sim/tests/bred_world.rs`; [generator page, in the world](../creatures/generator.md); [into the world](../../world/creatures/generator/into-the-world.md)
-- needs: creature-generator, bred-homes-ecology, world-snapshot, world-shift-rule, float-free-deterministic-rule, frame-budget-rule, bred-record-and-body-rule, bred-table, bred-moves-and-brain
+- needs: creature-generator, bred-homes-ecology, world-snapshot, world-shift-rule, float-free-deterministic-rule, frame-budget-rule, bred-record-and-body-rule, bred-table, bred-moves-and-brain, oven-baked-tuning
 - try: `./scripts/test-all.py -p sim --only bred_world`; net `ggrs_synctest`
 
 ### creature-generator

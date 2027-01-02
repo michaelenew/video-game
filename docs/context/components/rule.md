@@ -71,7 +71,7 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - kind: rule
 - state: BUILT; enforced by `feel.rs`
 - lives: `crates/sim/tests/feel.rs`; [feel log](../../design/feel-log.md)
-- needs: move-tables, frame-table-tool
+- needs: move-tables
 - try: `./scripts/test-all.py -p sim --only feel,combat`
 
 ### one-platform-rule

@@ -71,7 +71,7 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - kind: look
 - state: BUILT; the committed coat table is refreshed after home changes with `cargo run -p look --example bake_coats`. TRAP: its test compares floats exactly, and a bake from another machine can differ in the last digit and fail (main failed on this 2027-01-02, re-baked)
 - lives: `crates/look/src/brood.rs`; `crates/look/src/brood_coats.rs`; `crates/look/src/hide.rs`; [drawing page](../creatures/drawing.md)
-- needs: bred-table, bred-homes-ecology
+- needs: bred-table, bred-homes-ecology, creature-generator
 - try: `cargo run -p look --example bake_coats`
 
 ### floor-signs-telegraphs
