@@ -7,8 +7,9 @@
 //! cargo test --release -p sim --test harrow -- --nocapture
 //! ```
 
+use sim::breed::homes::HARROW_HUNT_GATE;
 use sim::class::MOVERS;
-use sim::harrow::{self, wall};
+use sim::harrow::{self, land, wall};
 use sim::search::Rng;
 use sim::{Class, Fx, Input, V3, World};
 
@@ -502,4 +503,125 @@ fn from_the_packing_camp_to_the_broken_watch_and_the_flank() {
         );
     }
     walk(&mut w, &[(-185., 35.), (-204., 44.), animal]).unwrap();
+}
+
+/// The road from the east rise to the saddle's crest, in metres, as the map
+/// has it ([`land::road`]).
+fn through_road() -> Vec<P> {
+    let mut line: Vec<P> = land::road()
+        .take_while(|&(x, _)| x > HARROW_HUNT_GATE.0 * 100 + 2000)
+        .map(|(x, z)| (f64::from(x) / 100.0, f64::from(z) / 100.0))
+        .collect();
+    line.push((f64::from(HARROW_HUNT_GATE.0), f64::from(HARROW_HUNT_GATE.1)));
+    line
+}
+
+/// **The arrival walks through the camp** (the owner, 2027-01-02: "walk past
+/// all the things they cannot yet do"): every mover, and the Recruit, walk the
+/// road end to end from the east rise to the saddle's crest, and it takes
+/// them 40 to 60 s (the plan's 43 s, `docs/design/plans/camp-before-the-hunt.md`;
+/// until then it was 17 s). No bridge, no carry: a walk.
+#[test]
+fn every_mover_and_the_recruit_walk_the_through_road_from_the_rise() {
+    let line = through_road();
+    let mut failed = Vec::new();
+    for class in MOVERS.into_iter().chain([Class::Recruit]) {
+        let mut w = world(class);
+        put(&mut w, line[0], 0.0);
+        match walk(&mut w, &line[1..]) {
+            Ok(frames) => {
+                let s = f64::from(frames) / 60.0;
+                println!("{class:?}: arrival to the crest {s:.1} s");
+                if !(40.0..=60.0).contains(&s) {
+                    failed.push(format!("{class:?}: {s:.1} s"));
+                }
+            }
+            Err(why) => failed.push(format!("{class:?}: {why}")),
+        }
+    }
+    assert!(failed.is_empty(), "{failed:#?}");
+}
+
+/// **No steeper than the roads that were there**: the rise's slope, in the
+/// steps of a metre along the road, is nowhere more than the hunt road's
+/// steepest and is well inside what a body climbs (`terrain_steepest`).
+#[test]
+fn the_road_up_the_rise_is_no_steeper_than_the_hunt_road() {
+    let w = world(Class::Recruit);
+    let line = through_road();
+    let height = |p: P| {
+        f(w.terrain()
+            .ground_under(V3::new(q(p.0), Fx::from_int(80), q(p.1))))
+    };
+    let (mut east, mut west) = (0.0f64, 0.0f64);
+    for pair in line.windows(2) {
+        let d = far(pair[0], pair[1]);
+        let steps = d.ceil() as i32;
+        let at = |i: i32| {
+            let t = f64::from(i) / f64::from(steps);
+            (
+                pair[0].0 + (pair[1].0 - pair[0].0) * t,
+                pair[0].1 + (pair[1].1 - pair[0].1) * t,
+            )
+        };
+        for i in 0..steps {
+            let slope = (height(at(i + 1)) - height(at(i))).abs() / (d / f64::from(steps));
+            if pair[0].0 > 0.0 {
+                east = east.max(slope);
+            } else {
+                west = west.max(slope);
+            }
+        }
+    }
+    let limit = f(sim::tuning::terrain_steepest());
+    println!("steepest: rise {east:.3}, rest of the road {west:.3}, a body's limit {limit:.3}");
+    assert!(
+        east <= west + 0.02,
+        "the rise {east:.3} vs the road {west:.3}"
+    );
+    assert!(east < limit * 0.8, "{east:.3} against {limit:.3}");
+}
+
+/// **A first crossing stands inside the edge, still, on the rise facing west;
+/// and the rise is no way out**: standing, nothing moves him (no slide off a
+/// slope too steep), and every mover going east over it at every button ends
+/// the frame inside the ridge ring ([`harrow::past_the_edge`]).
+#[test]
+fn the_arrival_is_inside_the_edge_and_stable_and_the_rise_is_no_way_out() {
+    let start = harrow::start::recruit_arrival_start();
+    let mut w = start.world();
+    let at = w.players[0].pos.add(w.map_origin());
+    assert_eq!(
+        (at.x.raw(), at.z.raw()),
+        (
+            q(f64::from(harrow::ARRIVAL.x) / 100.0).raw(),
+            q(f64::from(harrow::ARRIVAL.z) / 100.0).raw()
+        )
+    );
+    assert!(w.players[0].facing.x.raw() < 0, "facing west");
+    assert!(!past(&w), "inside the edge");
+    let (was, _) = feet(&w);
+    for _ in 0..600 {
+        w.advance([Input::new(0), Input::new(0)]);
+    }
+    assert!(
+        far(was, feet(&w).0) < 0.05,
+        "stands still: {was:?} to {:?}",
+        feet(&w).0
+    );
+    assert!(w.players[0].grounded);
+    for class in MOVERS {
+        let mut rng = Rng(31 + class as u64);
+        let mut w = world(class);
+        put(
+            &mut w,
+            (
+                f64::from(harrow::ARRIVAL.x) / 100.0,
+                f64::from(harrow::ARRIVAL.z) / 100.0,
+            ),
+            0.0,
+        );
+        flail(&mut w, &mut rng, 0, 900);
+        assert!(!past(&w));
+    }
 }

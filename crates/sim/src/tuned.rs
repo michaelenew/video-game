@@ -1191,7 +1191,6 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("LedgeClimbRise", 65), // ledge.climbing_up,_share_spent_rising_(%) = 65
     ("WaterSwimSpeed", 36044), // water.swimming:_moves_at_(x_walk) = 0.55
     ("CartHaulWalk", 92), // cart.a_hauler's_walk,_of_its_own_(%) = 92
-    ("FirstResetFar", 7864320), // bred_creatures.the_first_hunt's_animal_is_whole_at_once_only_when_no_hunter_is_within_this_many_metres_of_its_mark_(the_camp_is_beyond) = 120
     ("BredLeash", 3932160), // bred_creatures.a_chase_goes_no_further_than_this_from_its_home_(m) = 60
     ("ZipSpeed", 2490368), // blood_mage.zip,_hauls_her_at_(m/s) = 38
     ("HeelHold", 90), // keep.the_morph_holds_a_mood_at_least_(hiding_is_at_once) = 90

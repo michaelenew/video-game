@@ -5,7 +5,7 @@ use sim::{
     Class, Fx, Input, V3, World,
     arena::{ArenaId, cm},
     breed::world::FirstHunt,
-    harrow::{ARRIVAL, BY_FIRE, Spot, way::LIGHTS},
+    harrow::{ARRIVAL, BY_FIRE, ROAD, Spot, way::LIGHTS},
     input::{CourseWord, Travel},
 };
 
@@ -16,6 +16,14 @@ fn laid() -> World {
     assert!(w.harrow_hunt_laid());
     w
 }
+
+/// A point on the hunt road west of the bend, 34 m along it.
+const ON_THE_ROAD: Spot = Spot {
+    x: -9600,
+    z: 4200,
+    facing: 180,
+    radius: 300,
+};
 
 fn stand(w: &mut World, s: Spot) {
     let p = V3::new(cm(s.x), Fx::from_int(30), cm(s.z)).sub(w.map_origin());
@@ -28,9 +36,9 @@ fn lit(w: &World) -> Vec<V3> {
 }
 
 #[test]
-fn from_the_arrival_it_runs_west_to_the_crest_and_stops_short_of_it() {
+fn from_the_bend_it_runs_west_to_the_crest_and_stops_short_of_it() {
     let mut w = laid();
-    stand(&mut w, ARRIVAL);
+    stand(&mut w, ROAD);
     let way = lit(&w);
     let crest = w.harrow_saddle();
     assert!(way.len() >= 12, "a long run: {}", way.len());
@@ -72,14 +80,14 @@ fn from_the_fire_it_is_clipped_to_the_roads_nearest_point() {
     assert!(way.last().unwrap().sub(crest).flat_len() < Fx::from_int(14));
     // Further along the road there are fewer lights, never more.
     let mut v = w.clone();
-    stand(&mut v, ARRIVAL);
+    stand(&mut v, ON_THE_ROAD);
     assert!(lit(&v).len() < way.len());
 }
 
 #[test]
 fn walking_the_road_only_ever_takes_lights_away() {
     let mut w = laid();
-    stand(&mut w, ARRIVAL);
+    stand(&mut w, ROAD);
     let crest = w.harrow_saddle();
     let mut last = lit(&w).len();
     let mut at = w.players[0].pos;
@@ -98,7 +106,7 @@ fn walking_the_road_only_ever_takes_lights_away() {
 #[test]
 fn past_the_crest_in_a_lesson_dead_or_after_the_hunt_it_is_empty() {
     let mut w = laid();
-    stand(&mut w, ARRIVAL);
+    stand(&mut w, ROAD);
     assert!(!lit(&w).is_empty());
     let mut v = w.clone();
     v.players[0].pos = v.harrow_saddle();
@@ -154,14 +162,15 @@ fn with_the_plate_held_it_leads_back_from_the_fight_and_from_the_crest() {
         assert!(way.windows(2).all(|p| p[1].x >= p[0].x), "{x}: runs east");
         assert!(w.harrow_way_back(0) == Some(hunters));
     }
-    // Far out the pool is spent before the camp; nearer, the last light is
-    // short of the hunters, and it is on the ground.
+    // Nearer, the lights end at the bend (nothing is lit through the camp:
+    // the hunters' own marker stands there), and they are on the ground.
     let mut w = held();
-    stand(&mut w, ARRIVAL);
+    stand(&mut w, ON_THE_ROAD);
     let way = lit(&w);
     assert!(!way.is_empty());
     let last = way.last().unwrap();
-    let gap = last.sub(hunters).flat_len();
+    let bend = V3::new(cm(ROAD.x), Fx::ZERO, cm(ROAD.z)).sub(w.map_origin());
+    let gap = last.sub(bend).flat_len();
     assert!(gap < Fx::from_int(14), "{gap:?}");
     for p in &way {
         assert_eq!(
@@ -189,7 +198,7 @@ fn with_the_plate_held_it_leads_back_from_the_fight_and_from_the_crest() {
 #[test]
 fn the_way_back_is_gone_at_the_hunters_in_a_course_dead_and_in_the_other_phases() {
     let mut w = held();
-    stand(&mut w, ARRIVAL);
+    stand(&mut w, ON_THE_ROAD);
     assert!(!lit(&w).is_empty());
     let mut v = w.clone();
     let m = w.harrow_camp_hunters();
@@ -225,11 +234,65 @@ fn the_way_back_is_gone_at_the_hunters_in_a_course_dead_and_in_the_other_phases(
 #[test]
 fn out_is_lit_only_while_laid_and_back_only_while_held() {
     let mut w = laid();
-    stand(&mut w, ARRIVAL);
+    stand(&mut w, ON_THE_ROAD);
     assert!(w.harrow_way_back(0).is_none());
     let out = lit(&w);
     w.bred.first_hunt = FirstHunt::HarrowPlate;
     let back = lit(&w);
     assert!(!out.is_empty() && !back.is_empty());
     assert_ne!(out[0], back[0]);
+}
+
+/// **Nothing is lit through the camp** (the coordinator, 2027-01-02: "no lit
+/// way in the camp stretch at all"): wherever the seat stands from the east
+/// rise to the bend, out or back, every light is on the hunt road, west of the
+/// bend. The way starts at [`ROAD`].
+#[test]
+fn no_light_stands_in_the_camp_stretch() {
+    let bend = cm(ROAD.x);
+    let mut at = vec![ARRIVAL, BY_FIRE, ROAD];
+    for (x, z) in sim::harrow::land::EAST {
+        at.push(Spot {
+            x,
+            z,
+            facing: 180,
+            radius: 0,
+        });
+    }
+    for plate in [false, true] {
+        for s in &at {
+            let mut w = if plate { held() } else { laid() };
+            stand(&mut w, *s);
+            for p in lit(&w) {
+                let x = p.add(w.map_origin()).x;
+                assert!(
+                    x.raw() <= bend.raw(),
+                    "plate {plate}, from {s:?}: a light at {x:?}"
+                );
+            }
+        }
+    }
+    // Out, from the rise, it is there to follow from the bend on.
+    let mut w = laid();
+    stand(&mut w, ARRIVAL);
+    assert!(lit(&w).len() >= 12);
+}
+
+/// **A first crossing stands on the east rise; a restart, the bend**: the
+/// summit's travel puts the seat at [`ARRIVAL`] facing west, and Backspace
+/// after that (a defeat returns the same way) at [`ROAD`], so the camp is not
+/// walked twice.
+#[test]
+fn the_first_crossing_stands_on_the_rise_and_a_restart_at_the_bend() {
+    let at = |w: &World, s: Spot| {
+        let p = w.players[0].pos.add(w.map_origin());
+        (p.x.raw() - cm(s.x).raw()).abs() < 2 * 65536
+            && (p.z.raw() - cm(s.z).raw()).abs() < 3 * 65536
+    };
+    let mut w = laid();
+    assert!(at(&w, ARRIVAL), "{:?}", w.players[0].pos);
+    assert!(w.players[0].facing.x.raw() < 0, "facing west");
+    w.advance([Input::default().travelling(Travel::RESTART)]);
+    assert!(at(&w, ROAD), "{:?}", w.players[0].pos);
+    assert!(w.players[0].facing.x.raw() < 0, "facing west");
 }

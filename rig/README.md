@@ -189,3 +189,5 @@ does not draw the trail yet, so it is Look's to draw or the rig's to drop); who 
 that the Brackenmaw has limped home, when nobody saw it; the `wall:` line's measures; a windup's exact frames.
 
 **`--way none` (2027-01-02):** `python3 rig/walks.py ready --screen --way none recruit_camp recruit` runs the slot's game with `--way none` (the game's switch: no lit stakes, banner or way-back marks; the tester's picture draws none, `eye::set_way_marks`; the opening look still faces the road); the run log carries a `WAY none` record. `tell camp --tape FILE` says when a tape left the camp for the hunt and what it stopped at.
+
+**`recruit_arrival`** is the new beginning: the Recruit with the spear on the east rise as a first crossing leaves him (`start::recruit_arrival_start()`), opening looking west and down over the camp as the game's first view does (`guidance::opening_yaw`, `RISE_PITCH`: 0.22 rad down); `recruit_camp` is now the bend where a reload lands. Figures in the camp are told as figures beyond 40 m, and with what they hold within it.

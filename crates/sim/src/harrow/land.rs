@@ -91,11 +91,45 @@ pub const TO_WATER: [(i32, i32); 6] = [
     (-24700, 11650),
 ];
 
-pub fn road() -> impl Iterator<Item = (i32, i32)> {
-    BED.iter()
+/// **The through road** (the owner, 2027-01-02: "walk past all the things they
+/// cannot yet do"; `docs/design/plans/camp-before-the-hunt.md`), from the east
+/// rise where a first crossing arrives, west along the south side of the
+/// Span's site (its deck will stand at z -24 to -28 over x -4 to 51, so the
+/// road keeps 4.5 m off it and nothing is built north of it here), past the
+/// yard's north-west corner and open mouth, north of the fire, through the
+/// tents by the veterans' marks, and onto the camp road at [`SPUR`]'s foot.
+/// It is land, not boxes: a packed-earth surface and ruts laid on the ground
+/// as it is ([`surface`]), with no bed cut under it ([`BED`]).
+pub const EAST: [(i32, i32); 8] = [
+    (8600, -1700),
+    (5100, -1950),
+    (-400, -1950),
+    (-3200, -1950),
+    (-3300, -200),
+    (-4600, -700),
+    (-5700, -800),
+    (-6200, -800),
+];
+
+/// The camp road's spur north to the gate: a drawn branch, not walked from
+/// the arrival.
+pub const SPUR: [(i32, i32); 2] = [(-6200, -4400), (-6200, -800)];
+
+/// **The hunt road**: the camp road's bend and the road west to the saddle
+/// and the water. The lit way runs along it and nowhere else
+/// ([`super::way`]): no stake stands in the camp.
+pub fn hunt_road() -> impl Iterator<Item = (i32, i32)> {
+    BED[1..]
+        .iter()
         .map(|&(x, z, ..)| (x, z))
         .chain(TO_SADDLE)
         .chain(TO_WATER)
+}
+
+/// **The road, whole**: from the east rise through the camp to the bend, and
+/// on to the saddle. What the ruts and the surface follow.
+pub fn road() -> impl Iterator<Item = (i32, i32)> {
+    EAST.into_iter().chain(hunt_road())
 }
 
 /// Walkable land outside the yard. The camp and wheel tracks are packed
@@ -107,13 +141,19 @@ pub(crate) fn surface(at: crate::math::V3) -> crate::arena::Material {
     if (cm(LEVEL.0)..=cm(LEVEL.2)).contains(&at.x) && (cm(LEVEL.1)..=cm(LEVEL.3)).contains(&at.z) {
         return Material::Ground;
     }
-    let mut points = road().map(|(x, z)| V3::new(cm(x), Fx::ZERO, cm(z)));
-    let mut last = points.next().expect("the cart road starts at the gate");
-    for next in points {
-        if flat_segment_gap(at, last, next) < crate::valley::land::PATH_HALF {
-            return Material::Ground;
+    let near = |line: &mut dyn Iterator<Item = (i32, i32)>| {
+        let mut points = line.map(|(x, z)| V3::new(cm(x), Fx::ZERO, cm(z)));
+        let mut last = points.next().expect("a road has a start");
+        for next in points {
+            if flat_segment_gap(at, last, next) < crate::valley::land::PATH_HALF {
+                return true;
+            }
+            last = next;
         }
-        last = next;
+        false
+    };
+    if near(&mut road()) || near(&mut SPUR.into_iter()) {
+        return Material::Ground;
     }
     Material::Grass
 }

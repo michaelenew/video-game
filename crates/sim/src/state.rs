@@ -2438,7 +2438,7 @@ impl World {
             // presses Backspace in the field returns to the camp road instead.
             // Course restarts are consumed earlier by hear_the_yard.
             if self.harrow_hunt_laid() && self.standing_course().is_none() {
-                again.stand_harrowgate(classes);
+                again.stand_harrowgate(classes, crate::harrow::ROAD);
                 again.begin_harrow_hunt();
                 again.bred.first_hunt = self.bred.first_hunt;
             }
@@ -2866,7 +2866,7 @@ impl World {
                         || (self.players[0].kit.is_graduated()
                             && crate::class::MOVERS.contains(&classes[0])))
                 {
-                    world.stand_harrowgate(classes);
+                    world.stand_harrowgate(classes, crate::harrow::ARRIVAL);
                     world = world.with_kit_of(self);
                     world.begin_harrow_hunt();
                 }
@@ -3220,11 +3220,29 @@ impl World {
         }
     }
 
+    /// **A defeat is a full reset of the first hunt**, if nobody else is still
+    /// in it: the seat `i` has just been stood up away from the animal, and if
+    /// no other seat on its feet is within the hunt's ground the animal is made
+    /// whole ([`breed::world::Pool::first_quarry_whole_if_left`]).
+    fn the_hunt_after_a_defeat(&mut self, i: usize) {
+        let mut seats = [V3::ZERO; MAX_PLAYERS];
+        let mut n = 0;
+        for s in (0..(self.seats as usize).clamp(1, MAX_PLAYERS)).filter(|&s| s != i) {
+            if self.players[s].health > 0 {
+                seats[n] = self.players[s].pos;
+                n += 1;
+            }
+        }
+        let origin = self.map_origin();
+        self.bred.first_quarry_whole_if_left(&seats[..n], origin);
+    }
+
     fn stand_back(&mut self, i: usize, place: &crate::valley::Place) {
         // A failed hunt returns this hunter to the road they came in on.
         // Leave other seats and the living quarry to the ordinary world rules.
         if self.harrow_hunt_laid() && self.standing_course().is_none() {
-            self.stand_on_camp_road(i, self.players[i].class);
+            self.stand_on_camp_road(i, self.players[i].class, crate::harrow::ROAD);
+            self.the_hunt_after_a_defeat(i);
             return;
         }
         let here = self.terrain();
@@ -3271,6 +3289,7 @@ impl World {
         if let Mechanic::Shadow(_) = p.mechanic {
             p.mechanic = Mechanic::Shadow(class::Shadow::attending(p.pos, p.facing));
         }
+        self.the_hunt_after_a_defeat(i);
     }
 
     /// **Is a creature here to strike or be struck?** A monster or a pack,

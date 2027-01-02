@@ -37,6 +37,10 @@ pub struct Camp {
 
 /// The mark that is not a hunter's: by the fire, hurt (`Camp::hurt_by_fire`).
 const BY_THE_FIRE: u8 = 6;
+/// The mark on the east rise, where a first crossing stands (`Camp::at_the_rise`):
+/// a tool's start, never a save's. Every other mark and a save stand at the
+/// bend ([`crate::harrow::ROAD`]), so a reload does not walk the camp again.
+const AT_THE_RISE: u8 = 7;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Origin {
@@ -137,6 +141,13 @@ impl Camp {
     /// past the five hunters'.
     pub(crate) fn hurt_by_fire(mut self) -> Camp {
         self.mark = BY_THE_FIRE;
+        self
+    }
+
+    /// **On the east rise, as a first crossing leaves the seat**: a tool's start
+    /// (the camp's opening look), never a save's. The mark past the fire's.
+    pub(crate) fn at_the_rise(mut self) -> Camp {
+        self.mark = AT_THE_RISE;
         self
     }
 
@@ -242,7 +253,14 @@ impl Camp {
 
     pub(super) fn world(self, start: &Start) -> World {
         let mut w = World::versus_in(start.classes, ArenaId::YARD).seated(1);
-        w.stand_harrowgate(start.classes);
+        // The bend, so a reload does not walk the camp again; only a tool's
+        // start stands on the rise.
+        let spot = if self.mark == AT_THE_RISE {
+            crate::harrow::ARRIVAL
+        } else {
+            crate::harrow::ROAD
+        };
+        w.stand_harrowgate(start.classes, spot);
         // A Recruit's kit comes back as saved; a graduate's is its mark.
         w.players[0].kit = if start.classes[0] != Class::Recruit {
             Carry::GRADUATED
@@ -379,7 +397,7 @@ impl Camp {
             None => {}
             Some(f) => {
                 let n: u8 = f.strip_prefix("at")?.parse().ok()?;
-                camp.mark = (1..=BY_THE_FIRE).contains(&n).then_some(n)?;
+                camp.mark = (1..=AT_THE_RISE).contains(&n).then_some(n)?;
             }
         }
         camp.companion()?;

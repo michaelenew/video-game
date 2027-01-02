@@ -3173,7 +3173,10 @@ impl Look {
             // `Zones::start_pitch`. **`--underfall` starts looking out** over
             // the basin instead ([`UNDERFALL_PITCH`]).
             pitch: env_f32("SHOT_PITCH").unwrap_or(if underfall || harrow {
-                UNDERFALL_PITCH
+                match harrow.then(|| practice_at_camp(opts)).flatten() {
+                    Some(start) => camp::guidance::opening_pitch(&start.world(), UNDERFALL_PITCH),
+                    None => UNDERFALL_PITCH,
+                }
             } else {
                 view::camera::Zones::tuned().start_pitch()
             }),
@@ -9758,8 +9761,9 @@ fn tick_sim(
                 camp::guidance::graduation_yaw(sim.prev.arena, &sim.cur, sim.playing.is_some())
             {
                 look.yaw = yaw;
-                // The shallow opening pitch leaves distant landmarks in view.
-                look.pitch = UNDERFALL_PITCH;
+                // The shallow opening pitch leaves distant landmarks in view;
+                // on the east rise it looks down over the camp.
+                look.pitch = camp::guidance::opening_pitch(&sim.cur, UNDERFALL_PITCH);
             }
             // The summit's dialogue and salvage belong to that map only.
             // Once its queued arena travel lands, let the Harrowgate scene

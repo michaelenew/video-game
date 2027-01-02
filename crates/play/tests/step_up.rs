@@ -41,14 +41,22 @@ fn the_top_start_hears_the_captain_out_and_leaves_as_a_recruit() {
     assert_eq!(s.world().players[0].class, sim::Class::Recruit);
     assert!(s.world().harrow_hunt_laid());
     assert!(s.world().standing_course().is_none());
+    // The first crossing stands on the east rise, far from the camp's
+    // people: what follows is the camp itself, from the bend where the hunt
+    // road begins (`start recruit_camp`).
+    let rise = s.run("obs");
+    assert!(
+        !rise.contains("loot ") && !rise.contains("wreck the"),
+        "the wreck is two days behind: {rise}"
+    );
+    let mut s = Session::new();
+    s.run("start recruit_camp");
+    // The bend's opening look is along the lit way; the camp's people are told when the look
+    // comes round to them.
     s.run("look 316 0");
     s.run("step 20");
     let sight = s.run("obs");
     assert!(sight.contains("The camp's Champion stands"), "{sight}");
-    assert!(
-        !sight.contains("loot ") && !sight.contains("wreck the"),
-        "the wreck is two days behind: {sight}"
-    );
     // The teacher has nothing for a Recruit.
     assert!(!sight.contains("Training teacher"), "{sight}");
     let walk = s.run("go -27.5 -8.5 30s");

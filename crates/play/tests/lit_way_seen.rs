@@ -76,3 +76,21 @@ fn with_the_plate_held_the_way_back_ends_in_a_banner_over_the_hunters() {
         "{text}"
     );
 }
+
+#[test]
+fn the_east_arrival_opens_looking_down_over_the_camp_as_the_game_does() {
+    let mut s = Session::new();
+    s.set_screen(true);
+    s.set_picture(true);
+    s.set_scene_words(true);
+    let text = s.run("start recruit_arrival recruit");
+    // West, 0.22 rad (12.6 degrees) down, as `guidance::opening_yaw` and `RISE_PITCH`.
+    assert!(text.contains("look 177/-13"), "{text}");
+    // The camp's figures are in the first view, far enough to be figures, not props.
+    assert!(text.contains("the captain, who teaches"), "{text}");
+    assert!(
+        text.contains("a hunter in a cloak and scarf standing still"),
+        "{text}"
+    );
+    assert!(!text.contains("a long bright sword"), "{text}");
+}

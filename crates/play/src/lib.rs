@@ -883,6 +883,7 @@ impl Session {
                     args.first(),
                     Some(
                         &("recruit_camp"
+                            | "recruit_arrival"
                             | "recruit_plate"
                             | "recruit_hunt"
                             | "recruit_hunt_half"
@@ -1030,7 +1031,11 @@ impl Session {
             "the Recruit at the roadside hunter".to_string()
         } else if matches!(
             scn,
-            "recruit_camp" | "recruit_hunt_bare" | "recruit_hunter" | "recruit_plate"
+            "recruit_camp"
+                | "recruit_arrival"
+                | "recruit_hunt_bare"
+                | "recruit_hunter"
+                | "recruit_plate"
         ) {
             // The Recruit in Harrowgate as the summit leaves it, or on a camp
             // hunter's mark with the plate (`sim::harrow::start`). Since the
@@ -1060,6 +1065,8 @@ impl Session {
                 }
             } else if plate {
                 sim::harrow::start::recruit_with_plate_start(Class::Champion)
+            } else if scn == "recruit_arrival" {
+                sim::harrow::start::recruit_arrival_start()
             } else if scn == "recruit_hunt_bare" {
                 sim::harrow::start::recruit_camp_start_bare()
             } else {
@@ -1068,6 +1075,7 @@ impl Session {
             match scn {
                 "recruit_hunter" => "the Recruit at the hunter with the plate",
                 "recruit_plate" => "the Recruit with the plate, on the herd's ground",
+                "recruit_arrival" => "the Recruit on the east rise, a first crossing's arrival",
                 "recruit_hunt_bare" => "the Recruit at the roadside hunter, bare-handed",
                 _ => "the Recruit in camp",
             }
@@ -1783,6 +1791,24 @@ impl Session {
     }
 
     fn face_arrival(&mut self) {
+        // On the east rise the game's first view looks down over the camp
+        // (`game::camp::guidance::opening_yaw` and `RISE_PITCH`, a copy): toward the
+        // camp's middle (map -10 m, -12 m), 0.22 rad down.
+        let at = self.w.players[0].pos.add(self.w.map_origin());
+        if sim::harrow::is(self.w.arena) && self.w.harrow_hunt_laid() && at.x > sim::arena::cm(5200)
+        {
+            let (dx, dz) = (
+                -10.0 - at.x.to_f32_for_render(),
+                -12.0 - at.z.to_f32_for_render(),
+            );
+            let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
+            let len = dx.hypot(dz).max(0.01);
+            let facing = V3::new(f(dx / len), Fx::ZERO, f(dz / len));
+            self.aim = (sim::math::atan2_turns(facing.z, facing.x).raw() & 0xFFFF) as u16;
+            self.pitch = (-0.22_f32 / std::f32::consts::TAU * 65536.0).round() as i16;
+            self.want = (self.aim, self.pitch);
+            return;
+        }
         let facing = if let Some(way) = self.way_facing() {
             way
         } else if self.w.harrow_hunt_laid() && self.w.standing_course().is_none() {

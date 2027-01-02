@@ -81,28 +81,44 @@ fn walk(w: &mut World, line: &[P]) -> Result<u32, String> {
     Ok(frame)
 }
 
-/// The proposed through road, east to west, metres. Its first point is the
-/// proposed arrival; the last is the saddle's crest.
-const THROUGH: [(&str, P); 12] = [
-    ("arrival", (72.0, -20.0)),
-    ("Span's east end", (51.0, -19.5)),
-    ("Span's west end", (-4.0, -19.5)),
-    ("yard's north-west corner", (-32.0, -19.5)),
-    ("yard's mouth (teacher, board)", (-33.0, -2.0)),
-    ("north of the fire", (-46.0, -7.0)),
-    ("by the veterans", (-57.0, -8.0)),
-    ("camp road", (-62.0, -8.0)),
-    ("road's bend", (-62.0, 24.0)),
-    ("(-96,42)", (-96.0, 42.0)),
-    ("(-130,52)", (-130.0, 52.0)),
-    ("crest", (-177.0, 58.0)),
-];
-
 fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("dump") => dump(),
         Some("walk") => measure(),
-        _ => eprintln!("camp_plan dump | walk"),
+        Some("grid") => grid(),
+        Some("line") => {
+            // The Start lines the camp's pictures are taken from (`--camp-save`).
+            println!(
+                "arrival {}",
+                harrow::start::recruit_arrival_start().to_line()
+            );
+            println!("bend    {}", harrow::start::recruit_camp_start().to_line());
+        }
+        _ => eprintln!("camp_plan dump | walk | line | grid x0 x1 z0 z1 step"),
+    }
+}
+
+/// The ground's height in metres over a rectangle of the map: `grid x0 x1 z0 z1 step`.
+fn grid() {
+    let a: Vec<f64> = std::env::args()
+        .skip(2)
+        .filter_map(|v| v.parse().ok())
+        .collect();
+    let [x0, x1, z0, z1, step] = a[..] else {
+        return eprintln!("grid x0 x1 z0 z1 step");
+    };
+    let w = World::yard([Class::Recruit], 0);
+    let mut z = z0;
+    while z <= z1 {
+        let mut row = format!("{z:6.0} |");
+        let mut x = x0;
+        while x <= x1 {
+            let p = V3::new(q(x), Fx::from_int(80), q(z));
+            row.push_str(&format!("{:5.1}", f(w.terrain().ground_under(p))));
+            x += step;
+        }
+        println!("{row}");
+        z += step;
     }
 }
 
@@ -111,24 +127,29 @@ fn measure() {
     for c in w.critters.iter_mut() {
         *c = sim::critter::Critter::EMPTY;
     }
-    put(&mut w, THROUGH[0].1);
-    println!(
-        "ground at the proposed arrival: y = {:.2}",
-        f(w.players[0].pos.y)
-    );
-    let mut total = 0;
-    let mut metres = 0.0;
-    for pair in THROUGH.windows(2) {
+    // The road as the map has it (`harrow::land::road`), from the arrival.
+    // ... as far as the saddle's crest, where the lit way ends.
+    let crest = sim::breed::homes::HARROW_HUNT_GATE;
+    let mut line: Vec<P> = land::road()
+        .take_while(|&(x, _)| x as f64 / 100.0 > crest.0 as f64 + 20.0)
+        .map(|(x, z)| (x as f64 / 100.0, z as f64 / 100.0))
+        .collect();
+    line.push((crest.0 as f64, crest.1 as f64));
+    put(&mut w, line[0]);
+    println!("ground at the arrival: y = {:.2}", f(w.players[0].pos.y));
+    let (mut total, mut metres) = (0, 0.0);
+    for pair in line.windows(2) {
         let (from, to) = (pair[0], pair[1]);
-        let frames =
-            walk(&mut w, &[to.1]).unwrap_or_else(|e| panic!("{} -> {}: {e}", from.0, to.0));
-        let d = far(from.1, to.1);
+        let frames = walk(&mut w, &[to]).unwrap_or_else(|e| panic!("{from:?} -> {to:?}: {e}"));
+        let d = far(from, to);
         total += frames;
         metres += d;
         println!(
-            "{:>30} -> {:<30} {:6.1} m {:5.1} s  (so far {:6.1} m {:5.1} s) ground {:.1} m",
+            "({:7.1},{:6.1}) -> ({:7.1},{:6.1}) {:6.1} m {:5.1} s  (so far {:6.1} m {:5.1} s) ground {:.1} m",
             from.0,
+            from.1,
             to.0,
+            to.1,
             d,
             frames as f64 / 60.0,
             metres,
@@ -141,10 +162,7 @@ fn measure() {
     for c in v.critters.iter_mut() {
         *c = sim::critter::Critter::EMPTY;
     }
-    let now = (
-        harrow::ARRIVAL.x as f64 / 100.0,
-        harrow::ARRIVAL.z as f64 / 100.0,
-    );
+    let now = (harrow::ROAD.x as f64 / 100.0, harrow::ROAD.z as f64 / 100.0);
     put(&mut v, now);
     let frames =
         walk(&mut v, &[(-96.0, 42.0), (-130.0, 52.0), (-177.0, 58.0)]).expect("today's road");
@@ -322,6 +340,7 @@ fn dump() {
     o.push_str(&format!(
         "\"arrival\": {}, \"teacher\": {}, \"by_fire\": {}, \"watch\": {},\n\"quarry\": [{hx},{hz}], \"crest\": [{gx},{gz}],\n\"level\": [{},{},{},{}]\n}}\n",
         spot(harrow::ARRIVAL),
+        // (the bend, for the picture)
         spot(harrow::TEACHER),
         spot(harrow::BY_FIRE),
         spot(harrow::proof::WATCH),

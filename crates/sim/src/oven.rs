@@ -1922,7 +1922,6 @@ scalars! {
     FirstChargeFrom, "Bred creatures", "The first hunt's quarry begins its charge at anybody this far off or nearer (m)", Fixed, fx(2,1), fx(40,1);
     FirstRouseShare,  "Bred creatures", "The first hunt's animal, spent, rouses when it has lost this share of its health in one rest", Fixed, fx(5,100), fx(100,100);
     FirstMendHp,      "Bred creatures", "The first hunt's animal, left alive by every hunter (none near its mark), regains this much health a second", Int, 0, 100;
-    FirstResetFar,    "Bred creatures", "The first hunt's animal is whole at once only when no hunter is within this many metres of its mark (the camp is beyond)", Fixed, fx(10,1), fx(400,1);
     FirstTailDamage,  "Bred creatures", "The first hunt's quarry's tail sweep: what it deals to one it strikes", Int, 0, 2000;
     FirstStompDamage, "Bred creatures", "The first hunt's quarry's stomp: what it deals to one it strikes", Int, 0, 2000;
     FirstChargeTrack, "Bred creatures", "The first hunt's charge follows the fighter through this share of its warning, then its lane is fixed", Fixed, fx(0,1), fx(1,1);

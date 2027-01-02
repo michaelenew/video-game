@@ -294,6 +294,8 @@ const VETERANS: [Skin; 5] = [
         [0.56, 0.52, 0.56],
     ),
 ];
+/// Within this, metres, what a veteran holds is told.
+const NEAR_FIGURE: f32 = 40.0;
 const LESSON_RING: Skin = (
     "a blue ring floating over the captain's board: a lesson to take there",
     [0.43, 0.88, 1.0],
@@ -328,12 +330,29 @@ fn camp(b: &mut Brush, w: &World) {
     // The captain, at his board beside the teacher's spot.
     let t = sim::harrow::TEACHER;
     let board = on(t.x - 120, t.z);
-    b.column(board, r, Fx::ZERO, tall, CAPTAIN);
+    // What is held in a hand is told only near: at a hundred metres a figure is a
+    // figure (the game draws the props; a 0.3 m sword is not seen from there).
+    let here = w.players[me].pos;
+    let near = |at: V3| at.sub(here).flat_len().to_f32_for_render() <= NEAR_FIGURE;
+    let captain = if near(board) {
+        CAPTAIN
+    } else {
+        (
+            "a figure in a coat standing at a board: the captain, who teaches",
+            CAPTAIN.1,
+        )
+    };
+    b.column(board, r, Fx::ZERO, tall, captain);
     for (h, skin) in sim::harrow::camp::HUNTERS.iter().zip(VETERANS) {
-        b.column(on(h.body.0, h.body.1), r, Fx::ZERO, tall, skin);
+        let at = on(h.body.0, h.body.1);
+        let skin = if near(at) {
+            skin
+        } else {
+            ("a hunter in a cloak and scarf standing still", skin.1)
+        };
+        b.column(at, r, Fx::ZERO, tall, skin);
     }
     let above = |at: V3, up: f32| at.add(V3::new(Fx::ZERO, fx(up), Fx::ZERO));
-    let here = w.players[me].pos;
     // The hunt's own markers are scaled by distance in the game; the size
     // here is the same: 0.75 + 0.028 per metre beyond eight, lifted 0.1 a metre.
     let mark = |b: &mut Brush, at: V3, height: f32, big: f32, skin: Skin| {
