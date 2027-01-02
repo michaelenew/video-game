@@ -1,0 +1,62 @@
+REPORT
+
+1. What I did, in order
+   frame 0: started recruit_arrival as the Recruit. I stood on the east rise at 86,-17. The picture was a green slope with a path and a grey cliff. Help, obs and kit showed a guard's spear and buttons lmb, dodge, jump and crouch.
+   frame 22-1051: `go captain` failed (no ids for the camp people), so I gave coordinates. `go -30 -16` brought me to the camp. The camp has a captain at a board and 5 veteran hunters (a Shadow Reaver, a Champion, an Elementalist, a Blood mage and a Dual mage).
+   frame 1613-2071: walked up to the hunters and swung the spear at the Champion and at the air. Nothing happened. I could not tell which figure was which.
+   frame 2636-9723: long walks north-east, then west, into water and up cliffs. Jump+w climbed a little, then I hit a wall. `climb` said the jump reach was exceeded.
+   frame 14774-16418: back at the start, I tried `hop` (hopped 7 m, missed its aim) and a long w+jump up the slope. It ended against a wall.
+   frame 19678-20925: walked west. A herd of four-legged creatures (b65-b68) appeared. One big one had a gold diamond over it.
+   frame 21135: first hit on b67, 10 damage. A violet lane on the ground appeared, then turned red. That was b65's charge.
+   frame 21719: killed b67 with the spear.
+   frame 21745-25951: fought the big one (b65) for about 70 seconds of game time. Its moves: a violet lane that turns red (a charge), a violet disc with a raised forefoot (a stomp), and a violet fan behind it (a tail sweep). After each move it hangs its head with the frill down, and that is when I hit it. Roughly 8 damage per thrust, 15 per stab.
+   frame 22743: first damage taken. A stomp lifted me off my feet and my bar fell to about 0.8.
+   frame 24309: a charge hit me and my bar fell to about 0.4.
+   frame 25285: a tail sweep took me to about 0.2.
+   frame 25951: killed b65. It dropped a quarry plate.
+   frame 25958: picked up the plate ("Take it to one of the hunters in camp").
+   frame 27340: at the camp Champion, "X Hand over" was offered. I pressed `take`. "You become the Champion." The Novice's spear is gone and my bar refilled. New buttons: lmb Sword, mmb Hammer, rmb Spear, dodge, jump.
+   frame 27797-28727: the teacher at -27,-8 offered a practice course of hanging targets (c0-c4). I jumped and swung upward. I killed targets at 27985, 28296, 28413 and 28563. The last one (c4) was very high and I missed it many times. Holding lmb while running broke targets (frames 30329-30389 and 35495-35695).
+   frame 30048: mmb Hammer slam kicks up rocks.
+   frame 30612: jump+lmb gives a "rising cut". In the air the button text read "2nd hit".
+   frame 30638: `take previous` returned me to camp. I tried `take` at the other hunters and got "no_loot".
+   frame 32571-33355: with the sword and hammer I killed the last two small herd members, b68 (frame 32946) and b66 (frame 33355). Each took 3-4 hits and I took no damage.
+   frame 35294: at the captain, `take` started the same sword course again. I cleared most targets by running, then waited until 36102 (10:01).
+
+2. The moments
+   Arrival: I expected a quiet start with a signpost. The first frames were a green slope and a cliff. The screen only said "view: nothing" and listed big grey masses. I was alone, and the camp people appeared as a listed figure 114 m away. Frame 0.
+   First sight: the captain at a board, 5 veteran hunters with different gear (sword and post, red orb, stone/flame/wind ring, shadow body, book and orbs), frame 1051. The herd with the gold diamond over the big animal, frame 20925.
+   First fight: b67 at frame 21135. I expected a quick fight. The small ones ran and circled instead of attacking. The big one (b65) telegraphed attacks with coloured floor marks and took about 70 seconds to kill.
+   First death: did not die. My bar fell to about a fifth at frame 25285.
+
+3. Where I was lost, bored or stuck
+   frame 0-1613: `go captain` and `do approach captain` both said no such target. The camp people have no ids, so I had to walk by coordinates and guess who was who. Frame 1897-2071: my swings at the Champion hit nothing and the game gave no feedback. I never found out if that was meant to work.
+   frame 2636-16418: I spent a lot of time walking and climbing cliffs with no goal. I did not know the game wanted me to fight the herd and bring back a plate until frame 25958.
+   frame 21743 onward: the big creature's health dropped very slowly. Most cycles were about 8 to 15 damage a cycle, so it took about 25 cycles.
+   frame 27985-36102: the practice target c4 (high on a pillar) I could not hit. I tried jump+lmb, pitch changes, climbing a block and moving closer. It is not clear how high a jump plus rising cut can reach.
+   `look at <id>` often pitched the view down or up (pitch -66 at frame 1897, 58 at 27965), which made my swings miss.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36102: at 17.6,-4.5 in the sword course, with c4 still unbroken. It was nothing left I wanted to do. I had passed the 10:00 minimum and I was stuck on c4.
+   I still wanted to break c4, try the second lesson type at the captain (the second `take` gave the same sword course), and look for the other hunters' classes. Nothing in the game stopped me except that I could not reach c4.
+
+4. I wish I could ...
+   - target the camp hunters and the captain by id or name (`go captain`, `look at captain`) and not by coordinates.
+   - see a clear prompt on arrival about what to do (fight the herd, take the plate to a hunter).
+   - see a health number or a finer bar on a large creature. "About four tenths" stays the same for many hits.
+   - heal during a fight. The Novice has no salves at the start.
+   - know the jump and reach limits before I spent time on the practice target c4.
+   - get a text hint which hunter gives which class.
+   - find out what the second `take` at the captain's board was meant to teach.
+
+5. It would be cool if ...
+   - the floor marks (violet lane, disc, fan, red when it lands) were the guide for fighting, and the text said so early. They were readable and I started dodging them on frames 21993-25757.
+   - the camp hunters reacted to my spear or to a plate when I got near.
+   - becoming the Champion changed something visible, like the model or colour. The blue figure looked the same.
+   - the sword course had a visible path to the last target.
+
+6. Would I go on?
+   Yes, for the herd fight. Reading the telegraphs and then hitting the exposed window worked, and the wins at 21719 and 25951 felt earned. The Champion kit (the hammer and the sword run) made the last two kills easy. I would not go on with the early wandering or the unreachable target, which wasted many minutes.
+
+7. Answers at pauses
+   The game did not ask any question at a pause.

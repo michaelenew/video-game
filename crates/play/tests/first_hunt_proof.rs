@@ -298,7 +298,7 @@ fn a_recruit_felled_in_the_hunt_is_told_why_and_looks_back_down_the_road() {
     assert!(w.players[0].kit.weapon().is_some());
     assert_eq!(w.bred.first_hunt, FirstHunt::HarrowLaid);
     let me = w.players[0].pos.add(w.map_origin());
-    let road = sim::harrow::ARRIVAL;
+    let road = sim::harrow::ROAD;
     let gap = V3::new(cm(road.x), me.y, cm(road.z)).sub(me).flat_len();
     assert!(gap < Fx::from_int(8), "on the road: {gap:?}");
     let obs = s.run("step 5; obs");

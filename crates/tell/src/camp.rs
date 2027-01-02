@@ -30,17 +30,18 @@ struct Thing {
     first: Option<u32>,
     swings: u32,
     last_swing: u32,
+    closest: f32,
 }
 
 pub fn tell_camp(tape: &Tape) -> Result<String, String> {
     let start = tape.world()?;
     let mut books = Ledger::for_tape(tape, &start, false);
     let mut things: Vec<Thing> = Vec::new();
-    let mut left: Option<u32> = None;
     let mut began: Option<u32> = None;
-    let mut away_frames = 0u32;
     let mut herd: Option<u32> = None;
     let mut closest = f32::MAX;
+    let mut first_in: Option<u32> = None;
+    let mut in_frames = 0u32;
     let end = tape.play(
         &mut books,
         |_, inputs: [Input; sim::state::MAX_PLAYERS], after: &World| {
@@ -79,25 +80,24 @@ pub fn tell_camp(tape: &Tape) -> Result<String, String> {
                     herd = Some(after.frame);
                 }
             }
-            if left.is_some() {
-                return;
-            }
             let me = after.players[0].pos;
-            let mid = sim::harrow::camp::HUNTERS[sim::harrow::camp::HUNTERS.len() / 2].mark;
-            let mid = V3::new(sim::arena::cm(mid.x), Fx::ZERO, sim::arena::cm(mid.z))
-                .sub(after.map_origin());
-            if flat(me, mid) > OUT {
-                away_frames += 1;
-                // Out for a second and a half: left the camp.
-                if away_frames > 90 {
-                    left = Some(after.frame);
+            if herd.is_none() {
+                let mid = sim::harrow::camp::HUNTERS[sim::harrow::camp::HUNTERS.len() / 2].mark;
+                let mid = V3::new(sim::arena::cm(mid.x), Fx::ZERO, sim::arena::cm(mid.z))
+                    .sub(after.map_origin());
+                if flat(me, mid) <= OUT {
+                    first_in.get_or_insert(after.frame);
+                    in_frames += 1;
                 }
+            }
+            if herd.is_some() {
                 return;
             }
-            away_frames = 0;
             let swing = inputs[0].bits & Input::LEFT != 0;
             for t in &mut things {
-                if flat(me, t.at) <= NEAR {
+                let gap = flat(me.add(after.map_origin()), t.at);
+                t.closest = t.closest.min(gap);
+                if gap <= NEAR {
                     t.frames += 1;
                     t.first.get_or_insert(after.frame);
                     if swing && after.frame > t.last_swing + 20 {
@@ -111,15 +111,6 @@ pub fn tell_camp(tape: &Tape) -> Result<String, String> {
     let _ = end;
     let began = began.unwrap_or(0);
     let mut out = String::new();
-    match left {
-        Some(f) => writeln!(
-            out,
-            "left the camp (more than {OUT:.0} m from the middle hunter for 1.5 s) {:.0} s after the walk began at frame {began}",
-            (f - 90 - began) as f32 / 60.0
-        ),
-        None => writeln!(out, "never left the camp for the hunt in this tape"),
-    }
-    .unwrap();
     match herd {
         Some(f) => writeln!(
             out,
@@ -130,6 +121,16 @@ pub fn tell_camp(tape: &Tape) -> Result<String, String> {
             out,
             "never came within 90 m of the herd's mark (closest {closest:.0} m)"
         ),
+    }
+    .unwrap();
+    match first_in {
+        Some(f) => writeln!(
+            out,
+            "in the camp (within {OUT:.0} m of the middle hunter): first at {:.0} s, {:.0} s in all before the herd's mark came within 90 m of it",
+            f.saturating_sub(began) as f32 / 60.0,
+            in_frames as f32 / 60.0
+        ),
+        None => writeln!(out, "never within {OUT:.0} m of the middle hunter before the herd's mark came within 90 m"),
     }
     .unwrap();
     let mut any = false;
@@ -149,7 +150,10 @@ pub fn tell_camp(tape: &Tape) -> Result<String, String> {
         }
     }
     if !any {
-        out.push_str("  it came within 6 m of none of the camp's people\n");
+        out.push_str("  it came within 6 m of none of the camp's people; closest to each:\n");
+        for t in &things {
+            writeln!(out, "    {:.0} m from {}", t.closest, t.name).unwrap();
+        }
     }
     Ok(out)
 }
@@ -163,6 +167,7 @@ impl Thing {
             first: None,
             swings: 0,
             last_swing: 0,
+            closest: f32::MAX,
         }
     }
 }

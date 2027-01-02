@@ -1,0 +1,67 @@
+REPORT
+
+1. What I did, in order
+   frame 0: `help`, then `start recruit_arrival recruit`. The first screen showed only green ground and a tan path. The view listed a captain who teaches, 114 m away, and a hunter in a cloak.
+   frame 22: `look round` showed a grassy rise, a distant camp and a tall grey cliff wall.
+   frame 226: walked toward the camp along the path. The game printed "footfalls on earth, at you" at this frame and again many times later, though nothing visible was walking at me.
+   frame 960: reached the camp edge. The captain was 19 m away. I never got next to him, though I tried from many sides between frames 1350 and 11817. Low walls and a fence kept getting between us. His bearing and distance did not match my own position after each move. I could not give him a command, because `go captain` is refused as an unknown target.
+   frame 2372: the camp's Elementalist appeared in the text as "d27 L4 @-53.5,1.0".
+   frame 2560: found the five class trainers: Champion, Shadow Reaver, Elementalist, Blood mage and Dual mage. I stood 2 m from the Elementalist at frame 2607 and nothing happened.
+   frame 2738 to 2808: walked to the sword-holding Champion and swung the spear (lmb). It shows a whoosh and the "following through" state. `take` and `use` did nothing useful here, because I had no salve and no loot nearby.
+   frame 3366: walked north to (0,60), then on to the ridge at frame 6966.
+   frame 7026: looked up and saw five orange dots on a far ridge. I assumed they were creatures. I did not confirm that then.
+   frames 10626 to 13472: walked back to camp and around a wall lane.
+   frame 11817: `hop run 1s` rose 4.0 m but did not clear the wall.
+   frame 13194: got the "cannot" wake (jump explanation), which I found confusing.
+   frames 14497 to 20090: went west, crossed a shallow pond with `swim`, and then walked into a steep slope. At frame 14655 I saw a four-legged creature, b65, 120 m ahead, but could not `go b65` afterwards because it was no longer on screen.
+   frames 20090 to 20990: `raw w+jump` up a steep slope gained only about 4.5 m of height.
+   frame 22855: climbed a long ridge.
+   frame 25846: stabbed a tall grey pillar. Nothing happened.
+   frame 25866: dodge-roll and crouch both worked; `score` reported "REACTION early presses: 0 of 6; chained answers: 0".
+   frame 26596: went back to the arrival rise at (86,-17).
+   frame 27820: `climb down` refused, because the jump is short of the ledges. A `hop hold 0.6s` at frame 27850 "stayed" against a cliff face (hop 2: stayed), and I gave up on climbing that wall.
+   frame 30313: stood 2 m from the Shadow Reaver and stabbed it (frame 30374). No effect: the trainers are not hittable.
+   frames 31406 to 35006: walked about 300 m west through a forest and up onto high ground at about (-316,27). I was stopped by a cliff.
+   frame 35030: `look round` announced two four-legged creatures behind me at about 100 m (b65, about 5 m; b68, about 2 m).
+   frame 35090: turned round and saw the herd (b65, b66, b67, b68). A red-and-orange herd was on the green hill.
+   frame 35373: a gold diamond floated over the big animal (b65).
+   frame 36057: arrived beside the herd. The game said "a fight: from here it is your own presses".
+   frame 36161: my first hit landed on b65, 8 damage. A violet disc appeared on the floor where I stood, and b65 lifted one forefoot.
+   frame 36191: `raw d+dodge 12`. The disc turned red and the foot came down, but my bar stayed full. Its head sank and its frill went down, which looked like a recovery window.
+   frame 36240: hit it for 15 in that window (running total 23, its bar about nine tenths).
+   frame 36287: another hit of 8 (running total 31). It ran away, head up. I stopped there.
+
+2. The moments
+   Arrival: I expected a camp with something to do. What I got at frame 0 was a tan path and green slope, a hidden camp 100 m or more off, and a teacher and trainers who did not respond to me. At frame 2560 I found the five trainers in the camp.
+   First sight: frame 0. At frame 22 I saw the camp and the tall grey cliff wall. At frame 7026 I saw five orange dots on a far ridge, which I first took for a landmark.
+   First fight: frame 36057 to 36287, against the herd's big animal b65. I expected a hard brawl. The creature telegraphed with a violet disc, a raised foot and then the red disc (frames 36161 to 36191). I dodged with d+dodge and took no damage. It then lowered its head and frill, I hit it for 15, and then 8, and it ran off.
+   First death: did not die. My bar stayed full the whole session.
+
+3. Where I was lost, bored or stuck
+   - frames 960 to 11817 (captain): I walked to, around and over the captain's area for a long time. He kept showing at 11 to 15 m but was always behind a wall or fence. `go captain` is refused, and `go near` is refused too (frame 0). I could not get him to teach me anything. This was the longest stretch where I felt stuck.
+   - frames 20090 to 20990, 27820 to 27850, 34106 to 35006: I tried to climb steep slopes and cliffs with w+jump, `hop` and `climb down`. I made almost no progress. The refusals were hard to follow. The wake reads like "a jump from here lands nowhere nearer: ... a held jump clears 3.9 m, the hands catch an edge up to 6.2 m" (frame 13194).
+   - frames 3366 to 6966, 14497 to 20090 and 31406 to 35006: long walks with nothing in view. I was bored. I had no way to know where the camp's point was.
+   - frame 2372 onward: the trainers showed lines like "The camp's Elementalist stands d27 L4 @-53.5,1.0". Standing next to them did nothing. There is no visible way to talk to them or pick a class. `help` says only "take" near loot.
+   - `obs` never gave ids for the captain or trainers, so I could not `go` to them by id.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36287: in the first fight, with b65 running away from me at 3.3 m. I reached the 10:00 mark and over 100 commands, and decided to stop: something else. It was my own decision, not the game ending. I did not die.
+   What I still wanted: to chase b65, finish it, and see what it drops. I also wanted to know what the gold diamond meant, whether the other three (b66, b67, b68) would attack, and what the captain teaches. Nothing in the game stopped me except my own decision to stop at the time limit.
+
+4. I wish I could ...
+   - talk to the captain or a trainer by name (tried `go captain` at frame 0, 1350 and 11365).
+   - see a map or compass so I knew where the camp was when lost (frames 3366 to 14497).
+   - see a line on screen telling me what a violet disc will do before it turns red (frame 36161).
+   - get an `obs` listing with the captain's id so I could `go <id>` (frame 226 onward).
+   - climb or mantle a steep slope or cliff without guessing jump heights (frames 13194, 27820).
+
+5. It would be cool if ...
+   - the captain walked out to greet a newcomer instead of standing behind a fence.
+   - the trainers reacted when I stood beside them (frame 2607, 30313).
+   - the attack windows stayed this readable: a floor disc, a raised foot, then a head that drops. This was the best moment. The disc changed to red, I rolled, it stumbled, and I hit it for 15 (frames 36161 to 36240).
+
+6. Would I go on?
+   Yes, for the creatures. The fight was clear, fair and satisfying, and I want to know what b65 drops and what the gold diamond meant. I would not go on with the camp as it stood, because I could not get anything from the captain or the trainers.
+
+7. Answers at pauses
+   The game did not ask me a question at a pause.

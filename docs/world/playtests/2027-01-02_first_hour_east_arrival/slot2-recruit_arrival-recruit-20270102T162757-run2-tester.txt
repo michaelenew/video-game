@@ -1,0 +1,69 @@
+REPORT
+
+1. What I did, in order
+   frame 0: sent `start recruit_arrival recruit`. The first `start underfall recruit` was refused ("this slot plays only start recruit_arrival recruit"). I began on the east rise as a Recruit holding a guard's spear, with no armour and 0 salves. The first picture showed only green slope, a brown path and big grey cliffs.
+   frame 22: `look round`. It listed no ground in any direction (the bot view was odd).
+   frames 142-842: walked west with `raw w`. The hunters and the captain appeared far ahead. I was slowed by a brown fence.
+   frame 1421: `do goto -20 -12`. Arrived. The captain was not on screen until I turned to 180 degrees.
+   frame 1706: reached the captain (3 m away). He said nothing and nothing happened. `take` failed with "nothing within reach". A spear swing at frame 1856 did nothing.
+   frame 2132: reached the veteran hunters in the camp (Champion, Shadow Reaver, Elementalist, Blood mage, Dual mage, each listed with an @x,z position).
+   frames 2366-2406: tried attack, dodge and jump next to the Champion and his training post. Nothing reacted.
+   frames 2799-3927: walked west over the hills. At frame 3261 a level-22 creature appeared, then L29 and L31 ones. I found a wrecked wagon and climbed onto its deck at frame 3723 (hung by the hands, then pulled up).
+   frame 3927: a gold diamond floated over the big animal of a herd of four (one about 5 m, three about 2 m).
+   frames 4093-7335: fought the big one, b65, with the spear. It drew violet floor marks before each attack: a lane (charge), a disc (stomp), a fan (tail sweep) and a crouch (leap). I dodged with shift plus a direction. After each of its attacks it hung its head and stood stunned, and I ran in and hit it. My hits did 8 or 15.
+   frame 5782: first hit taken, a tail sweep. My bar went from full to about eight tenths.
+   frame 6620: hit again, down to about four tenths.
+   frame 7335: killed b65. A loot plate lay at my feet.
+   frame 7336: `take` picked up the "quarry plate" ("Take it to one of the hunters in camp").
+   frame 9079: walked back to camp, about 1,700 frames.
+   frame 9109: stood before the Dual mage. The screen read "X Hand over".
+   frame 9230: `take`. "You become the Dual mage." The spear, armour and salves stayed behind. The kit became lmb Dark auto, rmb Light auto and mmb Chain.
+   frames 9260-9320: tried the three buttons in camp with no target. mmb made a gold bubble.
+   frames 10712-11119: went back to the herd. Dark auto gave no visible result, but a `mmb` Chain dash and rmb Light hit b66 for 8, 8, then a 45 "storm" hit. I killed b66 at frame 11119. I accidentally looked straight down for a while.
+   frames 11700-13791: walked west to about (-310, 80). It was cliff and water. `climb` wasted 30 s.
+   frame 20991: `do goto 150 -17`, a 120 s walk that ended at (100.9, -28.7).
+   frame 23857: stuck at a huge grey cliff in the east. `raw w+jump` just slid down the slope.
+   frames 29053-30368: walked toward the captain again because a blue ring floated over his board ("a lesson to take there"). At frame 30368 `take` at the teacher started a practice course. It also healed me from about four tenths to full.
+   frames 30368-30930: trained through 6 lessons with `take`: Dark (each strike hops you the way you walk), Light (lance on hold), the chain, both hands (alternate lmb and rmb), the span, and the jump from the chain.
+   frame 31356: `take previous` returned me to camp.
+   frames 31355-32181: tried to climb a 15 m face north of camp. Walking refused it ("a face 15 m high lies across the way"). A chain-plus-jump teleported me to (-90, -25).
+   frames 32955-35006: walked west. I ended up stuck on a hill at (-158, -5).
+   frame 36206: stopped.
+
+2. The moments
+   Arrival: I expected a camp or a clear instruction. I got a green hill, cliffs and tiny people far away (frame 0). The wake line never told me where to go.
+   First sight: the captain at a board with 5 hunters, seen at frame 1475 (`look 180` after the `look round`). The grey cliffs were the first big thing (frame 0).
+   First fight: b65, the big herd animal, frames 4093-7335. I expected a quick kill. It took about 3,200 frames and about 60 commands because of its big health pool and slow hits.
+   First death: did not die. My lowest bar was about four tenths (frame 6620).
+
+3. Where I was lost, bored or stuck
+   frame 0: `go captain` failed ("not a creature, a landmark...") because no IDs are printed for friendly NPCs. I walked by hand and by coordinates.
+   frames 1706-2406: stood next to the captain and hunters. I tried `take`, `use`, lmb, jump and dodge, and nothing happened. I did not know how to talk to them.
+   frame 23857: stuck at the east cliff.
+   frame 31355: the practice course held me ("Still in practice") until I said `take previous`.
+   frames 13791 and 35006: `climb` and `do goto` ran out their full 30 s or 120 s with no progress.
+   frame 4093 onward: the fight with b65 was slow. It was fun to read the telegraphs but it was a long grind.
+
+3b. Where I was when I stopped
+   frame 36206: standing on a hill near (-158, -5) in camp's west, Dual mage, full bar. Reason: something else. I had passed 10 minutes of game time and over 190 commands, and I chose to stop.
+   What I still wanted: the other three herd creatures (b67 and b68, about 2 m), the other hunter classes (Champion, Shadow Reaver, Elementalist, Blood mage), and to see what is above the 15 m faces and past the east cliff. The game did not stop me. My walking just could not reach them, and I did not want to spend more time grinding.
+
+4. I wish I could ...
+   - talk to or target the captain and hunters (`go captain`, `look at captain`), since they showed no ids.
+   - see my own and the enemy's actual numbers (HP). I only saw bars rounded to tenths.
+   - hold my swing or spell without `wake` cancelling it. The reply often came back mid-swing at a frame change.
+   - turn and aim faster while fighting. Chaining look and raw commands cost me my worst hits (frames 5782, 6620).
+   - know what the Dark and Light auto spells did. No number showed when I fired them (frames 10754-10945).
+   - know which lesson I was on, and have the practice exit be obvious (frame 31355).
+
+5. It would be cool if ...
+   - the captain or the tutorial told me where to go after the first job, so a new player does not wander.
+   - the hit marker or a damage number showed when the mage's spells landed.
+   - I could see the hunter classes' kits before choosing one.
+   - the violet lane, disc and fan telegraphs stayed this clear in bigger fights (they were the best part).
+
+6. Would I go on?
+   Yes, to try the other classes and the other herd, and to find out what the gold diamond, the wagon and the cliffs lead to. I liked reading the creature's telegraphs and dodging them. I was bored by the long walks (1,700 to 5,000 frames) and the grind on the big one.
+
+7. Answers at pauses
+   The game did not ask any questions at a pause.
