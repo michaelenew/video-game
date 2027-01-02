@@ -581,6 +581,12 @@ impl World {
         if self.take_proof(i) {
             return;
         }
+        // A Recruit holding the plate, before a hunter of the camp: handing
+        // it over is the choice (`crate::advance`), one press.
+        if let Some(class) = self.at_camp_hunter(i) {
+            self.advance_class(i, class);
+            return;
+        }
         let Some(p) = self.players.get(i) else {
             return;
         };

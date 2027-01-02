@@ -7,7 +7,7 @@ use crate::{
     World,
     arena::ArenaId,
     breed::world::FirstHunt,
-    class::MOVERS,
+    class::{Class, MOVERS},
     input::{Destination, Travel},
     keep::Item,
     morph_seat::{BAG, MorphSeat, WRECK},
@@ -63,9 +63,9 @@ impl Camp {
     pub fn arrival(w: &World, meals: &[Item]) -> Option<Start> {
         let m = &w.morphs[0];
         let class = w.players[0].class;
+        // A Recruit hunting alone, or the class the plate bought.
         if !w.harrow_hunt_laid()
-            || !w.players[0].kit.is_graduated()
-            || !MOVERS.contains(&class)
+            || !Self::keeps(w, class)
             || meals.len() != usize::from(m.meals)
             || meals.len() > MEALS
         {
@@ -116,11 +116,19 @@ impl Camp {
             return None;
         };
         if w.standing_course().is_some()
-            || w.players[0].class != start.classes[0]
-            || !w.players[0].kit.is_graduated()
             || !w.harrow_hunt_laid()
+            || !Self::keeps(w, w.players[0].class)
         {
             return None;
+        }
+        // The plate handed to a hunter: the Recruit the save began as is now
+        // the class it chose, and the save moves on to that.
+        if w.players[0].class != start.classes[0] {
+            if start.classes[0] != Class::Recruit || w.bred.first_hunt != HarrowNotched {
+                return None;
+            }
+            *start = Self::arrival(w, meals)?;
+            return Some(true);
         }
         let next = w.bred.first_hunt;
         if next != camp.hunt
@@ -163,6 +171,12 @@ impl Camp {
         Some(true)
     }
 
+    /// Whether seat one is a class the camp keeps: a Recruit, or a graduate
+    /// of the movers.
+    fn keeps(w: &World, class: Class) -> bool {
+        class == Class::Recruit || (w.players[0].kit.is_graduated() && MOVERS.contains(&class))
+    }
+
     fn companion(self) -> Option<MorphSeat> {
         if self.taken >> WRECK.len() != 0 {
             return None;
@@ -194,7 +208,10 @@ impl Camp {
     pub(super) fn world(self, start: &Start) -> World {
         let mut w = World::versus_in(start.classes, ArenaId::YARD).seated(1);
         w.stand_harrowgate(start.classes);
-        w.players[0].kit = Carry::GRADUATED;
+        // A Recruit's wreck loot is not saved: it comes back bare-handed.
+        if start.classes[0] != Class::Recruit {
+            w.players[0].kit = Carry::GRADUATED;
+        }
         w.morphs[0] = self.companion().expect("validated camp");
         w.begin_harrow_hunt();
         w.bred.first_hunt = self.hunt;

@@ -2839,13 +2839,15 @@ impl World {
                     world = world.with_kit_of(self);
                 }
                 // **The first journey's quarry is laid on arrival**: the
-                // summit choice's ordinary arena travel brings the chosen
-                // fighter, kit and morph to Harrowgate, and the simulation
+                // summit's ordinary arena travel brings the Recruit, kit and
+                // morph kept (a Recruit stays a Recruit: the class is earned
+                // by the hunt, 2027-01-02), to Harrowgate, and the simulation
                 // starts its hunt there on that same transition.
                 if place == arena::ArenaId::YARD
                     && crate::underfall::is(self.arena)
-                    && self.players[0].kit.is_graduated()
-                    && crate::class::MOVERS.contains(&classes[0])
+                    && (classes[0] == Class::Recruit
+                        || (self.players[0].kit.is_graduated()
+                            && crate::class::MOVERS.contains(&classes[0])))
                 {
                     world.stand_harrowgate(classes);
                     world = world.with_kit_of(self);

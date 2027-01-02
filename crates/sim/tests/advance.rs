@@ -1,13 +1,17 @@
 //! Class advancement (`docs/world/first-hour/class-advancement.md`, commit 3):
-//! the table is the only place a class changes by progression.
+//! the table is the only place a class changes by progression. Since
+//! 2027-01-02 it happens at Harrowgate's camp: a Recruit holding the first
+//! hunt's plate walks up to one of five hunters and presses X.
 
 use sim::advance::{ADVANCES, Where, row};
+use sim::arena::ArenaId;
+use sim::breed::world::FirstHunt;
 use sim::class::{KITTED, MOVERS};
+use sim::harrow::camp::{self, HUNTERS};
 use sim::input::Travel;
 use sim::replay::Start;
 use sim::salvage::Carry;
 use sim::state::{MAX_PLAYERS, World};
-use sim::underfall::camp;
 use sim::{Class, Fx, Input, V3};
 
 #[test]
@@ -15,7 +19,7 @@ fn the_table_is_whole() {
     for a in ADVANCES {
         assert!(KITTED.contains(&a.from) && KITTED.contains(&a.to), "{a:?}");
         assert_ne!(a.from, a.to, "{a:?} goes nowhere");
-        assert_eq!(a.at, Where::Hunter);
+        assert_eq!(a.at, Where::Camp);
     }
     for (i, a) in ADVANCES.iter().enumerate() {
         assert!(
@@ -53,12 +57,14 @@ fn start() -> World {
     .world()
 }
 
-/// A step in front of a class's hunter, on the captain's side, map metres.
+/// The hunter's mark, map metres.
 fn before(class: Class) -> V3 {
-    let h = camp::hunter(class).expect("a hunter");
-    let at = camp::at(h.mark.at);
-    let to = camp::at(camp::CAPTAIN.at).sub(at).normalized();
-    at.add(V3::new(to.x, Fx::ZERO, to.z))
+    let h = camp::hunter_of(class).expect("a hunter");
+    V3::new(
+        sim::arena::cm(h.mark.x),
+        Fx::from_int(1),
+        sim::arena::cm(h.mark.z),
+    )
 }
 
 fn stand(w: &mut World, map: V3) {
@@ -70,11 +76,30 @@ fn stand(w: &mut World, map: V3) {
     }
 }
 
-fn at_hunter(class: Class) -> World {
+/// **The Recruit in Harrowgate**: the summit's own travel, class and kit
+/// kept, the first hunt laid, the plate not yet taken.
+fn recruit_in_harrowgate() -> World {
     let mut w = start();
-    stand(&mut w, before(class));
-    assert_eq!(w.at_hunter(0), Some(class));
+    w.advance([
+        Input::default().travelling(Travel::arena(ArenaId::YARD)),
+        Input::default(),
+    ]);
+    assert!(w.harrow_hunt_laid());
+    assert_eq!(w.players[0].class, Class::Recruit);
     w
+}
+
+/// **The Recruit holding the plate at the camp**, stood on a class's mark.
+fn at_hunter(class: Class) -> World {
+    let mut w = recruit_in_harrowgate();
+    w.bred.first_hunt = FirstHunt::HarrowPlate;
+    stand(&mut w, before(class));
+    assert_eq!(w.at_camp_hunter(0), Some(class));
+    w
+}
+
+fn take() -> [Input; 2] {
+    [Input::default().travelling(Travel::TAKE), Input::default()]
 }
 
 fn ask(to: Class) -> [Input; 2] {
@@ -86,7 +111,8 @@ fn ask(to: Class) -> [Input; 2] {
 
 #[test]
 fn an_advance_before_the_hunter_of_that_class_holds_and_nowhere_else_or_for_nobody_else() {
-    // Right class, right hunter: it holds and does what the row says.
+    // Right class, right hunter, plate in hand: it holds and does what the
+    // row says -- and the notch is the same act.
     for to in MOVERS {
         let mut w = at_hunter(to);
         assert!(w.can_advance(0));
@@ -94,9 +120,10 @@ fn an_advance_before_the_hunter_of_that_class_holds_and_nowhere_else_or_for_nobo
         assert!(w.advance_class(0, to));
         assert_eq!(w.players[0].class, to);
         assert_eq!(w.players[0].kit, Carry::GRADUATED);
+        assert_eq!(w.bred.first_hunt, FirstHunt::HarrowNotched);
         // Once: no row leaves a mover, and a hunter has nothing for it now.
         assert!(!w.can_advance(0));
-        assert_eq!(w.at_hunter(0), None);
+        assert_eq!(w.at_camp_hunter(0), None);
         assert!(!w.advance_class(0, Class::Champion));
         assert_eq!(w.players[0].class, to);
     }
@@ -110,14 +137,18 @@ fn an_advance_before_the_hunter_of_that_class_holds_and_nowhere_else_or_for_nobo
         assert!(!w.advance_class(0, to), "{to:?}");
     }
     assert_eq!(w.players[0].class, Class::Recruit);
-    // Wrong place: the wreck, far from the camp.
+    assert_eq!(w.bred.first_hunt, FirstHunt::HarrowPlate);
+    // Wrong place: the summit, where nobody is chosen.
     let mut w = start();
     assert!(!w.can_advance(0));
-    assert!(!w.advance_class(0, Class::Champion));
-    // Wrong class: a Champion before a hunter.
+    for to in MOVERS {
+        assert!(!w.advance_class(0, to));
+    }
+    // Wrong class: a Champion before a hunter, with the plate.
     let mut w = at_hunter(Class::DualMage);
     w.players[0].class = Class::Champion;
     assert!(!w.can_advance(0));
+    assert_eq!(w.at_camp_hunter(0), None);
     assert!(!w.advance_class(0, Class::DualMage));
     // Down, or off its feet: refused, and the same seat is let through when up.
     let mut w = at_hunter(Class::BloodMage);
@@ -128,6 +159,107 @@ fn an_advance_before_the_hunter_of_that_class_holds_and_nowhere_else_or_for_nobo
     assert!(!w.advance_class(0, Class::BloodMage));
     w.players[0].grounded = true;
     assert!(w.advance_class(0, Class::BloodMage));
+}
+
+/// **No plate, nothing**: a hunter gives a Recruit nothing until the plate is
+/// in its hands, and nothing twice.
+#[test]
+fn without_the_plate_or_out_of_any_mark_a_hunter_gives_nothing() {
+    for to in MOVERS {
+        for phase in [
+            FirstHunt::HarrowLaid,
+            FirstHunt::HarrowWon,
+            FirstHunt::HarrowNotched,
+        ] {
+            let mut w = at_hunter(to);
+            w.bred.first_hunt = phase;
+            assert_eq!(w.at_camp_hunter(0), None, "{phase:?}");
+            let was = w.clone();
+            assert!(
+                !w.may_advance(0, to) && !w.advance_class(0, to),
+                "{phase:?}"
+            );
+            w.advance(take());
+            assert_eq!(w.players[0].class, Class::Recruit, "{phase:?}");
+            assert_eq!(w.bred.first_hunt, phase);
+            assert_eq!(was.players[0].kit, w.players[0].kit);
+            assert_eq!(w.becoming(0), None);
+        }
+        // Out of any mark: by the fire, between two hunters, on the road.
+        for map in [
+            V3::new(sim::arena::cm(-4600), Fx::from_int(1), sim::arena::cm(300)),
+            V3::new(sim::arena::cm(-5750), Fx::from_int(1), sim::arena::cm(300)),
+            V3::new(sim::arena::cm(-6200), Fx::from_int(1), sim::arena::cm(2400)),
+        ] {
+            let mut w = at_hunter(to);
+            stand(&mut w, map);
+            assert_eq!(w.at_camp_hunter(0), None);
+            w.advance(take());
+            assert_eq!(w.players[0].class, Class::Recruit);
+            assert_eq!(w.bred.first_hunt, FirstHunt::HarrowPlate);
+            assert!(!w.advance_class(0, to));
+        }
+    }
+    // A graduate with the plate at a hunter: nothing either.
+    let mut w = at_hunter(Class::Champion);
+    assert!(w.advance_class(0, Class::Champion));
+    w.bred.first_hunt = FirstHunt::HarrowPlate;
+    w.players[0].becoming = 0;
+    w.advance(take());
+    assert_eq!(w.players[0].class, Class::Champion);
+    assert_eq!(w.bred.first_hunt, FirstHunt::HarrowPlate);
+    // Not the summit either: a Recruit up there, at a picture's mark.
+    let mut w = start();
+    w.bred.first_hunt = FirstHunt::HarrowPlate;
+    w.advance(take());
+    assert_eq!(w.players[0].class, Class::Recruit);
+}
+
+/// **One press**: walking to each of the five and pressing X (the ordinary
+/// Take) is exactly that class, flashes, notches -- and nothing else moves.
+#[test]
+fn one_press_of_x_before_each_hunter_is_exactly_that_class_with_the_flash_and_the_notch() {
+    for to in MOVERS {
+        let mut w = at_hunter(to);
+        let (pos, health) = (w.players[0].pos, w.players[0].health);
+        assert_eq!(w.became(0), None);
+        w.advance(take());
+        let p = &w.players[0];
+        assert_eq!(p.class, to);
+        assert_eq!(p.kit, Carry::GRADUATED);
+        assert_eq!(w.became(0), Some(to), "the flash");
+        assert_eq!(w.bred.first_hunt, FirstHunt::HarrowNotched, "the notch");
+        assert!(p.pos.sub(pos).flat_len() < Fx::from_int(1));
+        assert!(p.health > 0 && health > 0);
+        assert!(w.harrow_hunt_laid());
+        // A second press does nothing more.
+        w.advance(take());
+        assert_eq!(w.players[0].class, to);
+        assert_eq!(w.bred.first_hunt, FirstHunt::HarrowNotched);
+    }
+}
+
+/// One stands inside one mark only: the five are apart, in the order of the
+/// movers, clear and level.
+#[test]
+fn the_five_marks_are_apart_in_mover_order() {
+    assert_eq!(HUNTERS.map(|h| h.class), MOVERS);
+    for (i, a) in HUNTERS.iter().enumerate() {
+        if let Some(b) = HUNTERS.get(i + 1) {
+            let (dx, dz) = ((a.mark.x - b.mark.x) as f64, (a.mark.z - b.mark.z) as f64);
+            let d = (dx * dx + dz * dz).sqrt();
+            assert!((500.0..700.0).contains(&d), "about 6 m apart: {d}");
+        }
+        for b in HUNTERS.iter().skip(i + 1) {
+            let (dx, dz) = ((a.mark.x - b.mark.x) as f64, (a.mark.z - b.mark.z) as f64);
+            let d = (dx * dx + dz * dz).sqrt();
+            assert!(
+                d > (a.mark.radius + b.mark.radius) as f64 + 100.0,
+                "{:?}",
+                a.class
+            );
+        }
+    }
 }
 
 #[test]
@@ -213,8 +345,9 @@ fn a_kept_hunter_returns_with_their_morph_and_has_no_unearned_ability_on_tape() 
         replay::{Camp, Scene, Tape},
     };
     for class in MOVERS {
-        let mut w = at_hunter(class);
-        assert!(Camp::arrival(&w, &[]).is_none());
+        // The Recruit's companion and what it was fed, before the summit's
+        // travel: the morph is the seat's own progress.
+        let mut w = start();
         w.wake_morph(0);
         let meals = [WRECK[0], WRECK[4]];
         for item in meals {
@@ -223,12 +356,27 @@ fn a_kept_hunter_returns_with_their_morph_and_has_no_unearned_ability_on_tape() 
         }
         assert!(w.morphs[0].put(WRECK[5]));
         w.morphs[0].taken = 0b110001;
-        let before = w.clone();
-        w.advance(ask(class));
-        let travel = camp::after_choice(&before, &w).unwrap();
-        w.advance([Input::default().travelling(travel), Input::default()]);
-        assert!(Camp::arrival(&w, &[]).is_none());
+        w.advance([
+            Input::default().travelling(Travel::arena(ArenaId::YARD)),
+            Input::default(),
+        ]);
+        assert!(w.harrow_hunt_laid());
+        assert_eq!(w.players[0].class, Class::Recruit);
+        // A Recruit is saved as one: the rest is its own, bare-handed.
+        let recruit = Camp::arrival(&w, &meals).unwrap();
+        assert_eq!(recruit.classes[0], Class::Recruit);
+        assert_eq!(recruit.world().players[0].class, Class::Recruit);
+        // Hunt won, plate in hand, handed to the hunter by one press.
+        w.bred.first_hunt = FirstHunt::HarrowPlate;
+        stand(&mut w, before(class));
+        w.advance(take());
+        assert_eq!(w.players[0].class, class);
+        // The save the Recruit began moves on to the class it chose.
+        let mut start_of = recruit;
+        assert_eq!(Camp::record(&mut start_of, &w, &meals), Some(true));
+        assert_eq!(start_of.classes[0], class);
         let save = Camp::arrival(&w, &meals).unwrap();
+        assert_eq!(save, start_of);
         let saved = save.to_line();
         assert!(Start::parse(&saved.replace("harrow-", "harrow-nope")).is_err());
         let start = Start::parse(&saved).unwrap();
@@ -241,6 +389,7 @@ fn a_kept_hunter_returns_with_their_morph_and_has_no_unearned_ability_on_tape() 
         assert_eq!(back.morphs[0].taken, w.morphs[0].taken);
         assert!(back.morphs[0].lent.is_none());
         assert!(back.harrow_hunt_laid());
+        assert_eq!(back.bred.first_hunt, FirstHunt::HarrowNotched);
         let mut tape = Tape::begin(&back, "camp");
         tape.start = start;
         let pair = [
@@ -264,21 +413,19 @@ fn a_picker_cannot_replace_a_recruit_or_overwrite_an_earned_class() {
         let mut w = at_hunter(class).developer(true);
         w.advance([Input::default().travelling(Travel::admit(0, class))]);
         assert_eq!(w.players[0].class, Class::Recruit);
-        let before = w.clone();
         w.advance([Input::default().travelling(Travel::class(0, class))]);
         assert_eq!(w.players[0].class, Class::Recruit);
-        assert!(camp::after_choice(&before, &w).is_none());
-        let before = w.clone();
         let other = MOVERS.into_iter().find(|&c| c != class).unwrap();
         w.advance([
-            ask(class)[0],
             Input::default().travelling(Travel::class(0, other)),
+            Input::default(),
         ]);
+        assert_eq!(w.players[0].class, Class::Recruit);
+        w.advance(take());
         assert_eq!(w.players[0].class, class);
-        let road = camp::after_choice(&before, &w).unwrap();
         w.advance([
-            Input::default().travelling(road),
             Input::default().travelling(Travel::class(0, other)),
+            Input::default(),
         ]);
         assert_eq!(w.players[0].class, class);
         assert!(w.harrow_hunt_laid());
@@ -287,13 +434,7 @@ fn a_picker_cannot_replace_a_recruit_or_overwrite_an_earned_class() {
 }
 
 #[test]
-fn a_class_difference_or_arena_jump_cannot_create_a_graduation() {
-    let before = at_hunter(Class::Champion);
-    let mut stale = before.clone();
-    stale.players[0].class = Class::Champion;
-    assert!(camp::after_choice(&before, &stale).is_none());
-    stale.players[0].kit = Carry::GRADUATED;
-    assert!(camp::after_choice(&start(), &stale).is_none());
+fn a_practice_start_is_no_graduation_and_lays_no_hunt() {
     let mut practice =
         World::versus_in([Class::Champion; 2], sim::arena::ArenaId::UNDERFALL).seated(1);
     practice.advance([Input::default().travelling(Travel::class(0, Class::DualMage))]);
@@ -327,14 +468,13 @@ fn choosing_champion_rebuilds_the_grid_instead_of_changing_a_label() {
         *chain_left = 30;
     }
     assert_ne!(p.mechanic, Class::Champion.starting_mechanic());
-    let before = w.clone();
-    w.advance(ask(Class::Champion));
+    w.advance(take());
     assert_eq!(w.players[0].rounds_won, 2);
     assert_eq!(w.players[0].kit, Carry::GRADUATED);
     assert_eq!(w.players[0].kit.weapon(), None);
     assert_eq!(w.players[0].kit.salves(), 0);
     assert_eq!(w.players[0].mechanic, Class::Champion.starting_mechanic());
-    assert!(camp::after_choice(&before, &w).is_some());
+    assert_eq!(w.bred.first_hunt, FirstHunt::HarrowNotched);
     assert!(!w.morphs[0].has);
 }
 

@@ -70,30 +70,34 @@ and `ced215ac0`. Read the current [class list](../../crates/sim/src/class.rs) an
   borrows a swing animation. A press uses one stroke on the ground or in the air. Bare hands,
   spear and maul hit for 5, 10 and 16 before modifiers. There is no string, charge,
   takeoff row, impact bonus or momentum until the player earns the Champion class.
-- The first X at a hunter asks for an offer. A second X confirms it. Walking away cancels
-  the question. On the wire the confirmation is `Travel::step_up`. The simulation checks
-  a live, grounded Recruit at the matching hunter before rebuilding the fighter. Position,
+- **The Recruit earns the class by the first hunt** (2027-01-02, owner): one X (the Take word)
+  holding the plate before one of the five Harrowgate camp hunters (`harrow::camp::HUNTERS`,
+  `Where::Camp`, `World::at_camp_hunter`), which is also the notch; the wire word is still
+  `Travel::step_up`. Nothing is chosen at the summit. The simulation checks a live,
+  grounded Recruit with the plate at the matching hunter before rebuilding the fighter. Position,
   facing, wins, health fraction and any companion survive this change. Carried gear goes,
   the move state starts fresh and the kit records graduation. Choosing Champion resets the
   chain and unlocks the full click grid.
-- The game checks the actual confirmation and [accepted transition](../../crates/sim/src/underfall/camp.rs)
-  before sending the arena travel word. Harrowgate stands the graduate on the road for a
-  fresh attempt. [Camp saves](../../crates/sim/src/replay/camp.rs) keep the class and optional
+- The summit sends the Recruit to Harrowgate as a Recruit (`wreck::Camp::leave`; class, loot and
+  morph kept, not graduated). **Cut at the summit**: the hunters' lines ("Sword, hammer and spear...", one per class),
+  the captain's "You got yourself out of there. You've earned a hunter's kit." and "Pick a hunter.
+  They'll fit you out before we go.", his "Good. We move before dark." (`AFTER`), the asking X/X (`Camp::choose`, `pick`,
+  `prompt`) and `camp::after_choice`. The exchange ends at `camp::DONE` 1200.
+  Harrowgate stands the Recruit on the road. [Camp saves](../../crates/sim/src/replay/camp.rs) keep the class and optional
   companion. The teacher runs that class's courses. Tab, the debug picker, tutorial switching
   and a second seat's request cannot grant or overwrite a Story class. Standalone training
   and pre-match selection remain available.
 - A future subclass needs a real class identity and a `from`, `to`, `at`, `keeps` row.
   Check input encoding, the eligibility condition, replay and save parsing, the new class's
-  own moves and body, and what its destination carries forward. The current five summit
-  choices are the only earned transitions. The generic picker list omits Recruit. The
+  own moves and body, and what its destination carries forward. The current five camp-hunter rows
+  are the only earned transitions. The generic picker list omits Recruit. The
   combat kit list includes it, including when the mantis remembers who swung a weapon.
 
 **Advancement moment** (simulation half BUILT 2027-01-02; drawn flash and sound not yet; owner: "a simple single animation ... some kind of flash thing a bit like MS level up"): `World::advance_class` sets `Player::becoming` (knobs `BecomingLength` 90 frames untouchable, `BecomingLock` 60 no hands). Read `World::becoming(seat) -> Option<(elapsed, length)>` (class: `players[seat].class`) and the one-frame cue `World::became(seat) -> Option<Class>`. Nothing else sets it (Tab, pickers, `seat_join`, dummy).
 Run `./scripts/cargo.sh test --release -p sim --test advance --test first_job --test recruit_kit --test underfall_camp --test teacher_course --test recast --test mantis`.
 [Advancement tests](../../crates/sim/tests/advance.rs) include rejected switches, a simultaneous
 second seat, Champion chain reset, and a reload and replay without an ability for each class.
-[The summit tests](../../crates/sim/tests/underfall_camp.rs) cover the offer, cancellation and
-handoff. In a client, try Tab before and after the choice and compare the available buttons
+[The summit tests](../../crates/sim/tests/underfall_camp.rs) cover no choice at the summit and the leaving X. In a client, try Tab before and after the choice and compare the available buttons
 after a lesson and after reopening a named hunter.
 
 ## Marks, bleeds, curses: each class's ledger on a body
@@ -164,8 +168,7 @@ medals. Direction: [direction.md](../world/first-hour/direction.md); plan:
   Words and exemplar: the dictionary above. [first-hour/courses.md](first-hour/courses.md).
 - **ON BRANCH `claude/world-systems-fifths`** (2026-12-27): a fifth course for the Reaver, Dual mage,
   Blood mage and Elementalist.
-- **PAUSED, ON BRANCH `claude/world-systems-choice`**: choosing your class by walking up to a hunter at
-  the camp.
+- Choosing a class by walking up to a hunter: now at the Harrowgate camp with the plate (2027-01-02), not the summit.
 
 ## Open and owed
 
