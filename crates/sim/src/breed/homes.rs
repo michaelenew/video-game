@@ -432,7 +432,7 @@ impl PackRow {
 /// and one's middle is at least seventy metres from the next's, down the walk:
 /// the mites (0 with 12), the west hunters (19 with 27, 13), the
 /// scavengers (8 with 6, 18, 10, 16, the loosest, 50 m), the lake (5 with 15,
-/// 4), the east grazers (9, 29) and the meadow giants (14, 28).
+/// 4: 15 is the beast and lies elsewhere, see below), the east grazers (9, 29) and the meadow giants (14, 28).
 /// **Lone**, not a knot: the islands' four (20, 7, 21, 25, [`SETTLED`], about
 /// 55 m across), the west giants (24, 31, 32, huge dens kept 45 m apart by the
 /// den rule), the teacher (30) and the lairs on the way (1, 11, 17, 22, 23), the wall's two
@@ -442,6 +442,9 @@ pub const KNOTS: [&[usize]; 6] = [
     &[0, 12],
     &[19, 27, 13],
     &[8, 6, 18, 10, 16],
+    // 15 is the lake's beast and lies in the fall's pool ([`BEAST`]), ~140 m
+    // from this knot; it stays in the list so the knot's middle, and the
+    // seventy metres to the next, are as the tests measured them.
     &[5, 15, 4],
     &[9, 29],
     &[14, 28],
@@ -462,7 +465,9 @@ pub const KNOT_HOMES: [(usize, (i32, i32)); 16] = [
     (6, (-30, 204)),
     (18, (-54, 204)),
     (16, (-18, 204)),
-    (15, (36, 186)),
+    // The spined charger of the lake's knot is the lake's beast: it lives in
+    // the deep water under the fall, not at the ford ([`BEAST`]).
+    (15, BEAST_HOME),
     // The six-legged ambusher waits just in the water, facing the ford.
     (4, (54, 182)),
     (9, (102, 150)),
@@ -476,6 +481,22 @@ pub const KNOT_HOMES: [(usize, (i32, i32)); 16] = [
     (32, (-120, 414)),
     (26, (-84, 222)),
 ];
+
+/// **The lake's beast** (the owner, 2027-01-02: "swimming should be a nerve
+/// wracking moment, so perhaps there is something big and nasty in the water
+/// that starts coming for you if you enter the water"): the spined
+/// charger of the lake's knot (kind 15: the six-legged ambusher, kind 4, is
+/// the ford's and stays there), alone. It cruises its ring in the deep water under the
+/// fall with its back showing, goes for a fighter who is **swimming** within
+/// reach and for nobody on land, and never leaves the water
+/// (`breed::beast`, `tests/underfall_beast.rs`).
+pub const BEAST: usize = 15;
+
+/// Where the beast lies (x, z, map metres): in the fall's pool, west of the
+/// apron and the course's axis, so that a fall from the climb lands in its
+/// water, and the apron's edge is the last dry place within its wake
+/// (`BredNear`: 45 m), which is where it is first seen from.
+pub const BEAST_HOME: (i32, i32) = (-38, 552);
 
 /// The guard of the second ford in the Underfall.
 pub const FORD_GUARD: usize = 7;

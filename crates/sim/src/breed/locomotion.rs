@@ -442,7 +442,7 @@ impl Gait {
 /// body's wave down its length, a paddling stroke at the fins. Its pace is
 /// its top walking speed times the Oven's swim speed, and a stroke is a
 /// body length at about a third of its length a second.
-pub fn swimming(g: &Genome, q: &Posture, share: Fx) -> Gait {
+pub fn swimming(g: &Genome, q: &Posture, share: Fx, beast: bool) -> Gait {
     let top = at(g, q, Fx::ONE);
     let p = proportions(g);
     let share = super::unit(share);
@@ -451,7 +451,17 @@ pub fn swimming(g: &Genome, q: &Posture, share: Fx) -> Gait {
     } else {
         GaitKind::Swim
     };
-    let speed = top.speed.mul(crate::tuning::breed_swim_speed()).mul(share);
+    // **The lake beast** swims at a share of what a fighter swims at
+    // (`tuning::beast_pace`), whatever its body would make of it: that is the
+    // whole of the judgement a swimmer is asked to make.
+    let pace = if beast {
+        crate::tuning::move_speed()
+            .mul(crate::tuning::water_swim_speed())
+            .mul(crate::tuning::beast_pace())
+    } else {
+        top.speed.mul(crate::tuning::breed_swim_speed())
+    };
+    let speed = pace.mul(share);
     let stride = p.len.mul(fx(2, 5));
     let cycle = if speed > fx(1, 100) {
         stride

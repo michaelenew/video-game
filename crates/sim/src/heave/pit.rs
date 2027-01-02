@@ -57,6 +57,21 @@ impl Heave {
             && self.pit_rumble() == Fx::ZERO
     }
 
+    /// **How many frames since the Recruit woke in the pit**: the head's own
+    /// clock read back (it starts `lead` short of the line and goes a frame's
+    /// step each frame), so nothing is kept for it. `None` on any other line,
+    /// and before the head has begun. It stops counting where the head
+    /// reaches the line's end (`Heave::advance`), some minutes in.
+    pub fn pit_age(&self) -> Option<u32> {
+        if self.line != PIT_LINE {
+            return None;
+        }
+        let line = self.the_line()?;
+        let step = cm(line.speed) * crate::DT.raw() as i64 / ONE;
+        let since = self.head as i64 + cm(line.lead);
+        (step > 0 && since >= 0).then(|| (since / step) as u32)
+    }
+
     pub(super) fn pulse_age(&self, from: i64) -> Option<i64> {
         let distance = self.head as i64 + warning_offset() - from;
         if distance < 0 {

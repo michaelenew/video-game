@@ -8267,6 +8267,31 @@ pub fn underfall_health_share() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::UnderfallHealthShare))
 }
 
+/// How near a swimmer must be for the lake beast to go for it, metres.
+pub fn beast_sees() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BeastSees))
+}
+
+/// How fast the lake beast swims, as a share of a swimmer's own pace.
+pub fn beast_pace() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BeastPace))
+}
+
+/// What the lake beast's blows deal, as a share of what its kit says.
+pub fn beast_bite() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BeastBite))
+}
+
+/// How wide a ring the lake beast cruises round its home, metres.
+pub fn beast_round() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BeastRound))
+}
+
+/// How long the lake beast's cruise takes a lap, frames.
+pub fn beast_lap() -> i32 {
+    oven::scalar(Scalar::BeastLap)
+}
+
 /// Ordinary plates while the quarry stands or walks between attacks.
 pub fn first_guard_share() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstGuardShare))

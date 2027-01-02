@@ -116,6 +116,10 @@ pub struct Actor {
     /// ([`crate::water::draught`]), kept down to half of that so the gait
     /// does not flicker at the edge.
     pub in_water: bool,
+    /// It is the lake's beast ([`super::homes::BEAST`]): set once, as it is
+    /// built, and never changed. It swims at a swimmer's pace, cruises with
+    /// its back showing, and **never leaves the water** as an amphibian does.
+    pub beast: bool,
     /// What it is about, for how deep it swims. **Scratch**: set from the
     /// brain's stored state each frame ([`Actor::attend`]), never state.
     pub about: About,
@@ -220,6 +224,7 @@ impl Actor {
             settling: false,
             surface: Surface::Floor,
             in_water: false,
+            beast: false,
             about: About::default(),
             roll: V3::ZERO,
             age: 0,
@@ -301,6 +306,9 @@ impl Actor {
         }
         if self.about.chasing {
             to.under
+        } else if self.beast {
+            // Its back shows as it cruises: that is how it is seen.
+            to.top
         } else {
             to.deep
         }
@@ -384,7 +392,7 @@ impl Actor {
     /// sets, and what a creature kept as a share is given back.
     pub fn gait_for(&self, share: Fx) -> Gait {
         let gait = if self.in_water && self.genome.form.medium != super::Medium::Land {
-            locomotion::swimming(&self.genome, &self.posture, share)
+            locomotion::swimming(&self.genome, &self.posture, share, self.beast)
         } else {
             locomotion::at(&self.genome, &self.posture, share)
         };
@@ -1090,7 +1098,7 @@ impl Actor {
             return column;
         }
         let medium = self.genome.form.medium;
-        let only_water = medium == super::Medium::Water;
+        let only_water = medium == super::Medium::Water || self.beast;
         let wades = (medium == super::Medium::Land).then(|| self.wade_depth());
         let need = crate::water::draught(self.height());
         let climb = crate::tuning::water_climb_out();

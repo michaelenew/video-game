@@ -1919,6 +1919,11 @@ scalars! {
     FirstGuardShare,  "Bred creatures", "First quarry damage share between attacks", Fixed, 0, fx(100,100);
     FirstBraceShare,  "Bred creatures", "First quarry damage share in windup and active frames", Fixed, 0, fx(100,100);
     UnderfallHealthShare, "Bred creatures", "Health share of the Underfall kinds", Fixed, fx(1,100), fx(100,100);
+    BeastSees,        "Bred creatures", "The lake beast goes for a swimmer this near it (m)", Fixed, fx(5,1), fx(80,1);
+    BeastPace,        "Bred creatures", "The lake beast swims at (x a swimmer's own pace)", Fixed, fx(1,10), fx(2,1);
+    BeastRound,       "Bred creatures", "The lake beast cruises round its home in a ring this wide (m)", Fixed, 0, fx(40,1);
+    BeastLap,         "Bred creatures", "The lake beast's cruise takes this long a lap, in frames", Frames, 60, 7200;
+    BeastBite,        "Bred creatures", "The lake beast's blows deal (x what its kit says)", Fixed, fx(1,10), fx(10,1);
     FirstHuntLeash,   "Bred creatures", "The first hunt's animal gives up a chase this far from its mark (m)", Fixed, fx(10,1), fx(100,1);
     FirstHuntRest,    "Bred creatures", "Guarded pause after the first quarry recovers", Frames, 0, 600;
     FirstHuntLeft,    "Bred creatures", "The first small hunt's animal is whole again once nobody stands this near its mark (m)", Fixed, fx(10,1), fx(200,1);

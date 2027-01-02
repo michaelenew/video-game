@@ -10293,7 +10293,7 @@ fn shot_press(w: &sim::World) -> Option<SimInput> {
 fn shot_aim_plate(w: &sim::World) -> Option<(u16, i16)> {
     use sim::breed::quarry;
     let n: usize = platform::env("SHOT_AIM_PLATE")?.trim().parse().ok()?;
-    let l = w.bred.live.iter().find(|l| quarry::is(l))?;
+    let l = w.bred.live.iter().find(|l| quarry::is(l) && l.alive())?;
     let n = n.min(quarry::PLATES - 1);
     let at = quarry::socket(l, n).unwrap_or_else(|| quarry::pieces(l)[n].at);
     let me = &w.players[0];

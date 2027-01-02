@@ -455,7 +455,7 @@ pub fn of(w: &sim::World) -> Option<&Live> {
     if !w.bred.on {
         return None;
     }
-    w.bred.live.iter().find(|l| quarry::is(l))
+    w.bred.live.iter().find(|l| quarry::is(l) && l.alive())
 }
 
 fn v(p: sim::V3) -> Vec3 {

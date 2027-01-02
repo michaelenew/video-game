@@ -1886,8 +1886,17 @@ fn origin_of(l: &Live, map_origin: V3) -> V3 {
     }
 }
 
+/// **Is this record the lake's beast**: kind 15 down in the Underfall; up on
+/// the Shelf's lid it is somebody else. A function of the record alone, so a
+/// cold thread and a warm one agree ([`load`] sets the body's flag from it).
+fn is_beast(l: &Live) -> bool {
+    l.kind as usize == homes::BEAST && !up(l)
+}
+
 fn load(k: &mut Kind, l: &Live, now: i32, origin: V3) {
     let a = &mut k.actor;
+    // Before anything reads the gait.
+    a.beast = is_beast(l);
     a.at = l.pos();
     a.facing = l.facing();
     a.surface = match l.surface & 3 {
@@ -2233,6 +2242,11 @@ impl Pool {
                 mine[n] = Subject::carcass(c.pos(), size_of(c.kind as usize).0);
                 n += 1;
             }
+            // **The lake's beast** goes for a swimmer, and for nobody on land.
+            let beast = is_beast(l);
+            if beast {
+                n = super::beast::sees(&mut mine[..n], l.pos(), place);
+            }
             let subjects = &mine[..n];
             let nearest = fighters
                 .iter()
@@ -2361,6 +2375,21 @@ impl Pool {
                     }
                     _ => choice,
                 };
+                // **The lake's beast** with nobody to go for cruises its ring,
+                // back out of the water, where it can be seen from the shore.
+                let choice = match choice {
+                    Choice::Hold | Choice::Stand
+                        if beast
+                            && !stunned
+                            && k.actor.idle()
+                            && !k.brain.engaged()
+                            && homeward[slot].is_none() =>
+                    {
+                        let home = home_flat(kind, map_origin);
+                        super::beast::cruise(&mut k.brain, &k.actor, now, home, place)
+                    }
+                    _ => choice,
+                };
                 let share = share_of(choice, l);
                 Brain::act(choice, &mut k.actor);
                 if flight.is_some() && !stunned {
@@ -2389,7 +2418,13 @@ impl Pool {
                             slot,
                             kind: l.kind,
                             index: l.index,
-                            damage: stone::damage_of(&k.actor, &spec),
+                            damage: if beast {
+                                Fx::from_int(stone::damage_of(&k.actor, &spec))
+                                    .mul(tuning::beast_bite())
+                                    .to_int()
+                            } else {
+                                stone::damage_of(&k.actor, &spec)
+                            },
                             shove: shove_of(k, &spec),
                             hit,
                         })

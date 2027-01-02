@@ -63,6 +63,7 @@
 
 pub mod actor;
 pub mod archetypes;
+pub mod beast;
 pub mod brain;
 pub mod bred;
 pub mod bred_surface;

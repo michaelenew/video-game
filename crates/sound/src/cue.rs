@@ -553,7 +553,7 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
         // The high pasture is outside the arena floor lookup. Spread the
         // convoy across the stride. During a mass haul, rotate the audible
         // runners, leaving space for the wood and rope between their boots.
-        let pasture = (after.cart.there || ambush(&after.bred.live[0]))
+        let pasture = (after.cart.there || after.bred.live.iter().any(ambush))
             && after.arena == sim::underfall::START
             && now.pos.add(after.map_origin()).y > Fx::ratio(sim::underfall::bowl::ABOVE, 100);
         let seed = after.frame ^ ((i as u32 + 1) * 0x01f293dd);
@@ -1649,7 +1649,16 @@ fn earth(before: &World, after: &World, out: &mut Cues) {
     if f % PLOUGH_EVERY as u32 != 0 {
         return;
     }
-    let live = &after.bred.live[0];
+    // The quarry, in whichever pool slot it is (the pit's clock lays it in a free one).
+    let Some(slot) = after
+        .bred
+        .live
+        .iter()
+        .position(|l| quarry::is(l) && l.alive())
+    else {
+        return;
+    };
+    let live = &after.bred.live[slot];
     if !live.alive()
         || !(ambush(live) || quarry::on_the_line(live).is_some_and(|(line, _)| line == BOWL_LINE))
     {
@@ -1672,7 +1681,7 @@ fn earth(before: &World, after: &World, out: &mut Cues) {
     };
     // One voice at the fastest moving piece in contact. No regular thump
     // at the buried root, and no more churning in midair over the hole.
-    let old = quarry::pieces(&before.bred.live[0]);
+    let old = quarry::pieces(&before.bred.live[slot]);
     let mut fastest = 0.55;
     let mut source = None;
     for (p, q) in pieces.iter().zip(old) {

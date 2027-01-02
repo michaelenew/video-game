@@ -4,6 +4,8 @@
 
 **Combat lead, 2027-01-02 (coordinator's order):** 1. the fighter fall finished (repeat-launch rule, light pokes, hunt numbers, films, gate, offer); 2. then the Underfall's small bred kinds (4, 7, 17, 22, 23) thrown and floored by the same rule, in existing `Live` fields (act 4), size deciding, the large quarry exempt, agreed with the Fights lead first; 3. critters only if time allows. Branch `claude/combat-recovery`.
 
+**The lake's beast · 2027-01-02** (owner: "swimming should be a nerve wracking moment ... something big and nasty in the water that starts coming for you if you enter the water"): BUILT in the simulation, awaiting the lead's commit and a look in the game. Kind 15 is re-homed to the fall's pool (it cruises with its back out, goes for a swimmer within 34 m at 0.92 of a swimmer's pace, bites for 312, never for land, never leaves the water). Not yet seen in the running game, no sound, no art. [Underfall page](places/underfall-beast.md), `tests/underfall_beast.rs`.
+
 **Evidence lead · 2027-01-02** — [first-hour evidence without human testers](first-hour/evidence.md): audited blind walks, the rig's measures, a count of on-screen text, the ten worst moments. Done on `claude/first-hour-evidence`: baseline, tastes, measures, text count, ten worst moments.
 
 **Integration handover · 2026-12-31** — [First hour, combat, opening and release checks](integration-handover.md).
@@ -26,6 +28,8 @@ The full gate passed at `dc4b7c0fc`. Subsequent [development checks](../world/bu
 For the latest pass, check out `main`, run `./scripts/cargo.sh run --release -p game --bin game` and choose **Story**. The coordinator verifies the
 joined client and promotes tested changes. Keep the two streams active until their
 own checks below pass. A request to see footage does not close either stream.
+
+**Underfall pass breaker clock, 2027-01-02 (builder, uncommitted until the lead commits):** the real quarry as the pit's clock is built in `sim` ([place page](places/underfall.md), [quarry](first-hour/quarry.md)); the old fake-body crests are deleted. Open: drawing and sound of a pass in the game crate (not built or looked at), the existing heave `PIT_LINE` swells (first at about 2 min, breach at 6 min) run alongside it and have not been timed against it by a person, net `ggrs_synctest` not run.
 
 ## Integrated work and open checks
 

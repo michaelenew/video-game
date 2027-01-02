@@ -82,6 +82,12 @@ const LEVEL_DATA: &[&str] = &[
     // slabs stand, how big and how high, in centimetres of the map -- level
     // data, walked by `tests/underfall_seam.rs`. Its feel numbers are knobs.
     "seam.rs",
+    // **The pass breaker as the pit's clock** (`underfall/clock.rs`): when the
+    // three passes come (frames of the Recruit's time in the pit), how far
+    // ahead of it and how wide each runs, when the hunt may return and how far
+    // off -- level data, judged by `tests/underfall_pass_breaker.rs`. The
+    // speeds and the damage are the quarry's own knobs.
+    "clock.rs",
     // Where the caravan's wreck lies in the Underfall, and the metres a
     // blow is counted within: level data, walked to by `play`.
     "wreck.rs",

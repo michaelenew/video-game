@@ -31,6 +31,8 @@ order: read by date).
 | First class taken at a broken rock; top of the climb | `step_up.rs`, `summit.rs` | BUILT |
 | The bowl (land, ridges, river, saddle, cart's lane, camp point, `past_the_edge` ring) | `bowl.rs`, edge rule in `../edge.rs` | BUILT |
 | Lure cue table | `lures.rs` | empty on purpose: there are no lures |
+| The lake's beast: one animal (kind 15) in the fall's pool | `crates/sim/src/breed/beast.rs`, `homes::BEAST` | BUILT in the sim 2027-01-02, see [the beast](underfall-beast.md) |
+| **The pass breaker as the pit's clock** (the real quarry: three buried passes at 75/135/194 s of the Recruit's time in the pit, 50/30/12 m ahead of it, lasting 342/314/286 frames; released as the hunt at about 199 s; a dawdler standing on the floor dies at about 230 s; a climber 10 m or more over the floor is out of its reach and it never swims up a face; the Lip 45 m up is out of reach; the quarry here is not a "hunt" (`pit_clock`), a death is the pit's own wake) | `clock.rs`, hook `World::tend_the_pass_breaker`, `Heave::pit_age`, `quarry::passing` | BUILT in `sim` (2027-01-02); the game crate's draw and sound now find the quarry in any slot but were not built; [tests](../../../crates/sim/tests/underfall_pass_breaker.rs) hold the numbers |
 
 ## Tests and checks
 
@@ -191,26 +193,4 @@ opening road view. For the two holes see [ground break](../first-hour/ground-bre
 
 ### Read the valley from the road, the breach and the climb
 
-The river enters from the north and spills into the old fall. Keep both fords
-and the wet shelf. South of the fall the cart follows **dry** flood deposits.
-A broad root saddle buried the approach to the shelf in a relief study.
-Overlapping banks leave room to see the great fork and choose a crossing
-([level design](../../design/level-design.md) L1–4, L9–10).
-
-* Shape the land in [BANKS](../../../crates/sim/src/underfall/bowl.rs).
-  Check the banks in grey without props from the cart, then with the trees
-  and mist from the player's height. Keep the animal ground clear, the lure
-  legible against quiet turf and the southern spurs behind the breach.
-  [Bowl ground](../../../crates/game/src/bowl_ground.rs) carries the old
-  gravel bars and shade. Reeds need actual water under them.
-* Changing the banks can move the ground under the edge returns. After
-  `393e681b9`, eleven of the 28 stretches in `RING` returned a hunter to
-  steep ground. Another point overlapped a rock at (−380, 543). Recheck [all landings](../../../crates/sim/tests/bowl_edge.rs)
-  whenever the land changes. Keep the boundary beyond the crest. Move the
-  return points to dry, level turf with a clear walk back into the bowl.
-* Keep fixed trunks in TREES and roots on the rising back in COPSE. The
-  [moving plates](../../../crates/sim/src/heave/scenery.rs) decide which
-  trunks strike and become logs. Never leave a fixed copy in their place.
-  Ordinary play inherits the settled grove. Exercise a stopped and a full
-  pass in [the bowl tests](../../../crates/sim/tests/bowl.rs), then watch
-  the same groups fall in the hunt and find them again from the climb.
+Moved to [underfall-valley-read.md](underfall-valley-read.md) (2027-01-02).

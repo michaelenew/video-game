@@ -1615,6 +1615,33 @@ pub(crate) fn baited(root: V3, seed: u32, seats: usize, standoff: u8) -> Live {
     l
 }
 
+/// **A fresh one on a pass** (`crate::underfall::clock`): buried at `root`,
+/// going `heading` turns. The heading lives in the record's run heading, which
+/// nothing reads while it is under. It is the same animal; it is only not let
+/// to choose yet (`pass_to` holds its under-ground clock at nought).
+pub(crate) fn passing(root: V3, heading: Fx, seed: u32, seats: usize) -> Live {
+    let mut l = born(root, seed, seats);
+    let mut tail = Tail::of(&l);
+    tail.heading = turn16(heading);
+    tail.keep(&mut l);
+    l
+}
+
+/// Which way a pass is going, turns.
+pub(crate) fn pass_heading(l: &Live) -> Fx {
+    Fx::from_raw(Tail::of(l).heading as i32)
+}
+
+/// **A frame of a pass**: its root put at `root`, and its choosing held off
+/// (the under-ground clock at nought), wherever the frame's own step had
+/// carried it.
+pub(crate) fn pass_to(l: &mut Live, root: V3) {
+    (l.x, l.y, l.z) = (root.x.raw(), root.y.raw(), root.z.raw());
+    let mut tail = Tail::of(l);
+    tail.now.frame = 0;
+    tail.keep(l);
+}
+
 // Solo standoffs are 1..=40. A convoy also meets an undiscovered
 // quarry, but must never restart as a solo ambush.
 const CONVOY: u8 = u8::MAX;

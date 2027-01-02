@@ -26,6 +26,7 @@ use crate::valley::{Kind, Place};
 pub mod bowl;
 pub mod camp;
 pub mod cart_trail;
+pub mod clock;
 pub mod columns;
 pub mod course;
 pub mod cover;

@@ -827,12 +827,25 @@ impl World {
 
     /// Is this a hunt of the quarry's tail?
     pub(super) fn quarry_here(&self) -> bool {
-        self.bred.on && self.bred.live.iter().any(crate::breed::quarry::is)
+        self.bred.on && !self.pit_clock() && self.bred.live.iter().any(crate::breed::quarry::is)
     }
 
     pub(super) fn quarry_alive(&self) -> bool {
         let up = |l: &world::Live| crate::breed::quarry::is(l) && l.health > 0;
-        self.bred.on && self.bred.live.iter().any(up)
+        self.bred.on && !self.pit_clock() && self.bred.live.iter().any(up)
+    }
+
+    /// **Is the quarry here the pit's clock** (`underfall::clock`), not a hunt
+    /// of it? The Recruit's pit is on its own line and nobody baited it. It is
+    /// the place's threat, not a round: a death there is the pit's, never the
+    /// plain's fight started again, and a kill wins no hunt.
+    fn pit_clock(&self) -> bool {
+        self.heave.line == crate::heave::PIT_LINE
+            && !self
+                .bred
+                .live
+                .iter()
+                .any(|l| crate::breed::quarry::ambush(l).is_some())
     }
 
     /// **The fight over, it starts again**: fresh fighters, a fresh tail.

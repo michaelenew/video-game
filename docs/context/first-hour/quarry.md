@@ -211,7 +211,7 @@ Run `./scripts/cargo.sh test --release -p sim --test quarry_ambush` for the [beh
 
 A campaign return path, the whole animal beyond its fighting tail and tuning
 across every class remain open. The High Plane rehearsal and `--quarry`
-range still start with a discovered animal.
+range still start with a discovered animal. The same animal is the Underfall pit's clock (2027-01-02): [`clock.rs`](../../../crates/sim/src/underfall/clock.rs) lays the unbaited `quarry::born` on a schedule; fairness numbers in [the test](../../../crates/sim/tests/underfall_pass_breaker.rs). A baited one in the pit would lift its roof.
 
 The [preroll test](../../../crates/game/src/bowl_holes/breakage.rs) checks buried pressure at tick 60 and flying turf from the surfaced lure by tick 120. The previous recording was still underground at 120.
 

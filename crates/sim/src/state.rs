@@ -4254,6 +4254,9 @@ impl World {
         let before_bred = self.bred.live;
         let before_hunters = std::array::from_fn(|i| bred::target(&self.players[i]));
         let bred_blows = self.step_the_bred(here, &looks);
+        // The pass breaker is the pit's clock (`underfall::clock`): when it is
+        // there, and where it goes until it is let to choose.
+        self.tend_the_pass_breaker(&before_bred, here);
 
         // **The species' own rules**, after its bodies have moved and before
         // anybody else does: where its tar spreads, when a vent blows. Then

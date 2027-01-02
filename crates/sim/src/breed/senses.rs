@@ -217,7 +217,10 @@ pub fn sample(me: &Actor, eye: V3, s: &Subject, around: &Surroundings) -> Option
         at: s.at,
         velocity: s.velocity,
     };
-    if !g.any() {
+    // **The lake's beast** feels a swimmer in its water wherever it is
+    // facing: the subjects it is given are swimmers and only those
+    // ([`super::beast::sees`]).
+    if !g.any() || me.beast {
         return Some(whole);
     }
     // **The cheap senses first**: hearing and feeling are a distance, and
