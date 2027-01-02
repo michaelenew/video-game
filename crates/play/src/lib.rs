@@ -871,6 +871,7 @@ impl Session {
                             | "recruit_hunt"
                             | "recruit_hunt_half"
                             | "recruit_hunt_quarter"
+                            | "recruit_hunt_tenth"
                             | "recruit_hunt_bare")
                     )
                 ) && word == "recruit")
@@ -1000,7 +1001,7 @@ impl Session {
             "place harrowgate".to_string()
         } else if matches!(
             scn,
-            "recruit_hunt" | "recruit_hunt_half" | "recruit_hunt_quarter"
+            "recruit_hunt" | "recruit_hunt_half" | "recruit_hunt_quarter" | "recruit_hunt_tenth"
         ) {
             // The Recruit as the owner plays them: from the wreck, the spear
             // taken there, up at the captain and away with the column
@@ -1140,7 +1141,7 @@ impl Session {
         let in_camp = start.scene.is_some();
         let armed = matches!(
             scn,
-            "recruit_hunt" | "recruit_hunt_half" | "recruit_hunt_quarter"
+            "recruit_hunt" | "recruit_hunt_half" | "recruit_hunt_quarter" | "recruit_hunt_tenth"
         );
         let recruit = recruit || armed || in_camp && class == Class::Recruit;
         if !in_camp {
@@ -1193,6 +1194,7 @@ impl Session {
                 | "recruit_hunt"
                 | "recruit_hunt_half"
                 | "recruit_hunt_quarter"
+                | "recruit_hunt_tenth"
                 | "recruit_hunt_bare"
         );
         if by_the_hunter {
@@ -1209,6 +1211,7 @@ impl Session {
             let left = match scn {
                 "recruit_hunt_half" => Some((2, "half")),
                 "recruit_hunt_quarter" => Some((4, "a quarter")),
+                "recruit_hunt_tenth" => Some((10, "a tenth")),
                 _ => None,
             };
             if let Some((part, word)) = left {

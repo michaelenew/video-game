@@ -215,7 +215,11 @@ fn recruit_hunt_replays_and_the_screen_only_tester_is_told_the_spear() {
 
 #[test]
 fn the_wounded_starts_are_recruit_hunt_with_part_of_the_bar_gone() {
-    for (name, word, left) in [("half", "half", 500), ("quarter", "a quarter", 250)] {
+    for (name, word, left) in [
+        ("half", "half", 500),
+        ("quarter", "a quarter", 250),
+        ("tenth", "a tenth", 100),
+    ] {
         wounded(name, word, left);
     }
 }
