@@ -30,7 +30,7 @@ fields() { # fields <set>
   echo "manifests=$(cat Cargo.toml crates/*/Cargo.toml | sha256sum | cut -c1-12)"
   echo "profiles=$({ sed -n '/^\[profile/,$p' Cargo.toml; cat .cargo/config.toml 2>/dev/null; } | sha256sum | cut -c1-12)"
   echo "rustflags=${RUSTFLAGS:-}"
-  echo "alsa=$(dpkg-query -W -f='${Version}' libasound2-dev 2>/dev/null || echo none)"
+  echo "alsa=$(dpkg-query -W -f='${source:Upstream-Version}' libasound2-dev 2>/dev/null || echo none)"
   echo "set=$1"
 }
 key_of() { fields "$1" | sha256sum | cut -c1-16; } # key_of <set>

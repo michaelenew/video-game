@@ -211,3 +211,7 @@ Together about 1,087 s of 3,423. Options for the five exhaustive walks (`shelf`,
 check that actually runs (the page test is the model: `--full` before main), and (d) as ordinary engine work. Neither (b) nor (c)
 gets the gate to 2,400 processor-seconds alone: the five are 710 and (c) returns about 530. The rest has to be fewer cores
 wasted (no test beside the page test), and a cut in `play` (27%), not yet profiled.
+
+**Publishing, 2027-01-02:** a session was refused creating the release (HTTP 403, "not permitted for this session type"); nothing was
+created. The owner chooses; one option, drafted and not committed into `.github`, is [build-cache-workflow.md](build-cache-workflow.md).
+The archives' key now uses the ALSA headers' upstream version (1.2.11), so a distribution patch does not make a miss.
