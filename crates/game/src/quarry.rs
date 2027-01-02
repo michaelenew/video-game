@@ -1,6 +1,18 @@
 //! **The quarry's tail, drawn** (`sim::breed::quarry`,
 //! `docs/world/creatures/quarry/design.md`).
 //!
+//! **The armour, 2027-01-02** (the pass breaker read as masonry, a flat slab
+//! with no taper): a back plate is a *dome* across (`arch`, rolling down to a thin
+//! lip that curls under) and arched along (thin where it tucks under the piece
+//! before, crowning two thirds along, its trailing edge a rounded leaf that
+//! falls over the next piece's front); every piece, plate and underhide alike,
+//! is narrower at its tail end by the simulation's own `quarry::girth` (`taper`),
+//! so the outline narrows continuously with no step at a joint. Meshes only: the
+//! boxes, the paints, the colours (`look::hide`) and `crate::warm` are
+//! unchanged. The drawing stands proud of the hit box by at most 0.02 of the
+//! girth over the crown (a few centimetres), and 0.13 of a box's length at the
+//! trailing edge (`LAPS`, as before). `armour` (tests) prints the numbers.
+//!
 //! As the bred creatures are (`crate::wild`), the body drawn is the body
 //! fought: the simulation's own boxes, moved each frame, and **the armour is
 //! what is seen**: a back plate and a plate down each flank of every piece,
@@ -114,21 +126,41 @@ fn grit(p: Vec3, seed: u32) -> f32 {
     w(w(at(0, 0), at(1, 0), t.y), w(at(0, 1), at(1, 1), t.y), t.z)
 }
 
-/// The columns a scute is cut into across, and how high its top stands at
-/// each, of a box a unit across: bevelled edges, two flat faces and a keel.
-const COLUMNS: [(f32, f32); 11] = [
-    (-0.5, -0.08),
-    (-0.465, 0.01),
-    (-0.38, 0.22),
-    (-0.2, 0.28),
-    (-0.045, 0.34),
-    (0.0, 0.54),
-    (0.045, 0.34),
-    (0.2, 0.28),
-    (0.38, 0.22),
-    (0.465, 0.01),
-    (0.5, -0.08),
+/// The columns a scute is cut into across, of a box a unit across: two bevelled
+/// edges, and a keel. How high each stands is [`arch`].
+const COLUMNS: [f32; 11] = [
+    -0.5, -0.465, -0.38, -0.2, -0.045, 0.0, 0.045, 0.2, 0.38, 0.465, 0.5,
 ];
+
+/// **How high a back stands across it**, of a box a unit thick, half of which
+/// is below the middle: a dome, round where the old one was two flat faces and
+/// a ridge, rolling down at both edges to a thin lip that curls under the
+/// body. Its crown is at most 0.04 of a thickness over the box (0.02 of the
+/// girth, a few centimetres), and the keel along its middle 0.06 over that.
+fn arch(z: f32) -> f32 {
+    let c = (std::f32::consts::PI * z).cos().max(0.0).powf(0.8);
+    let dome = -0.30 + 0.78 * c;
+    if z == 0.0 { dome + 0.06 } else { dome }
+}
+
+/// What a piece's girth at a point along it is, of its girth at its middle:
+/// the simulation's own `quarry::girth`, so that the outline narrows the way
+/// the body does, with no step between one piece and the next. `x` is along
+/// the box, a unit long, and `span` how many pieces' length a box is.
+fn taper(u: f32, x: f32, span: f32) -> f32 {
+    let girth = |u: f32| {
+        quarry::girth(sim::Fx::from_raw((u.clamp(0.0, 1.0) * 65536.0) as i32)).to_f32_for_render()
+    };
+    girth(u + span * x / PLATES as f32) / girth(u)
+}
+
+/// How far its plate stands from a piece's axis, in thicknesses of the plate:
+/// `quarry::PLATE_OUT` over twice `PLATE_THICK`. A plate that is wider at its
+/// root end also stands further out there.
+const RISE: f32 = 1.75;
+
+/// A scute's box is this much of a piece long.
+const SPAN: f32 = 0.92;
 
 /// One ring of a piece: its points across, `[x, y, z]`.
 type Ring = Vec<[f32; 3]>;
@@ -191,7 +223,7 @@ fn faceted(
 fn scute(part: Tailpiece, low: i8, cracked: bool, u: f32, seed: u32) -> Mesh {
     let luck = |k: u32| grit(Vec3::new(k as f32 * 7.3, 0.5, 0.5), seed);
     // How far short of the box's end its trailing edge is, at each column.
-    let mut short = COLUMNS.map(|(z, _)| 0.42 * (2.0 * z.abs()));
+    let mut short = COLUMNS.map(|z| 0.5 * (2.0 * z.abs()).powf(1.6));
     let chips = if cracked { 5 } else { 2 };
     for k in 0..chips {
         let column = [2, 3, 4, 6, 7, 8, 1, 9][(luck(k) * 7.99) as usize];
@@ -205,12 +237,12 @@ fn scute(part: Tailpiece, low: i8, cracked: bool, u: f32, seed: u32) -> Mesh {
         let rear = 0.5 - short[j];
         let cut = split[j];
         match (cracked, ring) {
-            (_, 0) => (-0.5, 0.25),
-            (_, 1) => (-0.34, 0.55),
-            (false, 2) => (rear - 0.3, 0.88),
-            (false, 3) => (rear - 0.27, 0.89),
-            (false, 4) => (rear - 0.08, 1.0),
-            (false, _) => (rear, 0.74),
+            (_, 0) => (-0.5, 0.2),
+            (_, 1) => (-0.34, 0.5),
+            (false, 2) => (rear - 0.34, 0.80),
+            (false, 3) => (rear - 0.30, 0.83),
+            (false, 4) => (rear - 0.15, 1.0),
+            (false, _) => (rear, 0.6),
             (true, 2) => (cut - 0.17, 0.9),
             (true, 3) => (cut - 0.075, 0.86),
             (true, 4) => (cut, 0.3),
@@ -222,12 +254,17 @@ fn scute(part: Tailpiece, low: i8, cracked: bool, u: f32, seed: u32) -> Mesh {
     };
     let rings: Vec<Ring> = (0..if cracked { 9 } else { 6 })
         .map(|i| {
-            let mut ring = vec![[along(i, 0).0 * LAPS, -0.5, -0.5]];
-            ring.extend(COLUMNS.iter().enumerate().map(|(j, &(z, top))| {
+            // Narrower at the tail end of every piece, by the girth's own fall.
+            let at = |x: f32, y: f32, z: f32| {
+                let f = taper(u, x * LAPS, SPAN);
+                [x * LAPS, f * y + RISE * (f - 1.0), f * z]
+            };
+            let mut ring = vec![at(along(i, 0).0, -0.5, -0.5)];
+            ring.extend(COLUMNS.iter().enumerate().map(|(j, &z)| {
                 let (x, high) = along(i, j);
-                [x * LAPS, -0.5 + (top + 0.5) * high, z]
+                at(x, -0.5 + (arch(z) + 0.5) * high, z)
             }));
-            ring.push([along(i, 10).0 * LAPS, -0.5, 0.5]);
+            ring.push(at(along(i, 10).0, -0.5, 0.5));
             ring
         })
         .collect();
@@ -273,7 +310,11 @@ fn underhide(part: Tailpiece, u: f32, seed: u32) -> Mesh {
         (0.5, 0.86),
     ]
     .iter()
-    .map(|&(x, wide)| ROUND.map(|(z, y)| [x, y * wide, z * wide]).to_vec())
+    .map(|&(x, wide)| {
+        // The core narrows by the same girth, a box being 1.08 of a piece.
+        let wide = wide * taper(u, x, 1.08);
+        ROUND.map(|(z, y)| [x, y * wide, z * wide]).to_vec()
+    })
     .collect();
     let facet = |i: usize, j: usize| match j {
         0 | 6 => Facet::Bevel,
@@ -640,5 +681,146 @@ fn place(
                 visible.set_if_neq(Visibility::Hidden);
             }
         }
+    }
+}
+
+/// **What the armour is, in numbers**, for whoever cannot take a picture: run
+/// `./scripts/cargo.sh test -p game quarry::armour -- --nocapture`. A
+/// straight pass breaker's back laid along x with the simulation's own boxes
+/// (`quarry::pieces`' girth, `PLATE_*`), printing per piece its girth, the
+/// plate's thickness and width, the back's crest over the axis and what the
+/// trailing edge reaches over the next piece; then the side outline (highest
+/// point of the body at each metre along it) and the half-width in plan.
+#[cfg(test)]
+mod armour {
+    use super::*;
+
+    fn points(mesh: &Mesh) -> Vec<[f32; 3]> {
+        mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+            .and_then(|a| a.as_float3())
+            .unwrap()
+            .to_vec()
+    }
+
+    /// Highest `pick` of the triangle edges' crossings of each bucket of x.
+    fn envelope(
+        edges: &[([f32; 3], [f32; 3])],
+        buckets: usize,
+        step: f32,
+        pick: fn([f32; 3]) -> f32,
+    ) -> Vec<f32> {
+        let mut top = vec![f32::MIN; buckets];
+        for &(a, b) in edges {
+            for (k, t) in top.iter_mut().enumerate() {
+                let x = (k as f32 + 0.5) * step;
+                let (lo, hi) = (a[0].min(b[0]), a[0].max(b[0]));
+                if x < lo || x > hi {
+                    continue;
+                }
+                let s = if hi > lo {
+                    (x - a[0]) / (b[0] - a[0])
+                } else {
+                    0.
+                };
+                let p = [x, a[1] + (b[1] - a[1]) * s, a[2] + (b[2] - a[2]) * s];
+                *t = t.max(pick(p));
+            }
+        }
+        top
+    }
+
+    #[test]
+    fn the_armour_tapers_arches_and_overlaps() {
+        // A straight body of 33 m (`CRESTS`), a piece 33 / PLATES long.
+        let piece = 33.0 / PLATES as f32;
+        let girth = |n: usize| {
+            quarry::girth(sim::Fx::ratio(2 * n as i32 + 1, 2 * PLATES as i32)).to_f32_for_render()
+        };
+        let mut edges = Vec::new();
+        println!(
+            "piece  girth  plate-thick  plate-wide  leaf/front  crest-over-axis  trailing-reach-over-next"
+        );
+        let (mut crest, mut wide) = (Vec::new(), Vec::new());
+        for n in 0..PLATES {
+            let u = (n as f32 + 0.5) / PLATES as f32;
+            let g = girth(n);
+            let mesh = scute(Tailpiece::Back, 0, false, u, n as u32 + 20);
+            let at = points(&mesh);
+            // The box: 0.92 of a piece long, 0.56 g thick, 1.24 g wide; its
+            // middle 0.98 g over the axis.
+            let (lx, ty, wz) = (2.0 * SPAN * piece / 2.0, 0.56 * g, 1.24 * g);
+            let centre = [(n as f32 + 0.5) * piece, 0.98 * g];
+            let world: Vec<[f32; 3]> = at
+                .iter()
+                .map(|p| [centre[0] + p[0] * lx, centre[1] + p[1] * ty, p[2] * wz])
+                .collect();
+            let top = world.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
+            let half = world.iter().map(|p| p[2].abs()).fold(0., f32::max);
+            let rear = world.iter().map(|p| p[0]).fold(f32::MIN, f32::max);
+            let over = rear - (n as f32 + 1.0) * piece;
+            let near_front = world
+                .iter()
+                .filter(|p| p[0] < centre[0] - 0.4 * lx)
+                .map(|p| p[2].abs())
+                .fold(0., f32::max);
+            let near_rear = world
+                .iter()
+                .filter(|p| p[0] > centre[0] + 0.3 * lx)
+                .map(|p| p[2].abs())
+                .fold(0., f32::max);
+            println!(
+                "{n:>4}  {g:>5.2}  {ty:>11.2}  {:>10.2}  {:>10.2}  {top:>15.2}  {over:>24.2}",
+                2.0 * half,
+                near_rear / near_front
+            );
+            crest.push(top);
+            wide.push(half);
+            assert!(near_rear < near_front, "piece {n} narrows toward its tail");
+            // The crown stands at most 0.04 of a thickness over its box.
+            assert!(top <= centre[1] + ty * 0.6 + 1e-3, "piece {n} stands proud");
+            for tri in world.chunks(3) {
+                for (a, b) in [(0, 1), (1, 2), (2, 0)] {
+                    edges.push((tri[a], tri[b]));
+                }
+            }
+        }
+        // The body's outline.
+        let buckets = 33;
+        let side = envelope(&edges, buckets, 1.0, |p| p[1]);
+        let plan = envelope(&edges, buckets, 1.0, |p| p[2].abs());
+        println!("\nside outline, highest metre-by-metre (m over the axis), head to tail:");
+        println!(
+            "{}",
+            side.iter()
+                .map(|v| format!("{v:.1}"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        );
+        println!("half-width of the back plates in plan (m):");
+        println!(
+            "{}",
+            plan.iter()
+                .map(|v| format!("{v:.1}"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        );
+        for (k, row) in (1..=8).rev().enumerate() {
+            let h = row as f32 * 0.5;
+            let line: String = side
+                .iter()
+                .map(|&v| if v >= h { '#' } else { ' ' })
+                .collect();
+            println!("{:>4.1} |{line}", h + 0.0 * k as f32);
+        }
+        println!(
+            "taper: plate width root {:.2} m, tip {:.2} m, ratio {:.2}; crest root {:.2}, tip {:.2}",
+            2.0 * wide[0],
+            2.0 * wide[PLATES - 1],
+            wide[PLATES - 1] / wide[0],
+            crest[0],
+            crest[PLATES - 1]
+        );
+        assert!(wide.windows(2).all(|w| w[1] < w[0]), "narrows every piece");
+        assert!(wide[PLATES - 1] / wide[0] < 0.4);
     }
 }

@@ -15,6 +15,17 @@ fn point((x, z): Key) -> Vec2 {
 // Turf settles back after the buried mass passes. The crease and any
 // broken banks remain. Each vertex stays on its original patch of ground.
 const SETTLE: u32 = sim::TICK_HZ / 2;
+/// **The swell ahead of a pass's head**: how many rises along the lead, how
+/// far across each reaches (m), and for a rise `d` metres ahead of the head in
+/// a lead of `lead`, how high it stands (m) and how far the crack along its
+/// crest opens each side. Highest, and cracked widest, at the head.
+const SWELLS: usize = 8;
+const SWELL_RADIUS: f32 = 3.4;
+fn swell(d: f32, lead: f32) -> (f32, f32) {
+    let near = (1. - d / (lead * 1.25)).clamp(0., 1.);
+    (1.3 * (0.5 + 0.5 * near), 0.7 + 1.1 * near)
+}
+
 #[derive(Default)]
 pub(super) struct Soil {
     y: f32,
@@ -116,6 +127,38 @@ impl Furrow {
             if lift > soil.height(now) {
                 soil.lift = lift;
                 soil.pressed = now;
+            }
+        });
+        self.changed = now;
+        self.settling = now.saturating_add(SETTLE);
+    }
+
+    /// **A rise in the ground travelling one way**: the same lift as a press,
+    /// and along its line a crack, `crack` metres each side of it, which
+    /// darkens the cells it crosses (a split, as a slam's rays leave).
+    #[allow(clippy::too_many_arguments)]
+    fn heave(
+        &mut self,
+        now: u32,
+        at: Vec3,
+        way: Vec2,
+        radius: f32,
+        height: f32,
+        crack: f32,
+        y: &impl Fn(Vec2) -> f32,
+    ) {
+        let way = way.normalize_or(Vec2::X);
+        self.work(at, radius, y, |soil, d| {
+            let weight = 1. - d.length_squared() / (radius * radius);
+            soil.crease = soil.crease.max(weight);
+            let lift = height * weight * weight;
+            if lift > soil.height(now) {
+                soil.lift = lift;
+                soil.pressed = now;
+            }
+            let split = 1. - d.perp_dot(way).abs() / crack;
+            if split > 0. && d.dot(way).abs() < 1.5 {
+                soil.split = soil.split.max(split);
             }
         });
         self.changed = now;
@@ -240,19 +283,24 @@ impl Furrow {
         }
         // **The ground swells and splits ahead of a pass's head**, for the
         // lead a fighter has to step out of its lane (`quarry::LEAD`): a
-        // low ridge that travels with it, higher nearer the head.
+        // moving mound a metre high and six or seven across, a ridge every
+        // 2.5 m so it is one rise and not beads, highest at the head and lower
+        // to the far end of the lead, with a dark crack along its crest that
+        // opens wider the nearer the head comes. (Before 2027-01-02 this was
+        // four presses 0.5 m high at most, a hand's breadth once the mesh
+        // took its jitter: a grey scar and no rise.)
         if let Some(way) = tail.going() {
             let lead = quarry::LEAD.to_f32_for_render();
             let way = Vec3::new(way.x.to_f32_for_render(), 0., way.z.to_f32_for_render());
-            for k in 1..=4 {
-                let d = lead * k as f32 / 4.;
+            for k in 1..=SWELLS {
+                let d = lead * k as f32 / SWELLS as f32;
                 let mut at = root + way * d;
                 if open(at) || wet(at) {
                     continue;
                 }
                 at.y = ground(at.xz());
-                let near = 1. - d / (lead * 1.25);
-                self.press(w.frame, at, radius, 0.5 * near, &ground);
+                let (height, crack) = swell(d, lead);
+                self.heave(w.frame, at, way.xz(), SWELL_RADIUS, height, crack, &ground);
             }
         }
         // A pass breaker cresting is the one thing under the ground that has
