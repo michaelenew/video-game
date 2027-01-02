@@ -27,7 +27,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - aka: net bins, soak, load test, p2p localhost
 - kind: tool
 - state: BUILT (last touched 2026-12-31); not run here, so what they currently report is not verified
-- lives: `crates/net/src/bin/load.rs`; `crates/net/src/bin/soak.rs`; `crates/net/src/bin/p2p_localhost.rs`
+- lives: `crates/net/src/bin/load.rs`; `crates/net/src/bin/soak.rs`; `crates/net/src/bin/p2p_localhost.rs`; [0029 networking at scale](../../design/exploration/0029_networking_at_scale.md)
 - needs: net-rollback-session, net-meeting-lines
 - used by: (none known)
 - try: `./scripts/cargo.sh run --release -p net --bin soak`

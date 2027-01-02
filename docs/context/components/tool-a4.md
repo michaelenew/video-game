@@ -44,10 +44,10 @@ Parts of [tell-prose-rig](tool.md#tell-prose-rig). Format: [README](README.md). 
 
 ### tell-fair-punishing
 - is: fair and punishing as two sets of numbers for the mechanic courses, why a course run failed with the one change that would have fixed it, and how long she could stand still at the end of a stretch before something fails her
-- aka: tell::fair, tell::why, tell::safety, fair vs punishing, cost of failure, why the run failed
+- aka: tell::fair, tell::why, tell::safety, fair vs punishing, cost of failure, why the run failed, failure and calibration, juice
 - kind: tool
 - state: BUILT (last touched 2026-12-31); `tests/fair.rs`, `why.rs`
-- lives: `crates/tell/src/fair.rs`; `crates/tell/src/why.rs`; `crates/tell/src/safety.rs`; `crates/tell/tests/fair.rs`; `crates/tell/tests/why.rs`
+- lives: `crates/tell/src/fair.rs`; `crates/tell/src/why.rs`; `crates/tell/src/safety.rs`; `crates/tell/tests/fair.rs`; `crates/tell/tests/why.rs`; [juice, failure and calibration research](../../design/juice-failure-calibration.md)
 - needs: hunt-course-runners, challenge-course-tables
 - used by: class-courses, tell-prose-rig
 - try: `./scripts/test-all.py -p tell --only fair,why`

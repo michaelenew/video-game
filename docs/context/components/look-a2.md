@@ -24,10 +24,10 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 
 ### look-lights-and-pods
 - is: the column of light over a thing lying about (the recruit's kit and the morph's parts, to find it across the basin), the lights of the one-minute climb (the slabs that rise, the rests' crystals dark until reached), and the seed pods as colour, light and motion
-- aka: look::beacon, look::climb, look::pod, beacon, climb lights, pod glow, column of light
+- aka: look::beacon, look::climb, look::pod, beacon, climb lights, pod glow, column of light, loot beacons, one gold light, loot light
 - kind: look
 - state: BUILT (last touched 2026-12-31); drawn by `game::climblight` and its `light.wgsl`
-- lives: `crates/look/src/beacon.rs`; `crates/look/src/climb.rs`; `crates/look/src/pod.rs`
+- lives: `crates/look/src/beacon.rs`; `crates/look/src/climb.rs`; `crates/look/src/pod.rs`; [loot beacons (one gold)](../../world/loot/README.md)
 - needs: glide-pods, underfall-climb, novice-recruit-kit
 - used by: underfall-climb, lit-way-look, eye-draws-things
 - try: `cargo run -p look --example cover`

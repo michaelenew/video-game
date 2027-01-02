@@ -5,7 +5,7 @@
 - aka: crates/sound, patches, synth, foley, the voice, sound design, Patch::render, no recordings
 - kind: sound
 - state: BUILT (last touched 2027-01-02); owner found the opening's effects poor across cuts (2026-12-29); what it sounds like needs ears, not a test
-- lives: `crates/sound/src/lib.rs`; `crates/sound/src/patch.rs`; `crates/sound/src/synth.rs`; `crates/sound/src/foley.rs`; [sound design](../../design/sound.md); [sound page](../sound.md)
+- lives: `crates/sound/src/lib.rs`; `crates/sound/src/patch.rs`; `crates/sound/src/synth.rs`; `crates/sound/src/foley.rs`; [sound design](../../design/sound.md); [sound page](../sound.md); [0005 sound, derived](../../design/exploration/0005_sound.md)
 - needs: none
 - used by: sound-cues, sound-advancement-cue, sound-sheet-tool, opening-sound
 - try: `cargo run -p sound --example sheet`

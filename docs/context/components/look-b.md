@@ -137,7 +137,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - aka: greatfall, falls.rs, greatfall.wgsl, curtain, waterfall, the two falls
 - kind: look
 - state: BUILT (last touched 2026-12-31)
-- lives: `crates/game/src/greatfall.rs`; `crates/game/src/falls.rs`
+- lives: `crates/game/src/greatfall.rs`; `crates/game/src/falls.rs`; [fall-view round](../../world/fall-view/README.md); [fallgoal round](../../world/fallgoal/README.md)
 - needs: arenas-and-dev-rooms, underfall-pit-roof
 - used by: underfall
 - try: not verified
@@ -154,10 +154,10 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 
 ### distance-streaming
 - is: the valley drawn by distance: only what is near the camera is built, a few pieces a frame under the opening's cover, off one root at minus the map's origin
-- aka: stream.rs, Stream, load.rs, opening cover, Hold, map_origin, a few pieces a frame
+- aka: stream.rs, Stream, load.rs, opening cover, Hold, map_origin, a few pieces a frame, distant detail, far terrain
 - kind: look
 - state: BUILT (last touched 2026-12-31); page cover lifts in 70 s on a machine with no graphics card (engine.md, 2026-12-27)
-- lives: `crates/game/src/stream.rs`; `crates/game/src/load.rs`; `crates/game/src/opening.rs`; [atlas](../../design/atlas.md); [engine](../engine.md)
+- lives: `crates/game/src/stream.rs`; `crates/game/src/load.rs`; `crates/game/src/opening.rs`; [atlas](../../design/atlas.md); [engine](../engine.md); [0028 distant detail](../../design/exploration/0028_distant_detail.md)
 - needs: atlas-plan, terrain-queries, world-shift-rule
 - used by: land-drawn, valley, intro-scene-opening
 - try: `./scripts/cargo.sh run --release -p game -- --profile`

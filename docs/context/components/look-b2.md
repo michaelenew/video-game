@@ -127,7 +127,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - aka: contour, horns, carapace, anatomy, exploration 0027 0030 0031, grown bodies, sculpted Ridgeback armour
 - kind: look
 - state: BUILT (last touched 2026-12-31); the grow step itself is in creature-skins
-- lives: `crates/game/src/contour.rs`; `crates/game/src/horns.rs`; `crates/game/src/carapace.rs`; `crates/game/src/anatomy.rs`; [0030 target body](../../design/exploration/0030_a_target_body.md)
+- lives: `crates/game/src/contour.rs`; `crates/game/src/horns.rs`; `crates/game/src/carapace.rs`; `crates/game/src/anatomy.rs`; [0030 target body](../../design/exploration/0030_a_target_body.md); [0027 contours](../../design/exploration/0027_contours.md); [0031 two more targets](../../design/exploration/0031_two_more_targets.md)
 - needs: creature-generator, creature-skins
 - used by: pretty-switch, crossbreed-hand-edits
 - try: variable-driven ignored mesh dumps in `grown.rs`, `bred.rs` (code map: switches)
@@ -137,7 +137,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - aka: touch.rs, hand-edited crossbreeds, 0033
 - kind: look
 - state: BUILT (last touched 2026-12-31); mesh dump is ignored by default, variable-driven
-- lives: `crates/game/src/touch.rs`; [0033](../../design/exploration/0033_hand_edited_crossbreeds.md)
+- lives: `crates/game/src/touch.rs`; [0033](../../design/exploration/0033_hand_edited_crossbreeds.md); [0032 growing crossbreeds](../../design/exploration/0032_growing_crossbreeds.md)
 - needs: grown-body-parts, bred-kinds
 - used by: 
 - try: the ignored test in `touch.rs` (see switches)

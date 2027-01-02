@@ -37,7 +37,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - aka: novice.rs, tended.rs, story.rs, --novice, --morph, Story choice
 - kind: system
 - state: BUILT (last touched 2027-01-02 for novice and story; tended 2026-12-31). `--morph` is on in Play; no cage and no ball since 2026-12-28
-- lives: `crates/game/src/novice.rs`; `crates/game/src/tended.rs`; `crates/game/src/story.rs`; [cut C](../../world/systems/cut-c.md); [morph N](../../world/systems/morph-n.md)
+- lives: `crates/game/src/novice.rs`; `crates/game/src/tended.rs`; `crates/game/src/story.rs`; [cut C](../../world/systems/cut-c.md); [morph N](../../world/systems/morph-n.md); [frozen after waking](../../world/systems/frozen-after-waking.md)
 - needs: novice-recruit-kit, morph-creature, opening-tapes, underfall-wreck-site
 - used by: first-hunt, morph-companion, intro-scene-opening
 - try: `./scripts/cargo.sh run --release -p game -- --novice`; `--morph`

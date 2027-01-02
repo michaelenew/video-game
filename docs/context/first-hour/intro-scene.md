@@ -1,6 +1,6 @@
 # The opening attack and the handoff to the Recruit
 
-**Story** on [the joined branch](../streams.md) plays 895 ticks of hauling and 4,088 ticks of fighting and falling in the bowl. At 60 Hz this is 83.05 seconds. Both
+**State (coordinator, 2027-01-02): the intro's art review is not this week (focus week); its scene plays in Story; not paused as a system.** **Story** on [the joined branch](../streams.md) plays 895 ticks of hauling and 4,088 ticks of fighting and falling in the bowl. At 60 Hz this is 83.05 seconds. Both
 recordings must pass the local driver with matching checksums. See [the rules](../principles.md)
 and [delivery checks](../roadmap/first-hour-delivery.md).
 

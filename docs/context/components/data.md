@@ -25,7 +25,7 @@
 - aka: growth table, growth.rs, habits, clutter, scatter by rule, teeming by rule
 - kind: data
 - state: BUILT (last touched 2026-12-31); the rule-based part a place generator would start from
-- lives: `crates/sim/src/underfall/growth.rs`; `crates/sim/tests/growth.rs`; [underfall lessons](../places/underfall-lessons.md)
+- lives: `crates/sim/src/underfall/growth.rs`; `crates/sim/tests/growth.rs`; [underfall lessons](../places/underfall-lessons.md); [teem round](../../world/teem/README.md); [teeming by rule](../../world/teeming-by-rule.md)
 - needs: terrain-asks-rule
 - used by: underfall, place-generator
 - try: `cargo run --release -p sim --example growthmap -- x0 x1 z0 z1 ppm out.ppm`

@@ -27,7 +27,7 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - aka: knockdown, prone, fall, the fighter fall, recovery, heavy-hit recovery, ImpactRecovery, Phase::Floor, rising, the repeat-launch rule, thrown animals
 - kind: system
 - state: BUILT for fighters; PARTLY for animals: the combat lead's order (2027-01-02) to throw and floor the Underfall's small bred kinds by the same rule is the open next step (streams.md), state of that not verified
-- lives: `crates/sim/src/state/impact.rs`; `crates/sim/tests/recovery.rs`; `crates/sim/tests/recovery_decisions.rs`; `crates/sim/tests/thrown_animals.rs`; [recovery intent](../intent/recovery.md); [first-hunt knockdown](../creatures/first-hunt-knockdown.md); [knockdown by kind](../creatures/knockdown-by-kind.md); [stun design](../../design/stun.md)
+- lives: `crates/sim/src/state/impact.rs`; `crates/sim/tests/recovery.rs`; `crates/sim/tests/recovery_decisions.rs`; `crates/sim/tests/thrown_animals.rs`; [recovery intent](../intent/recovery.md); [first-hunt knockdown](../creatures/first-hunt-knockdown.md); [knockdown by kind](../creatures/knockdown-by-kind.md); [stun design](../../design/stun.md); [one fall rule (hazards section 4)](../../design/hazards.md)
 - needs: stun-knockback, hit-resolution, oven-baked-tuning
 - used by: first-hunt-rules, kit-champion, kit-reaver, kit-elementalist, kit-blood-mage, kit-dual-mage, pass-breaker-monster (OWED: what a knockdown does to the tail is not specified)
 - try: `./scripts/test-all.py -p sim --only recovery,thrown_animals`
@@ -47,7 +47,7 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - aka: Champion, Dace (the Story's Champion, inferred from intro notes), sword hammer spear, Rush, the Bear, Bear paw, bear_lands
 - kind: system
 - state: BUILT (reworked 2026-10-12, 10-13, 10-20; Bear 2026-12-26, unplayed); the class you are when none is named. Key abilities are withheld from players by the first job
-- lives: `crates/sim/src/moves.rs` (`mod champion`); `crates/sim/tests/champion_rework.rs`; [kits: champion](../classes/kits.md); [kit design](../../design/kits/champion.md); [0015](../../design/exploration/0015_champion_momentum_and_the_charge.md)
+- lives: `crates/sim/src/moves.rs` (`mod champion`); `crates/sim/tests/champion_rework.rs`; [kits: champion](../classes/kits.md); [kit design](../../design/kits/champion.md); [0015](../../design/exploration/0015_champion_momentum_and_the_charge.md); [champion spec](../../design/champion.md)
 - needs: move-tables, aiming, hit-resolution
 - used by: class-advancement, intro-crew-script
 - try: `cargo run -p sim --bin frametable`
@@ -57,7 +57,7 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - aka: Shadow Reaver, Reaver, shadow, Sentence, lotus, Lever, Gallows, Plunge, shadow.rs, the Reaver's second body
 - kind: system
 - state: BUILT (third pass 2026-10-12, tweaks 10-18; Lever 2026-12-26, unplayed). Known gap REAVER-5 (dash, whirl and dodge still cross 50 to 75 m gaps) is the owner's to rule
-- lives: `crates/sim/src/moves.rs` (`mod reaver`); `crates/sim/src/shadow.rs`; `crates/sim/tests/reaver.rs`; `crates/sim/tests/reaver_setups.rs`; [kit design](../../design/kits/shadow-reaver.md); [0014](../../design/exploration/0014_shadow_reaver_marks_and_throws.md); [kits page](../classes/kits.md)
+- lives: `crates/sim/src/moves.rs` (`mod reaver`); `crates/sim/src/shadow.rs`; `crates/sim/tests/reaver.rs`; `crates/sim/tests/reaver_setups.rs`; [kit design](../../design/kits/shadow-reaver.md); [0014](../../design/exploration/0014_shadow_reaver_marks_and_throws.md); [kits page](../classes/kits.md); [reaver v2](../../design/shadow-reaver-v2.md); [plan v2](../../design/plans/shadow-reaver-v2.md); [0011](../../design/exploration/0011_shadow_reaver_on_three_clicks.md); [0013 dual blades](../../design/exploration/0013_shadow_reaver_dual_blades.md); [0040 setups and cash-ins](../../design/exploration/0040_reaver_setups_and_cash_ins.md)
 - needs: move-tables, aiming, hit-resolution
 - used by: intro-crew-script, pass-breaker-monster (the Lever opens its cracked plates), class-advancement
 - try: `./scripts/test-all.py -p sim --only reaver,reaver_clicks`
@@ -67,7 +67,7 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - aka: Elementalist, stones, stones.rs, Raise, Fissure, Vise, Bolt, Cataclysm, fire pillar, air ball, `vise.rs`
 - kind: system
 - state: BUILT (2026-10-09; quality pass 10-18; Vise 2026-12-26, unplayed); her fire pillar wins most creature fights from range (`CLASS-1` watch item)
-- lives: `crates/sim/src/moves.rs` (`mod elementalist`); `crates/sim/src/stones.rs`; `crates/sim/src/vise.rs`; `crates/sim/src/bolt.rs`; `crates/sim/src/gust.rs`; `crates/sim/tests/stones.rs`; [kit design](../../design/kits/elementalist.md); [0008](../../design/exploration/0008_elementalist_on_three_clicks.md)
+- lives: `crates/sim/src/moves.rs` (`mod elementalist`); `crates/sim/src/stones.rs`; `crates/sim/src/vise.rs`; `crates/sim/src/bolt.rs`; `crates/sim/src/gust.rs`; `crates/sim/tests/stones.rs`; [kit design](../../design/kits/elementalist.md); [0008](../../design/exploration/0008_elementalist_on_three_clicks.md); [elementalist (v1 spec)](../../design/elementalist.md); [elementalist v2](../../design/elementalist-v2.md); [plan v2](../../design/plans/elementalist-v2.md); [0001 control budget](../../design/exploration/0001_control_budget.md); [0002](../../design/exploration/0002_elementalist_full_kit.md); [0003](../../design/exploration/0003_elementalist_what_it_looks_like.md); [0004](../../design/exploration/0004_elementalist_space_into_damage.md)
 - needs: move-tables, aiming, terrain-queries
 - used by: intro-crew-script, class-advancement
 - try: `./scripts/test-all.py -p sim --only stones,elementalist_clicks`
@@ -77,7 +77,7 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - aka: Blood mage, blood, territory, stains, ground.rs, thorns, Thorns, thralls, haemorrhage
 - kind: system
 - state: BUILT (round three 2026-11-07; Thorns 2026-12-26); played once and largely unplayed since. v1 documents are not to be built from
-- lives: `crates/sim/src/moves.rs` (`mod blood`); `crates/sim/src/ground.rs`; `crates/sim/src/thorns.rs`; `crates/sim/src/state/bleeds.rs`; `crates/sim/src/state/thorns.rs`; [kit design](../../design/kits/blood-mage.md); [0038](../../design/exploration/0038_blood_mage_the_world_bleeds.md)
+- lives: `crates/sim/src/moves.rs` (`mod blood`); `crates/sim/src/ground.rs`; `crates/sim/src/thorns.rs`; `crates/sim/src/state/bleeds.rs`; `crates/sim/src/state/thorns.rs`; [kit design](../../design/kits/blood-mage.md); [0038](../../design/exploration/0038_blood_mage_the_world_bleeds.md); [blood mage spec](../../design/blood-mage.md); [plan v1](../../design/plans/blood-mage-v1.md); [0009](../../design/exploration/0009_blood_mage_on_three_clicks.md); [0015 blaster](../../design/exploration/0015_blood_mage_blaster.md); [0016 thralls and the Well](../../design/exploration/0016_blood_mage_thralls_and_the_well.md); [0021 territory](../../design/exploration/0021_blood_mage_territory.md)
 - needs: move-tables, aiming
 - used by: intro-crew-script, class-advancement
 - try: `./scripts/test-all.py -p sim --only blood_mage,haemorrhage`
@@ -87,17 +87,17 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - aka: Dual mage, dual, two bars, storm, lance, chain, Abyss, Judgement, twinlance, twin_lance_path
 - kind: system
 - state: BUILT (2026-11-04, adjusted 11-06 and 11-08; Twin lance 2026-12-26, unplayed); Q and E becoming persistent is OWED (the owner; not built as far as documents say)
-- lives: `crates/sim/src/moves.rs` (`mod dual`); `crates/sim/src/dual.rs`; `crates/sim/tests/dual_mage.rs`; `crates/sim/tests/dual_spells.rs`; [kit design](../../design/kits/dual-mage.md); [0037](../../design/exploration/0037_dual_mage_the_razor_edge.md)
+- lives: `crates/sim/src/moves.rs` (`mod dual`); `crates/sim/src/dual.rs`; `crates/sim/tests/dual_mage.rs`; `crates/sim/tests/dual_spells.rs`; [kit design](../../design/kits/dual-mage.md); [0037](../../design/exploration/0037_dual_mage_the_razor_edge.md); [dual mage spec](../../design/dual-mage.md); [dual mage v2](../../design/dual-mage-v2.md); [plan v2](../../design/plans/dual-mage-v2.md); [0010](../../design/exploration/0010_dual_mage_spells.md); [0015 spellbook](../../design/exploration/0015_dual_mage_spellbook.md); [0016 controls](../../design/exploration/0016_dual_mage_controls.md); [0017 imagery](../../design/exploration/0017_dual_mage_imagery.md)
 - needs: move-tables, aiming
 - used by: class-advancement
 - try: `./scripts/test-all.py -p sim --only dual_mage,dual_spells`
 
 ### kit-bulwark
 - is: the Bulwark: the shield as a battery; set aside by the owner (2026-12-25 "not a real class"): code, fights and tests stay, no model, no ability, no picker
-- aka: Bulwark, shield battery, bulwark.rs, the set-aside class
+- aka: Bulwark, shield battery, bulwark.rs, the set-aside class, Gatekeeper (the retired class it replaced)
 - kind: system
 - state: PAUSED (set aside by the owner; never offered or designed for unless the owner asks; never part of a movement section or test)
-- lives: `crates/sim/src/bulwark.rs`; `crates/sim/tests/bulwark.rs`; [kit design](../../design/kits/bulwark.md); [bulwark v2](../../design/bulwark-v2.md)
+- lives: `crates/sim/src/bulwark.rs`; `crates/sim/tests/bulwark.rs`; [kit design](../../design/kits/bulwark.md); [bulwark v2](../../design/bulwark-v2.md); [bulwark spec](../../design/bulwark.md); [plan v2](../../design/plans/bulwark-v2.md); [0012](../../design/exploration/0012_bulwark_on_three_clicks.md); [gatekeeper retirement (what it replaced)](../../design/gatekeeper-retirement.md)
 - needs: move-tables, defence-guard-dodge
 - used by: (nothing player-facing: only `ALL_CLASSES` in sim tests)
 - try: `cargo run -p sim --bin weight`
@@ -107,7 +107,7 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - aka: Recruit, the novice (salvage's Novice), starter class, spear, recruit_kit
 - kind: system
 - state: BUILT (the module `moves::recruit` exists; details of the current kit: state not verified beyond tests `recruit_kit.rs`, `recruit_jump.rs`)
-- lives: `crates/sim/src/moves.rs` (`mod recruit`); `crates/sim/tests/recruit_kit.rs`; `crates/sim/tests/recruit_jump.rs`; [classes page](../classes.md); [first job](../intent/first-job.md)
+- lives: `crates/sim/src/moves.rs` (`mod recruit`); `crates/sim/tests/recruit_kit.rs`; `crates/sim/tests/recruit_jump.rs`; [classes page](../classes.md); [first job](../intent/first-job.md); [brief 01 novice and looting](../../world/systems/brief-01-novice-and-looting.md)
 - needs: move-tables, aiming, novice-recruit-kit
 - used by: first-hunt-rules, class-advancement, fight-sheet
 - try: `./scripts/test-all.py -p sim --only recruit_kit,recruit_jump`
@@ -177,7 +177,7 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - aka: wreck, salvage, the Novice, Carry, offer_line, the wagon, the hulk (the wagon's shape is `underfall/wreck.rs`: a different file), HULK
 - kind: system
 - state: BUILT (both last changed 2027-01-02); weapons never break (owner, 2027-01-02). Trap: `crates/sim/src/underfall/wreck.rs` is only the wagon's solids, not this
-- lives: `crates/sim/src/salvage.rs`; `crates/sim/src/wreck.rs`; `crates/sim/tests/salvage.rs`; `crates/sim/tests/wreck.rs`; [cut C](../../world/systems/cut-c.md); [code map: creatures and things](../code/sim-world/creatures-and-things.md)
+- lives: `crates/sim/src/salvage.rs`; `crates/sim/src/wreck.rs`; `crates/sim/tests/salvage.rs`; `crates/sim/tests/wreck.rs`; [cut C](../../world/systems/cut-c.md); [code map: creatures and things](../code/sim-world/creatures-and-things.md); [brief 01 novice and looting](../../world/systems/brief-01-novice-and-looting.md); [cut A](../../world/systems/cut-a.md); [cut B](../../world/systems/cut-b.md); [bytes plan](../../world/systems/bytes-plan-novice-kit.md)
 - needs: world-snapshot
 - used by: kit-recruit, morph-creature, class-advancement
 - try: `./scripts/test-all.py -p sim --only salvage,wreck`

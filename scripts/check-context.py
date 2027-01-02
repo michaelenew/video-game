@@ -70,7 +70,7 @@ def main():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import components
 
-    more, _ = components.check(hard_modules=os.environ.get("COMPONENTS_HARD") == "1")
+    more, _ = components.check()
     bad += more
     for b in bad:
         print(b)

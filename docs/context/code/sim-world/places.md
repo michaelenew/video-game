@@ -55,7 +55,7 @@ Each file is one table. Start one with `--arena <name>`. Recipe: [arenas.md](../
 | `targets.rs`, `targetcourses.rs` | 1,190 / 900 | The timed break-the-targets challenge courses: rules, then tables. [plan](../../../world/first-hour/plan.md) |
 | `tutorial/` | about 2,350 | Room-by-room tutorials, `mod.rs` and one file per class |
 
-## The intro's scene parts (PAUSED 2026-12-26, behind developer flags)
+## The intro's scene parts (behind developer flags; the intro's art review is not this week (focus week); its scene plays in Story; not paused as a system)
 
 See [intro scene](../../first-hour/intro-scene.md) for flags and films.
 
