@@ -48,6 +48,18 @@ pub const BODY_FILL: f32 = 0.40;
 /// times a fighter's, which at the fighters' share stood out of the pit as a
 /// flat, unshadowed orange band (2027-01-02, the pass pictures).
 pub const TAIL_FILL: f32 = 0.10;
+/// **The most the roofed fill may add to a hide, in luminance** (`skin.wgsl`
+/// `FILL_CAP`, held equal by a test): the fill is a share of the hide's own
+/// colour, so a pale hide at the fighters' 0.40 was lifted by 0.36 and stood
+/// out of the pit as a glowing pink herd (2027-01-02). A dark hide is below the
+/// cap and reads as it did: a fighter of albedo luminance 0.35 or less.
+pub const FILL_CAP: f32 = 0.14;
+
+/// The roofed fill actually added to a hide of this albedo luminance (linear),
+/// as `skin.wgsl` computes it: `BODY_FILL` of the colour, to `FILL_CAP`.
+pub fn fill_added(luma: f32, fill: f32) -> f32 {
+    (luma * fill).min(FILL_CAP)
+}
 
 /// **The throats of the holes**: the gain on the ambient term at the sky end
 /// of a hole's inner wall, how it falls toward the cave (the height share to
@@ -221,6 +233,27 @@ mod tests {
         ] {
             assert!(c.iter().all(|v| (0.0..=1.0).contains(v)));
         }
+    }
+
+    #[test]
+    fn the_shader_holds_the_same_cap() {
+        let wgsl = include_str!("../../game/src/skin.wgsl");
+        assert!(wgsl.contains(&format!("const FILL_CAP: f32 = {FILL_CAP:.2};")));
+    }
+
+    #[test]
+    fn a_pale_bred_hide_is_lifted_by_no_more_than_the_cap() {
+        use crate::palette::lit;
+        let hide = [0.80f32, 0.45, 0.45];
+        let luma = |c: [f32; 3]| 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+        let add = fill_added(luma(hide), BODY_FILL);
+        assert!(add <= FILL_CAP && luma(hide) * BODY_FILL > FILL_CAP);
+        let k = add / luma(hide);
+        let capped = lit(hide.map(|v| v * (1.0 + k)));
+        let flat = lit(hide.map(|v| v * (1.0 + BODY_FILL)));
+        assert!(luma(capped) < luma(flat));
+        // A fighter-dark hide is untouched by the cap.
+        assert_eq!(fill_added(0.3, BODY_FILL), 0.3 * BODY_FILL);
     }
 
     #[test]
