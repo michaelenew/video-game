@@ -1,0 +1,65 @@
+REPORT
+
+1. What I did, in order
+   frame 0: started recruit_camp as the Recruit. Held a guard's spear, no armour, 0 salves. Saw a bare earth slope, green hills, and a tall post with a flag.
+   frame 22-1066: looked round, then walked with w through a camp of tents, crates and fences. `take` said "nothing within reach". The kit showed only lmb, dodge, jump and crouch. The sound line said "footfalls on earth, at you" again and again, but nothing ever appeared.
+   frame 1305: new creatures listed 74-82 m away, four-legged, walking (b68, b65, b67, b66). b65 was about 5 m tall and the other three about 2 m.
+   frame 2261: `go b67` ended with "a fight: from here it is your own presses". After that `go` and `do` were blocked until the fight ended.
+   frame 2299: a violet lane appeared on the floor ahead of b65. The text said "it drops its head low and a forefoot rakes the ground". I dodged sideways (frame 2307).
+   frame 2362-2409: the lane turned red and b65 charged down it. I had dodged out, and it ended with "head hanging, frill down".
+   frame 2456: first hit landed on b65, "15 over it; its bar nearly full". It is a long fight. Each hit takes 8 or 15, and after about 30 frames of the head-hanging pause it stands up again.
+   frame 2895: violet disc under my feet (a stomp). I dodged back at 2905 and was not hit.
+   frame 3013-3154: it crouched over all four feet, then sprang up and whipped head and tail round. The charge lane came again and I sidestepped it.
+   frame 3354: ran away up the slope with w and lost it.
+   frame 4409: `do goto -100 -20` brought me to the camp proper. It listed "veteran hunter" NPCs and "the captain, who teaches", about 46-79 m away.
+   frame 5033: reached the camp's Shadow Reaver, Elementalist, Blood mage and later a Dual mage and Champion. They stand still and do nothing.
+   frame 5033-5123: `take Blood`, `do talk Blood mage`, and lmb at the Champion (6459) all did nothing visible. I stood on the Blood mage's spot with no effect.
+   frame 5443-5688: walked to the captain, who shows as a translucent cylinder next to a board. A fence stopped me, and lmb and approach did nothing.
+   frame 6062: `hop run 3m` rose 4 m and landed 1.5 m away. `raw w+jump 40` then carried me onto a platform at y3.1 (6102).
+   frame 6962-10172: walked south-east, through shallow water, and got stuck on a steep slope at frame 10172.
+   frame 10316-12240: held w+jump up the grass slope and reached y15-16. It is too steep to climb higher. I could see ridges and cliffs in every direction.
+   frame 12240-16277: trekked toward (-150,150). The creatures reappeared (b65-b68) and I got stuck at 16277.
+   frame 17348: a second fight at (-191,63) against b65 and the small ones. The small ones (b66-b68) only wander and hop, and none ever attacked me.
+   frame 17755-17803: dodged d+dodge but stayed in the lane. The charge hit me, "your bar about seven tenths... the blow lifts you off your feet". I sprawled and was back on my feet at 17875.
+   frame 17993-18049: a violet fan (tail sweep) behind b65. I was standing in it, it turned red, and I was hit again, down to "about half".
+   frame 18100-18222: fled. b65 "walks away from you".
+   frame 18622-20703: walked toward the grey structures to the east. At 20703 I was at (27.6,-4.6) beside the camp's wall.
+   frame 20927-30248: treks to (120,-20), (250,-10) and (100,-150). All ended "stuck" on steep ridges, for example 23312, 27626 and 30248.
+   frame 33825: a trek toward (-60,-100) ended stuck. The captain and hunters were visible 115-148 m away.
+   frame 35124-36031: returned to the camp, stood by the Champion at (-54,11.5), and waited. At 36031 (10:00 session time) I stopped.
+
+2. The moments
+   Arrival: frame 0. I expected a camp with people. What I saw was empty slopes, a flag post and a tent. Nobody spoke to me and no goal was shown.
+   First sight: frame 1305. Four creatures listed 74-82 m away. Later, at frame 2804, a group of named hunters and the captain appeared 145-176 m away.
+   First fight: frame 2261 ("a fight: from here it is your own presses"). It lasted about 700 frames against b65. I learned to read the lane and disc markers and dodge. I landed about 8-15 per hit and took no damage that time.
+   First death: did not die. I ended about half health after two hits at 17803 and 18049.
+
+3. Where I was lost, bored or stuck
+   - frame 142-1066: "footfalls on earth, at you" sounded almost constantly, but no creature was ever shown, so I could not tell what it meant.
+   - frame 5033-6459: I tried `take`, `do talk`, lmb and walking up to the camp NPCs. Nothing responded and I found no way to interact. The captain "who teaches" never did anything. I was lost on what the camp was for.
+   - frame 10172, 16277, 23312, 27626, 30248, 33825: `do goto` gave "stuck: no nearer the goal" on the slopes. Holding w+jump climbed some slopes (frame 10316, 10916) but not the steep faces.
+   - frame 2456-3154: my damage is tiny (8 or 15 against a huge bar), so the big b65 fight felt endless.
+   - frame 2673-2724: I often could not tell where the foe was after a charge. It went behind me and I had to `look round`.
+   - frame 17445: the `raw lmb 20` taps often missed because the foe was off my crosshair. I had to send `look at b65` first and let the look arrive.
+
+3b. Where I was when I stopped, and why
+   frame 36031: standing beside the Champion at (-54,11.5) in the camp, bar about half. Reason: nothing left I wanted to do. I had reached the time and command minimum, and the only interactive thing I found was the fight.
+   I still wanted to talk to the captain, get a salve or armour, and finish b65. Nothing in the game stopped me except that I found no command for the NPCs. I never found a salve or any loot.
+
+4. I wish I could ...
+   - talk to or take a lesson from the captain (I tried `take`, `do talk` and attack, and nothing happened at frame 5123 and 6459).
+   - see an NPC's name in `obs` so I could `go` to it. They show only as "a veteran hunter ... standing still", and `go captain` said "no_target" at frame 1.02 of the session.
+   - know the directions of "footfalls ... at you" (frame 1066 onward).
+   - have a `go` that does not give up ("stuck") on slopes, or a way to climb the grassy steeps.
+   - get a salve, armour or any loot. `take` never found anything (frame 1).
+
+5. It would be cool if ...
+   - the captain said what to do, for example "kill a big creature".
+   - the big creature's violet marks had a clearer safe side.
+   - damage to b65 were visible as more than a tenth of a bar.
+
+6. Would I go on?
+   Somewhat. The dodge-and-punish fight with the lane, disc and fan markers was readable and satisfying once I saw the cycle, for example at frame 2362-2456. But the camp was inert, I had no idea what the goal was, and walking was slow. I would go on if I could find out what the captain teaches.
+
+7. Answers at pauses
+   The game did not ask at a pause.

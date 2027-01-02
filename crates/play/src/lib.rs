@@ -2296,6 +2296,10 @@ impl Session {
         }
         if self.started
             && (self.chain.need_obs || asked)
+            // Only the loose plate's own light is a thing the game draws under every
+            // way look: with the plate held the way back is the lit stakes and banner
+            // (or the lozenge, or nothing under `--way none`), which the picture draws.
+            && self.w.bred.first_hunt == sim::breed::world::FirstHunt::HarrowWon
             && let Some((light, at)) = self.w.harrow_return_light(0)
         {
             use sim::harrow::proof::ReturnLight;

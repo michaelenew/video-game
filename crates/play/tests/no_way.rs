@@ -20,3 +20,24 @@ fn no_stakes_no_banner_and_the_opening_still_faces_the_road() {
     let camp = s.run("obs");
     assert!(camp.contains("a veteran hunter"), "{camp}");
 }
+
+#[test]
+fn with_the_plate_held_and_no_way_nothing_points_the_way_back() {
+    eye::set_way_marks(false);
+    let mut s = Session::new();
+    s.set_screen(true);
+    s.set_picture(true);
+    s.set_scene_words(true);
+    s.run("start recruit_hunter champion");
+    let mut away = s.world().harrow_saddle();
+    away.x = away.x.add(sim::Fx::from_int(40));
+    s.world_mut().players[0].pos = away;
+    for yaw in (0..360).step_by(30) {
+        s.run(&format!("look {yaw} 0"));
+        s.run("step 30");
+        let text = s.run("obs");
+        assert!(!text.contains("glowing marker"), "{yaw}: {text}");
+        assert!(!text.contains("a lit stake"), "{yaw}: {text}");
+        assert!(!text.contains("banner"), "{yaw}: {text}");
+    }
+}

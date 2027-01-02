@@ -39,6 +39,8 @@ pub fn tell_camp(tape: &Tape) -> Result<String, String> {
     let mut left: Option<u32> = None;
     let mut began: Option<u32> = None;
     let mut away_frames = 0u32;
+    let mut herd: Option<u32> = None;
+    let mut closest = f32::MAX;
     let end = tape.play(
         &mut books,
         |_, inputs: [Input; sim::state::MAX_PLAYERS], after: &World| {
@@ -65,6 +67,18 @@ pub fn tell_camp(tape: &Tape) -> Result<String, String> {
                 return;
             }
             began.get_or_insert(after.frame);
+            // The first time the fighter is within 90 m of the herd's mark (where
+            // the herd comes into view), whatever else it has done.
+            if herd.is_none() {
+                let (mx, mz) = sim::breed::homes::HARROW_HUNT_MARK;
+                let mark = V3::new(sim::arena::cm(mx * 100), Fx::ZERO, sim::arena::cm(mz * 100))
+                    .sub(after.map_origin());
+                let d = flat(after.players[0].pos, mark);
+                closest = closest.min(d);
+                if d <= 90.0 {
+                    herd = Some(after.frame);
+                }
+            }
             if left.is_some() {
                 return;
             }
@@ -104,6 +118,18 @@ pub fn tell_camp(tape: &Tape) -> Result<String, String> {
             (f - 90 - began) as f32 / 60.0
         ),
         None => writeln!(out, "never left the camp for the hunt in this tape"),
+    }
+    .unwrap();
+    match herd {
+        Some(f) => writeln!(
+            out,
+            "first within 90 m of the herd's mark {:.0} s after the walk began",
+            f.saturating_sub(began) as f32 / 60.0
+        ),
+        None => writeln!(
+            out,
+            "never came within 90 m of the herd's mark (closest {closest:.0} m)"
+        ),
     }
     .unwrap();
     let mut any = false;

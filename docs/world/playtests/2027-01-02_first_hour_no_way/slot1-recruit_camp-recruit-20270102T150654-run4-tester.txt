@@ -1,0 +1,72 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Sent help, then `start recruit_camp recruit`. I was the Recruit at (-62,24) with a guard's spear, looking at a green valley with a brown road and a signpost.
+   frame 22-626: Looked round. Walked toward the wooden structures and crates. `raw w+jump` got me 3 m up over the crates, then I walked on to a cliff.
+   frame 1226-2202: Walked along a green slope. A herd of four-legged creatures came into view at 83 m (b65, b66, b67, b68). A gold diamond floated over the big one.
+   frame 2862: `go` stopped with "a fight: from here it is your own presses". The big one (b65), about 5 m long, ran at me.
+   frame 2957-3067: A violet lane appeared on the floor and I stood in it. I dodged sideways with d+dodge. It charged past and its head hung low, frill down.
+   frame 3114: First hit on b65, 15 damage.
+   frame 3187-6555: Fought b65 in a long cycle. Each attack showed a coloured warning on the floor first: a lane (charge), a disc (forefoot stomp), or a fan behind it (tail spin). Crouching meant a spin. I dodged each one, then hit it while its head hung low.
+   frame 4472: The only blow I took. The tail fan caught me because my dodge was too short. My bar fell to about eight tenths and never recovered in that fight.
+   frame 6555: Killed b65. It dropped a quarry plate and I used `take`.
+   frame 6586-8144: `obs` gave landmarks. I walked to "the rise on the road back" (-177,58), then to "The hunters in camp" (-53.5,1).
+   frame 8145: `take` handed the plate to the Elementalist and I became the Elementalist. The Novice's spear was gone. Kit: lmb stone pillar, mmb fire pillar, rmb wind ball.
+   frame 8529-10750: Captain's practice course.
+   - Stone lesson: pillars landed beyond the target until I changed my pitch. One stone kill at frame 8602. I never cleared c1.
+   - Fire lesson: killed c8 at frame 9285.
+   - Wind lesson: killed some targets.
+   - Wind-through-fire lesson: hit c5 and c6 at frame 10160.
+   - The ride lesson: killed c0 at frame 10301, but I never flew up.
+   - Structure jump lesson: I stacked stones and reached y3.2, but not the high top.
+   frame 10756-12218: `take previous` returned me to camp. I walked back to the herd at (-190,40).
+   frame 12308-13481: Tried fire, wind and stone on the small creatures. They stayed calm and nothing showed a kill. Walked to (-248,98).
+   frame 13505-15708: Swam across shallow water and tried to climb a steep cliff at (-293,148). I gained only about y7 and was stuck for about 900 frames. Tried stone stairs and they did not carry me up.
+   frame 15708: `look round` from that height showed orange dots floating over a distant mountain peak.
+   frame 16443-19800: Walked toward the peak. I ended up on a steep slope and was stuck again for about 1500 frames, then walked back toward camp.
+   frame 21300-24430: Walked into camp and was blocked by a wall for about 2400 frames. Then jumped past the stepped huts and out the other side.
+   frame 26260-28212: Walked east to (105,61) and (69,100), which was more cliff. Tried jump + wind press in the air for a boost. It gave no lift.
+   frame 30642-31518: Went back to the herd, crouched, rolled, and held the wind ball for a big one.
+   frame 33948-36202: Walked west to cliffs again and did a final `look round` at (-316,37). Reached 10:03 of session time at frame 36202.
+
+2. The moments
+   Arrival: I expected a camp. I got a green valley with a brown road, cliffs on both sides and a signpost (frame 0). It said "view: nothing". No enemy or person was in sight.
+   First sight: the herd at 83 m (frame 2202). Later the hunters and the captain far off (frame 3114), and the orange dots over the peak (frame 15708).
+   First fight: b65 at frame 2862-3114. I expected to just hit it. Instead it telegraphed with floor lanes, and I learned to dodge. Frame 6555 is the kill.
+   First death: did not die. My bar was about eight tenths at the lowest.
+
+3. Where I was lost, bored or stuck
+   - Frames 3187-6555: b65 took about 25 hits at 8 or 15 damage each. It felt like grinding, though the dodge-and-punish rhythm was fun.
+   - Frames 14105-15305 and 17670-19170: `raw w` against steep slopes with no progress. The replies said nothing about being blocked. I wasted about 2400 frames.
+   - Frames 21300-23700: Same problem at a wall in camp. A 2400-frame walk did not move me at all.
+   - Frames 8529-9235: Stone lesson. Pillars rushed past the target. I tried pitch -34, -45, -50, -60 and -75, and one dropped me onto my own pillar. I gave up on c1.
+   - `go` failed with "has not been on your screen" when I typed a wrong place (frame 13505).
+   - `go <name>` failed when I typed "the rise". Only x,z or ids worked.
+   - The small creatures b66, b67 and b68 never attacked. I could not tell whether my pillars hurt them.
+
+3b. Where I was when I stopped, and why
+   frame 36202: standing on a steep cliff slope at about (-316,37), y6.7, after a `look round`. It was "something else": I had reached the 10-minute and 100-command minimum, so I decided to stop.
+   I still wanted to:
+   - find what the orange dots over the far peak were
+   - finish the "ride" and "structure jump" lessons
+   - talk to the other hunters for other classes
+   What stopped me was cliffs I could not climb, and that I had decided to stop.
+
+4. I wish I could ...
+   - see a `blocked` or `stuck` message when walking into a wall. I wasted about 2400 frames walking into cliffs and camp walls (frames 15305, 19170, 23700).
+   - see my aim point or a marker for where a pillar would land. I missed the stone targets repeatedly (frames 8558-9235).
+   - see the creature's health as a number or a better bar. It stayed "about six tenths" for many hits.
+   - use `go` with hunter names or ids. The hunters and captain had no ids, so I walked by coordinates.
+   - tell whether my elemental hits on the small creatures landed (frames 12308-13000).
+   - climb. My stone stairs did not take me up the cliffs (frames 15534, 15654).
+
+5. It would be cool if ...
+   - the big creature staggered after a few hits, so the fight was shorter than 3400 frames.
+   - the fire carpet or wind lifted me, so I could get up cliffs and see the orange dots.
+   - the camp had more to do after the course, such as talking to each hunter.
+
+6. Would I go on?
+   Yes, for the fight. Reading the floor lanes and dodging at the last moment was satisfying (frames 2957, 4052, 6392). I would go on to find the orange dots and the other classes. I would not go on if I had to keep walking into cliffs with no message about being blocked.
+
+7. Answers at pauses
+   The game did not ask any pause questions.
