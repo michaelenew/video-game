@@ -3,16 +3,16 @@
 Format and rules: [README](README.md). The drawn side decides nothing; each piece draws the simulation's own numbers.
 
 ### tuning-palette-f7
-- is: F7, the Oven live in the game: every tuned number editable while it runs, and the bake that commits a session to `tuned.rs` (desktop only)
+- is: Every tuned number editable while the game runs, with a bake that commits a session's changes. Could support tuning any feel number without a rebuild.
 - aka: palette.rs, bake.rs, F7, Oven palette, bake_tuning, UiFocus
 - kind: tool
-- state: BUILT
+- state: BUILT; desktop only
 - lives: `crates/game/src/palette.rs`; `crates/game/src/bake.rs`; [oven knobs](../../design/feel-and-engagement.md)
 - needs: oven-baked-tuning, one-platform-rule
 - try: F7 in a game; `cargo run -p sim --bin bake_tuning`
 
 ### animation-hub
-- is: F9, the animation hub: every clip in the game editable while it runs: timeline, key editor, IK, save and re-bake (the `anim` crate)
+- is: Every clip in the game editable while it runs: timeline, key editor, inverse kinematics, save and re-bake. Could support animating from inside the game.
 - aka: hub.rs, F9, anim hub
 - kind: tool
 - state: BUILT
@@ -21,7 +21,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - try: F9 in a game
 
 ### debug-overlay
-- is: F1 overlay: hit and hurt boxes, guard arcs, shields, mechanic markers, drawn from `state::hitbox` the same description a hit is tested with
+- is: Shows hit and hurt boxes, guard arcs, shields and mechanic markers in the game, drawn from the same description a hit is tested with. Could support checking any blow's reach by eye.
 - aka: debug.rs, F1, hitbox overlay
 - kind: tool
 - state: BUILT
@@ -30,25 +30,25 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - try: F1 in a game
 
 ### profile-readout
-- is: `--profile`: a frame-cost readout on request, with the measuring switches; prints every pipeline as it is asked for
+- is: A frame-cost readout on request, with measuring switches and a list of every pipeline as it is asked for. Could support finding what costs time or causes a hitch.
 - aka: profile.rs, --profile, --sync-pipelines
 - kind: tool
-- state: BUILT; never read a speed off a quick build (CLAUDE.md)
+- state: BUILT; never read a speed off a quick build
 - lives: `crates/game/src/profile.rs`; `./scripts/profile.sh`
 - needs: none
 - try: `./scripts/profile.sh`
 
 ### shot-rig-hooks
-- is: the render-side hooks of the screenshot rig: pictures taken from inside the game on the render frame (`SHOT_RENDER`, `SHOT_IDLE`, `SHOT_OPEN`, `SHOT_FILM`, `SHOT_REC`, `SHOT_PLACES`)
+- is: Lets the game take pictures from inside itself on the render frame: idle, open, film, record and several places. Could support automated screenshots and films.
 - aka: shot.rs, SHOT_*, screenshot hooks, places.sh
 - kind: tool
-- state: BUILT; Bevy screenshots omit egui (damage numbers, creature bars)
+- state: BUILT; screenshots omit the text overlay such as damage numbers and creature bars
 - lives: `crates/game/src/shot.rs`; `./scripts/places.sh`
 - needs: screenshot-reel-tools (design: the SHOT_* hooks are what screenshot.sh drives; scripts/screenshot.sh)
 - try: `./scripts/places.sh target/p 'x,z;...'`
 
 ### trunk-gap-measure
-- is: a measurement (ignored by default) of the five great trunks drawn against stood on, built without a window
+- is: A measurement of the five great trunks, as drawn against as stood on, built without a window and ignored by default. Could catch a trunk that looks different from how it collides.
 - aka: trunk_gap.rs, great trunks, drawn against stood on
 - kind: tool
 - state: BUILT

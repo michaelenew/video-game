@@ -3,71 +3,71 @@
 Format: [README](README.md). Dates are `git log -1` dates of the main file.
 
 ### creature-reach-checks
-- is: two generic instruments that play a hunt: `critcheck` asks whether every creature move can touch something short (the Gnawers' M2); `reachcheck` asks whether a fighter on the floor can strike each body part (the Broodmother's section 1)
-- aka: sim::critcheck, sim::reachcheck, critcheck, beastcheck, can every move touch something short, M2, A1
+- is: Two checks that play a hunt: can every creature move touch something short, and can a fighter on the floor strike each part of a big creature's body. Could judge any new creature for small targets or huge bodies.
+- aka: sim::critcheck, sim::reachcheck, critcheck, beastcheck, can every move touch something short, M2, A1, critcheck, reachcheck
 - kind: tool
-- state: BUILT; `cargo run -p sim --bin critcheck` and `beastcheck`; only 8 sim files and 1 for reachcheck import them
+- state: BUILT; run as the critter and beast check programs
 - lives: `crates/sim/src/critcheck.rs`; `crates/sim/src/reachcheck.rs`; `crates/sim/src/bin/critcheck.rs`; `crates/sim/src/bin/beastcheck.rs`; `crates/sim/tests/short_bodies.rs`; [critters](../../design/critters.md)
 - needs: aiming, hand-built-monsters
 - try: `./scripts/cargo.sh run --release -p sim --bin critcheck`
 
 ### movement-envelope
-- is: what each class can actually do with its feet, played rather than read off prose: a scripted pilot in the lab arena yields jump heights, reaches and timings that the jump courses are sized from (fight spaces measure their own `sim::fightspace::full_jump`, not this)
+- is: Measures what each class can really do with its feet by playing a scripted pilot in the lab: jump heights, reaches and timings. Could size jump courses and gaps to real ability; fight-space sizing uses a separate measure of the same thing.
 - aka: sim::envelope, envelope.txt, the envelope fixture, full jump, class jump
 - kind: tool
-- state: BUILT; a committed fixture `crates/sim/tests/fixtures/envelope.txt` pins it; `play::jump` (via `sim::fightspace::full_jump`) is a separate measure of the same thing
+- state: BUILT; a committed file pins the result
 - lives: `crates/sim/src/envelope.rs`; `crates/sim/src/bin/envelope.rs`; `crates/sim/tests/fixtures/envelope.txt`; [courses design](../../design/courses.md)
 - needs: move-tables, terrain-queries
 - try: `./scripts/cargo.sh run --release -p sim --bin envelope`
 
 ### net-load-tools
-- is: net's three small programs: `load` and `soak` put a match under load for a long time, `p2p_localhost` plays two peers on one machine over UDP
+- is: Three small programs for online play: two put a match under load for a long time, one plays two peers on one machine. Worth a look when checking that online play holds up.
 - aka: net bins, soak, load test, p2p localhost
 - kind: tool
-- state: BUILT; not run here, so what they currently report is not verified
+- state: BUILT; not run here, so what they report now is unverified
 - lives: `crates/net/src/bin/load.rs`; `crates/net/src/bin/soak.rs`; `crates/net/src/bin/p2p_localhost.rs`; [0029 networking at scale](../../design/exploration/0029_networking_at_scale.md)
 - needs: net-rollback-session, net-meeting-lines, net-region-session, world-snapshot
 - try: `./scripts/cargo.sh run --release -p net --bin soak`
 
 ### sound-spectrum-wav
-- is: looking at a sound without the game: a small FFT, a spectrogram, a spectral centroid, and a 16-bit WAV writer (mono or stereo) the sheet and the game's mixer decode
-- aka: sound::spectrum, sound::wav, spectrogram, WAV writer, the sheet's images
+- is: Lets a sound be looked at without the game: a spectrogram, a brightness measure and a sound-file writer. Could support any analysis or picture of audio.
+- aka: sound::spectrum, sound::wav, spectrogram, WAV writer, the sheet's images, FFT, spectral centroid, WAV writer
 - kind: tool
-- state: BUILT; used by `sound-sheet-tool`
+- state: BUILT; the sound sheet tool uses it
 - lives: `crates/sound/src/spectrum.rs`; `crates/sound/src/wav.rs`; [sound design](../../design/sound.md)
 - needs: sound-voice
 - try: `cargo run -p sound --example sheet`
 
 ### anim-bake-intent
-- is: sparse intent in, dense natural motion out: how the time between two poses is spent (`ease`), damped springs, and chains of segments following a driven root; the tools that bake clips to tables
-- aka: anim::bake, anim::ease, anim::spring, anim::chain, clip baking, follow-through, secondary motion
+- is: Turns sparse motion intent into dense natural motion: how the time between two poses is spent, springs that settle, and chains of segments that follow a moving root. Could make a new clip feel alive from a few key poses.
+- aka: anim::bake, anim::ease, anim::spring, anim::chain, clip baking, follow-through, secondary motion, ease, damped springs, chains
 - kind: tool
-- state: BUILT; the printing tool is `anim-bake-tool`; the committed result is `baked-animation-tables`
+- state: BUILT; printing is anim-bake-tool; the committed result is baked-animation-tables
 - lives: `crates/anim/src/bake.rs`; `crates/anim/src/ease.rs`; `crates/anim/src/spring.rs`; `crates/anim/src/chain.rs`; `crates/anim/tests/clips.rs`; [animation design](../../design/animation.md)
 - via: anim::bake_all
 - needs: anim-attack-track
 - try: `./scripts/test-all.py -p anim`
 
 ### anim-beast-clips
-- is: the creatures' animation, authored: per-beast clips written as recipes and baked, with recipes written back out as Rust so an edit survives
+- is: The creatures' animation, authored as per-creature recipes and baked, with edits written back out so they survive. Could support giving a new creature its own moves.
 - aka: anim::beast, anim::source, beast clips, bake_beast, export_beast, preview_beast
 - kind: tool
-- state: BUILT; bins `bake_beast`, `export_beast`, `preview_beast`; which creatures have beast clips is not verified
+- state: BUILT; which creatures have clips is not verified
 - lives: `crates/anim/src/beast`; `crates/anim/src/source.rs`; `crates/anim/src/bin/bake_beast.rs`; `crates/anim/src/bin/export_beast.rs`; `crates/anim/src/bin/preview_beast.rs`
 - needs: anim-bake-intent
 - try: `./scripts/cargo.sh run --release -p anim --bin preview_beast`
 
 ### anim-attack-track
-- is: the hit volume on every frame of an attack clip, in the body's own space, plus the hands put on it (so the drawn blow and the hit box agree)
+- is: Records the hit volume on every frame of an attack, and where the hands go, so the drawn blow and the hit box agree. Could catch any blow that looks one way and hits another.
 - aka: anim::track, attack track, hit volume per frame, audit
 - kind: tool
-- state: BUILT; `anim/src/bin/audit.rs` audits; `overlay-hitbox-rule` is the standing rule
+- state: BUILT; the hit-volume overlay rule is the standing rule
 - lives: `crates/anim/src/track.rs`; `crates/anim/src/bin/audit.rs`
 - needs: hit-resolution, overlay-hitbox-rule
 - try: `./scripts/cargo.sh run --release -p anim --bin audit`
 
 ### anim-contact-sheets
-- is: look at an animation without running the game: a contact sheet of frames drawn to a dependency-free PNG (about a hundred lines)
+- is: Draws an animation as a sheet of frames in a plain picture file with no game running. Could support quick review of any clip.
 - aka: anim::sheet, anim::png, PNG writer, animation contact sheet
 - kind: tool
 - state: BUILT
