@@ -214,8 +214,8 @@ fn draw(
                     .with_scale(Vec3::new(0.13, long * (1.0 - 0.5 * t), 0.13))
             }
             // The flash at the peak, round the middle and briefly.
-            Part::Flare(_) => Transform::from_translation(foot + Vec3::Y * 1.1)
-                .with_scale(Vec3::new(1.0, 1.5, 1.0) * (0.35 + 0.06 * (e - 16.0).clamp(0.0, 16.0))),
+            Part::Flare(_) => Transform::from_translation(foot + Vec3::Y * 1.2)
+                .with_scale(Vec3::splat(0.25 + 0.03 * (e - 16.0).clamp(0.0, 16.0))),
             // A ring thrown out along the ground from the peak.
             Part::Ring(_) => {
                 let spread = ((e - 18.0) / 34.0).clamp(0.0, 1.0);
