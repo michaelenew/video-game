@@ -1,7 +1,9 @@
 # The camp's shelf (the Span) and the Recruit's courses: measured plan
 
-Status: PLAN, measured 2027-01-02 on branch `claude/camp-advancement` (43b4301bb). Nothing is built
-but one test that pins the Recruit's numbers ([`recruit_jump.rs`](../../../crates/sim/tests/recruit_jump.rs)).
+Status: PLAN, measured 2027-01-02 on branch `claude/camp-advancement` (43b4301bb), **the gap re-measured
+the same day: 12.0 m, not 9.0** (section 1b). Nothing is built but two tests: one that pins the Recruit's
+plain numbers ([`recruit_jump.rs`](../../../crates/sim/tests/recruit_jump.rs)) and one that pins the
+directed Recruit, the movers' crossings and the comb ([`span_gap.rs`](../../../crates/sim/tests/span_gap.rs)).
 Scope: Harrowgate's camp and yard (`sim::harrow`, `arena/yard.rs`), first hour, before and after the
 class advancement. Not the Shelf tier (`docs/design/plans/world-engagement.md` §2e): in code and in the
 world this is **the Span**, so the two are never confused.
@@ -24,7 +26,7 @@ must not compete; no help the player did not ask for; Bulwark never; sized for `
    and wall jumps add the rest. A far ledge anywhere under ~24 m is reachable from below, so "cannot
    reach without the advancement" is false there. The top (24 to 34 m) is held by the edge ring, so it
    is not a place either. Second, the face is crowded: plain bays between towers and buttresses are
-   3 to 8 m wide (the widest, x -24..-16, is in the arrival's view), and a gap of 9 m does not fit
+   3 to 8 m wide (the widest, x -24..-16, is in the arrival's view), and a gap of 12 m does not fit
    without moving features that `tests/harrow.rs` and the renderer were built on.
 2. **No edge admission is needed.** `wall::past_the_edge` is two-dimensional: the ring runs 30 cm
    in front of the face (and round the towers' fronts), so any box standing in front of the wall is
@@ -75,9 +77,45 @@ the class's own; "caught + dodge" is the plain jump with the air-dodge, for comp
 
 The yard already holds a **12 m gap at +2 m** (the 3 m top to the 5 m top) that Champion, Elementalist,
 Dual and Blood cross in their fifth courses (`hunt/tests/courses.rs`, `withheld.rs`). The **Reaver
-is the limiting class**: no existing course crosses air for her at that size; her taught move is the
+was taken to be the limiting class** (superseded, section 1b: she is not): no existing course crosses air for her at that size; her taught move is the
 dash jump, 7.4 m plain (less than the Recruit's dodge jump!) and about 10.5 with the aerial. Sizing
 everything to her is the whole design problem.
+
+### 1b. The directed Recruit and the movers on a +2.0 m gap, measured (2027-01-02, `span_gap.rs`)
+
+**The table above is the jump and the air-dodge only, and a Recruit has more.** A swing in the air (the
+left click, bare hands or the spear) adds about 3 m/s forward and hangs the body, and an air-dodge
+thrown late, on the way down, is the last push: a Recruit that runs, jumps on the last frame, swings at
+frame 39 and dodges at frame 66 is **caught at 10.9 m at +2.0 m (lands 8.2 m)**; with the spear
+9.6 / 7.3. A sweep of every swing frame and every dodge frame, a pitch of the look, a second swing and
+the lead of the jump found nothing above 10.9. No run-up is needed (the stride is full in a second).
+
+That figure is the lab replay's `caught` rule, which is generous (it does not ask that the body be free
+to act). **Calibrated on a real ledge**: the yard's west screen (2.5 m over the floor, 0.6 m thick), the
+same family jumped in the game: **9.8 m at +2.5 m** where the replay says 10.5, so the replay overstates by
+0.7 m and the Recruit's real reach at +2.0 m is about **10.2 m** (10.9 is the upper bound; the game's
+hands reach 0.2 m past the body, so the bound to clear is 11.1). **The plan's 9.0 m fails the Recruit
+test**: it is crossed with 1.2 m (real) to 1.9 m (bound) to spare; 8.8 m by 1.4 to 2.1.
+
+**The movers, in the game, on the yard's own 12 m gap at +2.0 m** (3 m top to 5 m top, floor 3 m below),
+each also taking off 3.9 m further back, a 15.9 m flight: Champion (space + right click at the takeoff),
+Elementalist (space + right click, the updraft), Dual mage (right click at frame 16, bars at 80),
+Blood mage (left at 24, middle at 96 looking down) and Shadow Reaver (left at 24, middle at 87: the fan
+and the blades) **all cross 15.9 m**, so each has 3.9 m or more over 12.0. The Reaver is not the limiting
+class: the aerials hang her (each adds air time), and 7.4 + the fan is not her ceiling. Not measured: the
+Blood zip and the Dual chain ride (they need a body or an anchor on the far side; the numbers above use
+the moves that need none), and any mover from a run longer than the yard's 4 m top allows.
+
+**The comb holds** (`Terrain::wall_face`, every 10 cm of height and 5 cm along both lips): a plain face
+covers 1.7 m or more and is a wall; the slab over the piers never covers more than 1.6 m. The ricochet
+itself (`tests/wall_jump.rs`: two facing faces 12 m apart are climbed) is therefore the plain-face danger
+only, and the comb removes it without anyone having to play it.
+
+**The chosen gap W\* = 12.0 m** (the yard's own): the Recruit falls short by 0.9 m even against the
+generous bound plus the hands' 0.2 m (11.1), and by 1.8 m against the game's number; every mover has 3.9 m
+over it. Smaller is possible but unproven: a gap of 10.8 m would keep 0.9 m over the real 10.2 and
+clears every mover by 5 m; it needs the real boxes to prove (the Span's own D1 and D2 played by the
+directed script), because no test can stand up an arena.
 
 ## 2. The Span's place (map metres, the yard's frame; the wall faces +z)
 
@@ -88,7 +126,7 @@ stumps 31/28). Buttresses x -28, 5, 21, 53, 66, 97. The gate x -69..-55 (15 m hi
 
 Sight: the arrival (-62, 24) faces north at the gate; the wall is 64 m off and the lit way runs west
 and south-west along the road (`land::BED`, `TO_SADDLE`, `way.rs`). At a 40 degree half-field the
-arrival sees the wall only from x -116 to -8. **The Span stands at x -4..51, z -26 (centre): 49 to
+arrival sees the wall only from x -116 to -8. **The Span stands at x -4..54, z -26 (centre): 49 to
 72 degrees off the arrival's look, to its right, behind the fire's tents**; the mainline turns the
 other way. From the yard's start (-23, 0) looking east it is 31 degrees to the left, in front of the
 wall that "leans over your left shoulder": it is seen from the run, not from the road. No light, no
@@ -108,29 +146,27 @@ grabbed; every step is within one held jump (3.9 m) with 1.5 m to spare.
 | S2 | 0..400 | 460 | +2.3 |
 | D1 deck | 400..1540 | 700 | +2.4; 11.4 m long, 4 m wide: run-up room and the trainees' lane |
 | D1 lip | 1540..1600 | slab y 540..700 | slab **1.6 m thick** (under WallFaceHigh 1.7), over a **comb**: four piers 50 cm wide at 120 cm pitch, x 1540..1600, y -300..540 |
-| **the gap** | 1600..2500 | none | **9.0 m, floor below** |
-| D2 lip | 2500..2560 | slab y 740..900 | same slab and comb: piers x 2500..2560, y -300..740 |
-| D2 deck | 2560..3700 | 900 | **+2.0 over D1**; the far top is 9.0 m over the floor |
-| pad | 3700..4300, z -3000..-2200 | 900 | the reward: a broad place to stand and see (section 5) |
-| E1, E2 | 4300..4700, 4700..5100 | 620, 330 | the way down, east; rises 2.8, 2.9, 3.3 |
+| **the gap** | 1600..2800 | none | **12.0 m, floor below** (was 9.0: section 1b) |
+| D2 lip | 2800..2860 | slab y 740..900 | same slab and comb: piers x 2800..2860, y -300..740 |
+| D2 deck | 2860..4000 | 900 | **+2.0 over D1**; the far top is 9.0 m over the floor |
+| pad | 4000..4600, z -3000..-2200 | 900 | the reward: a broad place to stand and see (section 5) |
+| E1, E2 | 4600..5000, 5000..5400 | 620, 330 | the way down, east; rises 2.8, 2.9, 3.3 |
 
 Why these numbers (from section 1):
-- **Gap 9.0 m at +2.0 m.** The Recruit's best is 8.1 (caught, dodged): it falls short by **at least
-  0.9 m (11%)**. Every mover's taught move clears 9.0 by: Champion spear jump, Elementalist updraft,
-  Dual chain ride, Blood zip 3.0 m (the yard's 12 m at +2); Reaver dash jump with the aerial
-  about 1.0 (10.5 less the rise; **to be measured on the real boxes, the plan's one open number**);
-  the Dual mage's and Elementalist's plain dodged jumps also cross (10.0, 9.4), which is allowed:
-  they are their own moves. Champion and Blood plain cannot (8.1, 8.3): they need their move.
-  The window (8.1, 9.3) is narrow on purpose; a wider one would put the Reaver out. If the Reaver's
-  measured crossing is under 9.4, shorten to 8.8 (the Recruit's margin becomes 0.7).
+- **Gap 12.0 m at +2.0 m** (was 9.0, section 1b). The directed Recruit is caught at 10.2 m in the game
+  (10.9 in the generous replay, 11.1 with the hands' reach): it falls short by **0.9 m at the bound,
+  1.8 m in the game**. Every mover's taught move clears 15.9 m from the yard's 3 m top, so 12.0 has 3.9 m
+  to spare (Champion spear jump, Elementalist updraft, Dual light click, Blood rising rend, Reaver fan and
+  blades). The plain dodged jumps of the Dual mage and the Elementalist (10.0, 9.4) no longer cross: every
+  class needs its move, the Recruit cannot find one. The Reaver is not the limiting class.
 - **Far top 9.0 m over the floor** (L13: "nine for a wall with no run-up"): the Recruit's standing
   catch is 6.0, so the far deck cannot be grabbed from the floor; the deck and its approach have
   no tall neighbour for 19 m (the wall is 22-26 m off, and a drop from its 12-23 m reach needs more
   than 11 m of lateral, which the gap table gives only from above 8 m down).
-- **The comb and the thin slab are the anti-ricochet.** Two facing faces 9 m apart are climbed by
+- **The comb and the thin slab are the anti-ricochet.** Two facing faces 12 m apart are climbed by
   wall jumps, so the gap's two faces must not be walls: a face needs three probes 0.4 m apart each
   covered 1.7 m high (`Terrain::wall_face`). A 1.6 m slab over 50 cm piers is never three probes
-  high, and a body (r 0.5) cannot enter a 70 cm slot. Test it; it is the design's riskiest claim.
+  high, and a body (r 0.5) cannot enter a 70 cm slot. Tested (`span_gap.rs`): a plain face is a wall, the comb never is.
 - **Fall**: from D1 (7.0) to the floor (worst +1.0 mound, -0.5 dip) is at most 7.5 m, inside the 9 m
   free fall. The fallen Recruit stands in the open trench (no walls along it), **walks out sideways
   and back to S1 in about 8 s** (S1 is 15 m from the trench's middle): the catch is the floor and the
@@ -192,7 +228,7 @@ and `crates/sim/tests/harrow_span.rs`. Run with `./scripts/test-all.py -p sim --
    recorded: takeoff offset along the lip (0..60 cm in 5 cm), heading (+-20 degrees), held jump 1..60
    frames, run-up 0..15 m, air-dodge at every frame 1..60, a second Space press at each frame, the
    spear stroke in the air, stick steered into either face. Never stands on D2 or the pad. Must print
-   the closest it got (the margin, expected 0.9 m).
+   the closest it got (the margin, expected 0.9 m or more against the bound, 1.8 m in the game).
 3. **`a_flail_from_the_trench_and_the_stair_never_tops_d2`**: the ricochet and the wall jump: 300
    seeds of 900 random frames from the floor under the gap, from S1, S2, D1's lip and from the face
    of D2's deck, 5 s of each side. Never on D2/pad (the existing `flail`, `tests/harrow.rs`).
@@ -221,7 +257,7 @@ staged delivery, D3's play check and D4 (load it) after test 6.
 Needed and not free: (a) measure the directed reach first (the flail's 12-23 m is a floor, not a
 ceiling); (b) the far end at 25+ m, which is above run 4's own top (24 m), so run 3 (31 m) or run 5
 (27 m) only; (c) a comb and thin slab for the same reason as above; (d) remove or move features:
-the bay between buttress x -28 and tower x -9 is 8 m wide, so a 9 m gap needs the tower's flank to
+the bay between buttress x -28 and tower x -9 is 8 m wide, so a 12 m gap needs the tower's flank to
 move; (e) the arrival sees x -116..-8, so only x >= 0 stays out of the first frame, and there the
 buttresses are 13-16 m apart; (f) it makes a Recruit who climbs the buttress stair to 17 m the
 neighbour of the far end (drop reach 8.4-11 m): the Recruit can reach it from above. Not recommended.
@@ -255,9 +291,11 @@ finished, hunter's time follows), `hunt/tests/hints.rs`, `hunt/tests/withheld.rs
 
 ## 9. What I am unsure of, and the cost
 
-- The Reaver's crossing at +2 m on the real boxes (7.4 plain, 10.5-11.8 with an aerial, flat and
-  level). Everything else in the window hangs on it. Measured fallback: shorten the gap to 8.8 m.
-- The comb and slab defeating ricochet: derived from `wall_face`, not yet run on boxes.
+- ~~The Reaver's crossing at +2 m~~ measured: she crosses 15.9 m in the yard with the fan and the
+  blades; no longer open (section 1b). The open one is the Recruit's real reach on the real boxes
+  (10.2 m estimated from the yard's screen; needs the Span built to pin it).
+- The comb against the ricochet: `wall_face` says no wall anywhere along either lip
+  (`span_gap.rs`); the flail on the real boxes (section 6, test 3) is still to be run.
 - Whether a directed Recruit (not a flail) finds a route to D2 by the wall's 12-23 m reach and the
   drop; the 19 m distance is from the gap table, not run.
 - The Blood mage's zip and the Dual mage's chain ride on a lip with no target (they cast at a
