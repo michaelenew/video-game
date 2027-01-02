@@ -100,7 +100,10 @@ fn draw(
     if w.bred.on {
         use sim::breed::{homes, world};
         for l in &w.bred.live {
-            if l.kind as usize != homes::FIRST_HUNT || l.act != 3 {
+            // The first hunt's heavy moves, and the Rush of the animal that
+            // tells its lane (the lookout's shelf, `underfall::shelf`).
+            let lane = l.kind as usize == homes::LANE_KIND && world::rushing(l);
+            if (l.kind as usize != homes::FIRST_HUNT && !lane) || l.act != 3 {
                 continue;
             }
             let floor = w.terrain();

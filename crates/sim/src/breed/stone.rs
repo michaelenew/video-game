@@ -311,11 +311,21 @@ fn at_front(a: &Actor, m: &strike::Motion, x: Fx, y: Fx) -> V3 {
 /// crack's own), a mark's radius to either side; filling through the warning
 /// and red while it runs, shorter as it goes.
 fn charge_cue(a: &Actor, place: &dyn Place) -> Option<Cue> {
-    if !super::homes::is_first_quarry(&a.genome) || !matches!(a.surface, Surface::Floor) {
+    // **The first hunt's charge, and the Rush of the animal on the lookout's
+    // shelf** (`homes::tells_its_lane`, 2027-01-02): the same lane on the floor,
+    // which for the Rush ends where the shelf does (the lip it runs off).
+    let quarry = super::homes::is_first_quarry(&a.genome);
+    let rusher = super::homes::tells_its_lane(&a.genome);
+    if !(quarry || rusher) || !matches!(a.surface, Surface::Floor) {
         return None;
     }
     let (spec, frame, m) = a.striking()?;
-    if spec.kind != MoveKind::Charge || frame >= spec.startup + spec.active {
+    let kind = if quarry {
+        MoveKind::Charge
+    } else {
+        MoveKind::Rush
+    };
+    if spec.kind != kind || frame >= spec.startup + spec.active {
         return None;
     }
     let p = proportions(&a.genome);
@@ -324,6 +334,11 @@ fn charge_cue(a: &Actor, place: &dyn Place) -> Option<Cue> {
     // stops there. Keep the far end fixed and let the *body* consume the
     // lane as it accelerates, or it appears to retreat under a pursuer.
     let (dir, length, _) = path(a, &m, from, place, m.struck.surge);
+    let length = if rusher {
+        length.min(floor_runs(a, from, dir, length, place))
+    } else {
+        length
+    };
     let live = frame >= spec.startup;
     let progress = Fx::ratio(frame, spec.startup.max(1)).min(Fx::ONE);
     let gone = if live {
@@ -354,6 +369,25 @@ fn charge_cue(a: &Actor, place: &dyn Place) -> Option<Cue> {
         }),
         slab: None,
     })
+}
+
+/// **How far along a line the floor goes on** at the body's level: to the
+/// first place it drops away by more than a step (a lip), or `length`. Every
+/// half metre; at most a few dozen floor reads, asked of a telegraph.
+fn floor_runs(a: &Actor, from: V3, dir: V3, length: Fx, place: &dyn Place) -> Fx {
+    let half = Fx::ratio(1, 2);
+    let level = a.at.y;
+    let mut run = Fx::ZERO;
+    while run < length {
+        let next = run.add(half).min(length);
+        let at = from.add(dir.scale(next));
+        let floor = place.floor(V3::new(at.x, level.add(Fx::ONE), at.z));
+        if floor.add(crate::tuning::step_up()) < level {
+            break;
+        }
+        run = next;
+    }
+    run
 }
 
 /// **The first hunt's other heavy moves, told on the floor as the charge is**:

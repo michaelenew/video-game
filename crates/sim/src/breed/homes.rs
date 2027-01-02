@@ -574,6 +574,16 @@ pub fn teaches(g: &super::Genome) -> bool {
     *g == super::bred::TABLE[TEACHER].genome
 }
 
+/// **The kind whose Rush is told on the floor** (2027-01-02, the lookout's
+/// shelf, `underfall::shelf`): kind 23, whose drive runs the lane off an edge
+/// for a fighter to dodge at.
+pub const LANE_KIND: usize = 23;
+
+/// Whether this is the body whose Rush is told on the floor ([`LANE_KIND`]).
+pub fn tells_its_lane(g: &super::Genome) -> bool {
+    *g == super::bred::TABLE[LANE_KIND].genome
+}
+
 /// Whether this is the first hunt's quarry's body (33:5, `breed::first_hunt`):
 /// the one body that carries the hunt's charge.
 pub fn is_first_quarry(g: &super::Genome) -> bool {

@@ -2064,7 +2064,7 @@ fn laid(mut c: Course, footing: usize) -> Course {
     c.stands = kept;
     // With no lookout, what asks for the foot's top is given the first rest.
     let first_rest = &super::seam::RESTS[0];
-    for s in &super::seam::STONES {
+    for (i, s) in super::seam::STONES.iter().enumerate() {
         let (form, sort) = if s.wide == 0 {
             (Form::Disc { r: s.half }, Sort::Float)
         } else {
@@ -2085,7 +2085,10 @@ fn laid(mut c: Course, footing: usize) -> Course {
         if s.at == first_rest.at && s.top == first_rest.top {
             c.lookout = c.stands.len();
         }
-        c.line.push(c.stands.len());
+        // The shelf's pieces are parts of the first rest, not steps.
+        if i < super::seam::STEPS {
+            c.line.push(c.stands.len());
+        }
         let mut stand = hung(s.at, s.top, form, Tier::Line, sort, deep);
         if sort == Sort::Boulder {
             (stand.spread, stand.deep) = (deep, 0);

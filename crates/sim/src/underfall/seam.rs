@@ -28,7 +28,9 @@ pub struct Rest {
 
 /// The rests, from the bottom up.
 pub const RESTS: [Rest; 7] = [
-    rest((220, 55810), 545, 380, (-315, -60)),     // R0
+    // R0 is the shelf (`super::shelf`): its crystal stands on its south side,
+    // where it is seen from the apron, off the lane the beast charges along.
+    rest((220, 55810), 545, 380, (-200, -250)),    // R0
     rest((-465, 57400), 4600, 350, (-50, 265)),    // R1
     rest((580, 54620), 5060, 580, (-171, -368)),   // R2
     rest((2360, 55340), 10200, 550, (460, -196)),  // R3
@@ -106,7 +108,7 @@ const fn long(at: (i32, i32), top: i32, shape: (i32, i32, i32), deep: i32) -> St
 
 /// Every stone, in the order of the way up (the rests among them; the slabs
 /// are [`SLABS`]).
-pub const STONES: [Stone; 21] = [
+pub const STONES: [Stone; 24] = [
     // Straight on at the falling water, which is where everybody who arrives
     // looks and goes: two steps, the first rest and the first slab in one line,
     // no turn over 15 degrees. The slab is what turns.
@@ -133,7 +135,18 @@ pub const STONES: [Stone; 21] = [
     long((-1300, 53630), 15420, (420, 280, 280), 90), // D2
     disc((-2150, 54120), 15550, 280, 220),            // D3
     disc((-2150, 55030), 15710, 470, 140),            // R6
+    // **The shelf** (`super::shelf`, 2027-01-02): R0 widened west and east
+    // into one broken ledge of rock, 12 m by 8, its west end the lip. Last,
+    // not beside R0, so every index above is what it was: they are parts of
+    // the first rest, not steps, and are never "the next stone".
+    long((-100, 55780), 545, (300, 290, 35), 140), // R0 (its west piece)
+    disc((-330, 55990), 545, 160, 140),            // R0 (its north-west lump)
+    disc((540, 55780), 545, 200, 140),             // R0 (its east lump)
 ];
+
+/// How many of [`STONES`] are steps of the way: the rest are pieces of the
+/// first rest's shelf (`super::shelf`), stones the way does not hop to.
+pub const STEPS: usize = 21;
 
 /// **The foot of the first step**, part of the same boulder: low lips that
 /// cannot be missed. The first, against it on the shore side and half on the
@@ -291,7 +304,7 @@ pub fn leaving(k: usize) -> ((i32, i32, i32), i32) {
 
 impl Stone {
     /// Is a point of the map (centimetres) within its outline?
-    fn covers(&self, p: (i32, i32)) -> bool {
+    pub(super) fn covers(&self, p: (i32, i32)) -> bool {
         let (dx, dz) = ((p.0 - self.at.0) as i64, (p.1 - self.at.1) as i64);
         if self.wide == 0 {
             return dx * dx + dz * dz <= (self.half as i64).pow(2);
@@ -353,7 +366,11 @@ impl Rest {
 
 /// The rests' crystals. The stones are the course's (`underfall::course`).
 pub fn solids() -> Vec<Solid> {
-    RESTS.iter().map(Rest::great_crystal).collect()
+    RESTS
+        .iter()
+        .map(Rest::great_crystal)
+        .chain(super::shelf::wall())
+        .collect()
 }
 
 /// Slab `k` as a drift, at the bottom of its travel.

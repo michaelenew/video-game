@@ -1299,10 +1299,16 @@ fn nothing_stands_between_an_arrival_and_the_first_step() {
     let own = |s: &Solid| {
         let (mx, mz) = s.middle();
         let o = w.map_origin();
-        seam::STONES.iter().any(|t| {
-            f(mx.add(o.x).sub(cm_of(t.at.0))).abs() < 0.1
-                && f(mz.add(o.z).sub(cm_of(t.at.1))).abs() < 0.1
-        })
+        let at = |x: i32, z: i32, by: f32| {
+            f(mx.add(o.x).sub(cm_of(x))).abs() < by && f(mz.add(o.z).sub(cm_of(z))).abs() < by
+        };
+        seam::STONES.iter().any(|t| at(t.at.0, t.at.1, 0.1))
+            // The first rest's crystal and back wall (`underfall::shelf`).
+            || (0..RESTS.len()).any(|k| {
+                let c = seam::crystal_at(k);
+                at((f(c.x) * 100.0) as i32, (f(c.z) * 100.0) as i32, 0.3)
+            })
+            || sim::underfall::shelf::WALL.iter().any(|w| at(w.0, w.1, 0.1))
     };
     let tall: Vec<_> = ground
         .around(at, Fx::from_int(20))
@@ -1498,6 +1504,8 @@ fn nothing_to_go_to_but_the_next_step() {
                 (x - f(tx)).abs() < 0.1 && (z - f(tz)).abs() < 0.1
             })
             || seam::STONES.iter().any(|t| at(t.at, 0.1))
+            // The first rest's back wall (`underfall::shelf`) is its rock.
+            || sim::underfall::shelf::WALL.iter().any(|w| at((w.0, w.1), 0.1))
             || (0..RESTS.len()).any(|k| {
                 let c = seam::crystal_at(k);
                 (x - f(c.x)).abs() < 2.5 && (z - f(c.z)).abs() < 2.5
@@ -1709,7 +1717,13 @@ fn from_the_first_stands_nothing_else_is_ahead() {
                 let c = seam::crystal_at(k);
                 at((cm_at(c.x), cm_at(c.z)), 60)
             });
-            let piece = next.0 == "A2" && at(seam::STONES[2].at, 10);
+            // And the pieces of the first rest's shelf and its back wall
+            // (`underfall::shelf`), which are its rock and not steps.
+            let shelf = seam::STONES[seam::STEPS..].iter().any(|s| at(s.at, 10))
+                || sim::underfall::shelf::WALL
+                    .iter()
+                    .any(|w| at((w.0, w.1), 10));
+            let piece = (next.0 == "A2" && at(seam::STONES[2].at, 10)) || shelf;
             if at(here.1, 30) || at(next.1, 30) || crystal || piece {
                 continue;
             }

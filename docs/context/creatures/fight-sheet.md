@@ -51,3 +51,20 @@ Read against it: our hits to die are in the Gundyr/Taurus range, our hits to kil
 ## Correction and the armed rows (2027-01-02, later)
 
 The Recruit rows above (scripts) were fought **bare-handed**: `bredfight --novice` never gave the Recruit the spear (a poke of 5 and 1.9 m reach against the spear's 10 and 3.4 m). Now armed (the wreck's spear; `HUNT_BARE=1` for the old behaviour), against the committed values (433 HP, windows 64-118 frames), 8 seeds: the scripts win **expert 8/8 in 62 s, normal 5/8 in 75 s, the plan pilot 8/8 in 64 s taking no damage**; easy and beginner 0/8 (dies at 51-53 s). **The window pilot** (`--window`: thrust only while the animal is in its recovery; between, keep 3 m off and wait): **8/8 in 76 s taking no damage, longest stretch with nothing to answer 3.2 s**; with a 2 m room 126 s; by the normal and expert lapses it often stalls (waits for an opening it did not see), 1 and 5 of 8. A flawless window player is therefore a lower bound of about 76 s at 433 HP; a person with mistakes is slower. **The spear splinters after 45 landed blows** (`SalvageSpearBlows`): the hunt needs 29 in windows and up to 51 outside them, so a player who wastes thrusts loses the spear mid-fight (the maul lasts 26 blows of 16; bare hands do 5): a real constraint the sheet row should carry.
+
+## Row: kind 23 on the Underfall's lookout shelf (2027-01-02; the body is the far shore's, the shelf has no animal yet)
+
+The animal: 86 health; the Recruit's spear thrust is worth 10, so **9 hits** (no opening bonus or mitigation: only the first hunt's animal has them). Frames at 60 per second, reaction 15, dodge 26 of which 12 invulnerable (`hunt --example sheet`, `world::moves_of(23)`).
+
+| Move | Warning, after reaction | Its recovery (safe window) | Thrusts that fit | Damage, of 1000 | Floors |
+| --- | ---: | ---: | ---: | ---: | :---: |
+| Conjure (stone, 6.5 m) | 46 - 15 = 31 f | 69 f | 2 | 66 (15 hits) | no |
+| Tail trip | 20 - 15 = 5 f | 30 f | 1 | 33 | no |
+| Shoulder | 16 - 15 = 1 f | 24 f | 0 | 39 | no |
+| Spike spray (6.5 m) | 32 - 15 = 17 f | 48 f | 1 | 39 | no |
+| **Rush (12 m drive)** | **30 - 15 = 15 f** | 45 f | 1 | 73 (13 hits) | yes, and it shoves 130 m/s along the lane |
+
+1. **Dodges needed**: 1 to 2 (the Conjure, then the Rush). Scripted Champion fights on the far shore (`bredfight --kind 23`, 4 seeds, plan pilot): 8 s, 49 to 122 damage taken; `--by normal`: 2 of 4 won in 9 s, 2 not in 120 s.
+2. **Window** for the Rush: 15 frames of warning after a human reaction, 0.25 s, tight: against 12 invulnerable dodge frames it is a timed dodge, and the **lane is drawn on the floor** (violet, then red) so the position can be planned, ending at the lip.
+3. **Hits to kill** 9. 4. **Safe windows**: 45 to 69 frames, 1 to 2 thrusts. 5. **Hits you can take**: 13 Rushes or 15 Conjures of 1000: **more than the 5 to 8 asked for**; no per-kind damage knob exists (`UnderfallHealthShare` scales health of all 33), so it was not tuned. Being floored at the lip is the danger (the shove runs west).
+6. **Length**: one Rush dodged ends it (67 frames from the Rush's start, any time it rushes); otherwise 9 hits in 1 to 2 windows each, about 15 to 25 s if every window is used. Not walked with a Recruit on the shelf.

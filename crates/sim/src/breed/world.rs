@@ -2396,11 +2396,16 @@ impl Pool {
             // Thrown: no brain and no moves, the floor and the air alone.
             if l.act == THROWN {
                 if tumble(l, place) {
-                    // Into water it cannot stand in: gone from the fight, for
-                    // as long as a fighter stays by its home.
+                    // Into water it cannot stand in: gone from the fight, and
+                    // **beaten** (the coordinator, 2027-01-02: an animal the
+                    // fighter sends over an edge counts as beaten, its kill
+                    // credited and its carcass lost): `slain`, no carcass.
                     let kind = l.kind as usize;
                     *l = Live::EMPTY;
                     self.swept |= swept_bit(kind);
+                    if kind < 64 {
+                        self.slain |= 1u64 << kind;
+                    }
                 }
                 continue;
             }
@@ -3880,6 +3885,22 @@ pub fn blow_out(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Hit {
     })
 }
 
+/// **Is this creature running its Rush** (act 3 and the kit's Rush): what the
+/// game asks before it draws the lane that kind tells on the floor
+/// (`homes::tells_its_lane`, `stone::cue`).
+pub fn rushing(l: &Live) -> bool {
+    l.alive()
+        && l.act == 3
+        && with_kind(l.kind as usize, |k| {
+            k.actor
+                .kit
+                .get(l.index as usize)
+                .copied()
+                .flatten()
+                .is_some_and(|(s, _)| s.kind == build::MoveKind::Rush)
+        })
+}
+
 /// **What a stone creature's move is showing**, for the picture (and the
 /// tests): the floor marks, the slab, how far into the windup. `None` for a
 /// creature that is not playing a stone move.
@@ -3891,6 +3912,7 @@ pub fn stone_cue(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Optio
     let mut cue = with_kind(l.kind as usize, |k| {
         if k.actor.genome.organ.magic != super::Magic::Stone
             && !homes::is_first_quarry(&k.actor.genome)
+            && !homes::tells_its_lane(&k.actor.genome)
         {
             return None;
         }

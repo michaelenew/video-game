@@ -47,6 +47,7 @@ pub mod roof;
 pub mod root;
 pub mod scramble;
 pub mod seam;
+pub mod shelf;
 pub mod signs;
 pub mod spray;
 pub mod stops;

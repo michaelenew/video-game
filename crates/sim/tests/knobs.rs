@@ -82,6 +82,11 @@ const LEVEL_DATA: &[&str] = &[
     // slabs stand, how big and how high, in centimetres of the map -- level
     // data, walked by `tests/underfall_seam.rs`. Its feel numbers are knobs.
     "seam.rs",
+    // **The lookout's shelf** (`underfall/shelf.rs`, 2027-01-02): where the
+    // first rest's back wall stands, where the animal sleeps and the lane it
+    // charges along, in centimetres of the map -- level data, held by
+    // `tests/underfall_ledge.rs`. The Rush and the fall are the creature's.
+    "shelf.rs",
     // **The pass breaker as the pit's clock** (`underfall/clock.rs`): when the
     // three passes come (frames of the Recruit's time in the pit), how far
     // ahead of it and how wide each runs, when the hunt may return and how far
