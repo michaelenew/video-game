@@ -9210,7 +9210,9 @@ fn tick_sim(
         let take = keys.just_pressed(KeyCode::KeyX) || novice_x || morph_x;
         // The plate and the token use the same recorded Take word as the
         // wreck. Do not also take a fallen part for the morph with that X.
-        let proof = take && sim.cur.near_proof(sim.local_player());
+        let proof = take
+            && (sim.cur.near_proof(sim.local_player())
+                || sim.cur.at_camp_hunter(sim.local_player()).is_some());
         let befriend = take && both && sim.cur.can_befriend(0);
         if befriend {
             sim.travel = sim::input::Travel::BEFRIEND;
@@ -9229,12 +9231,13 @@ fn tick_sim(
             morph_note,
             ..
         } = &mut *sim;
-        // **Before a hunter at the top of the climb** `X` asks, and again
-        // confirms (`sim::wreck::Camp::choose`); it takes nothing else there.
-        let choosing = take && cur.at_hunter(0).is_some() && camp.is_some();
-        if choosing {
+        // **At the captain, once he is done**, `X` leaves the summit for
+        // Harrowgate as a Recruit (`sim::wreck::Camp::leave`); the class is
+        // earned there. Anywhere else it is the ordinary Take.
+        let leaving = take && camp.as_ref().is_some_and(|c| c.can_leave(cur));
+        if leaving {
             if let Some(c) = camp.as_mut() {
-                c.choose(cur);
+                c.leave(cur);
                 *camp_note = None;
             }
         } else if take && !proof && !befriend {
@@ -9668,18 +9671,6 @@ fn tick_sim(
                 {
                     sim.meals.push(item);
                 }
-            }
-            // **The class choice is the walk's handoff**: the second X at a
-            // summit hunter advances the Recruit on the simulation wire. On
-            // that accepted change, take the chosen fighter to Harrowgate's
-            // training yard on the next frame. `Travel::arena` keeps the
-            // newly chosen class, kit and morph as the seat's progress.
-            if sim.camp.is_some()
-                && pair[0].travel.destination()
-                    == Some(sim::input::Destination::Become(sim.cur.players[0].class))
-                && let Some(travel) = sim::underfall::camp::after_choice(&sim.prev, &sim.cur)
-            {
-                sim.travel = travel;
             }
             shot_path(&mut sim.cur, &mut look);
             {
