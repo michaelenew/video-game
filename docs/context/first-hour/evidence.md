@@ -25,10 +25,14 @@ people; completion is not enjoyment; prose cannot judge a picture; the testers' 
 
 - **A fight can be read (done):** `tell exchange <class>` narrates each exchange (warning, move, recovery, outcome); see [measures](evidence-measures.md#a-fight-can-be-narrated-now-tell-exchange).
 
-- **Screen-only walks (done):** [three walks from camp](evidence-screen-walks.md); [the mode](evidence-screen-mode.md) (`play --sight screen`, run with `walks.py ready --screen`), built and independently reviewed sizing: [evidence-screen-only.md](evidence-screen-only.md).
+- **Screen-only walks (done):** [three walks from camp](evidence-screen-walks.md); [the mode](evidence-screen-mode.md) (`play --sight screen`, run with `walks.py ready --screen`), built and independently reviewed; sizing: [evidence-screen-only.md](evidence-screen-only.md). The heavy moves' floor discs and fan are told and drawn since the Fights lead's offer was merged (2027-01-02; built, review owed); the three walks came before it.
 
 - **Placed start (built, not yet walked):** `start harrowgate_hunt <class>` stands the fighter 2 m from the roadside hunter, facing the rise; the world is otherwise `harrowgate`'s. It skips discovery, so any walk from it is labelled a placed start. Tests in `crates/play/tests/first_hunt_proof.rs`. Still open: the screen-mode fight rule counts practice targets as a fight (refuses `go c1`).
 
 - **Time ledger (done; the ruler for the owner's 45 to 55 minutes):** [where the minutes went](evidence-ledger.md) in all fifteen tester walks and the pilot, via `rig/walk-ledger.py`; `tell journey` prints the same block.
+
+- **What depends on the class order (for the Camp lead):** [the evidence tools' assumptions](evidence-order-dependencies.md).
+
+- **Placed-hunt walks on the Fights offer, with observed fight rows (done):** [three screen-only walks](evidence-placed-hunt.md): 5 to 6 minutes to find the herd even from the hunter's feet; the fight itself 14 to 28 s.
 
 Open: a tester who is actually beaten and retries (the sealed protocol cannot force one).

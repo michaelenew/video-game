@@ -79,6 +79,7 @@ impl Fall {
         // A spike has a landing of its own. Hooks, holds, wards, and damage
         // without a physical impulse cannot throw somebody off their feet.
         if !hit.interrupts
+            || !hit.floors
             || hit.damage <= 0
             || hit.grabs > 0
             || hit.knockback < Fx::ZERO

@@ -151,7 +151,11 @@ fn a_small_hit_leaves_a_pale_slice_that_holds_and_then_drains() {
     let struck = memory.update(101, &hurt(6974))[0].unwrap();
     assert!(struck.flash == 1.0 && struck.ghost == 1.0 && struck.share < 1.0);
     let held = memory.update(101 + bars::GHOST_HOLD as u32, &hurt(6974))[0].unwrap();
-    assert!(held.ghost == 1.0 && held.flash == 0.0);
+    assert!(held.ghost == 1.0, "the slice holds for the freeze");
+    // It does not outlast the blow: gone within 12 frames of the hold, even
+    // for a big hit (the knockdown film's blind reads, 2027-01-02).
+    let gone = memory.update(101 + bars::GHOST_HOLD as u32 + 12, &hurt(6974))[0].unwrap();
+    assert!(gone.ghost == gone.share, "still draining: {gone:?}");
     let drained = memory.update(300, &hurt(6974))[0].unwrap();
     assert!(drained.ghost == drained.share && drained.hurt);
 }

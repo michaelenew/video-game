@@ -75,6 +75,25 @@ impl Brush<'_> {
         }
     }
 
+    /// A sector of a disc: from `start` turns round (zero east, toward south) on
+    /// through `span` of them.
+    pub(crate) fn floor_fan(&mut self, at: V3, r: Fx, start: Fx, span: Fx, skin: Skin) {
+        let (mut c, r) = (v3(at), f(r));
+        c[1] += 0.03;
+        let turn = std::f32::consts::TAU;
+        let p = |a: f32, r: f32| [c[0] + r * a.cos(), c[1], c[2] + r * a.sin()];
+        let (from, over) = (f(start) * turn, f(span) * turn);
+        // Said of the middle of what it covers.
+        if r < 0.01 || !self.note(p(from + over * 0.5, r * 0.5), r * 2.0, skin) {
+            return;
+        }
+        const STEPS: usize = 24;
+        let edge = |i: usize| p(from + over * i as f32 / STEPS as f32, r);
+        for i in 0..STEPS {
+            self.over(c, edge(i), edge(i + 1), skin.1);
+        }
+    }
+
     pub(crate) fn floor_ring(&mut self, at: V3, r: Fx, skin: Skin) {
         let (mut c, r) = (v3(at), f(r));
         c[1] += 0.03;

@@ -30,36 +30,58 @@ pub struct Cue {
     /// Frames since the window opened, 0 on the first. Nothing drawn depends
     /// on it; it is kept for what wants to know.
     pub age: u16,
+    /// How many frames the window lasts in all, so the last has `age + 1 ==
+    /// span`. `Player::recovery_open_for() + action.frames_left()` is that,
+    /// for the prone window and the air one alike.
+    pub span: u16,
     /// In the air rather than on the floor: where on the body it sits.
     pub in_air: bool,
 }
 
 /// The cue for a fighter, or `None` unless its recovery window is open.
 /// `open_for` is `Player::recovery_open_for`; `impact` is
-/// `Player::impact_recovery`. Both must agree for a cue to exist.
-pub fn of(impact: ImpactRecovery, open_for: Option<u16>) -> Option<Cue> {
+/// `Player::impact_recovery`; `left` is `Player::action.frames_left()` (the
+/// frames of the fall still to run, this one included). All must agree for a
+/// cue to exist.
+pub fn of(impact: ImpactRecovery, open_for: Option<u16>, left: u16) -> Option<Cue> {
+    let span = |age: u16| age.saturating_add(left).max(1);
     match (impact, open_for) {
-        (ImpactRecovery::Airborne { can_recover: true }, Some(age)) => {
-            Some(Cue { age, in_air: true })
-        }
-        (ImpactRecovery::Prone { can_recover: true }, Some(age)) => {
-            Some(Cue { age, in_air: false })
-        }
+        (ImpactRecovery::Airborne { can_recover: true }, Some(age)) => Some(Cue {
+            age,
+            span: span(age),
+            in_air: true,
+        }),
+        (ImpactRecovery::Prone { can_recover: true }, Some(age)) => Some(Cue {
+            age,
+            span: span(age),
+            in_air: false,
+        }),
         _ => None,
     }
 }
 
+/// The ring's radius as the window opens, and on its last frame.
+pub const RING_WIDE: f32 = 1.4;
+pub const RING_SNUG: f32 = 0.45;
+
 impl Cue {
     /// The ring's brightness: on at full and held, the same on every frame
-    /// of the window.
+    /// of the window. It closes; it never fades.
     pub fn ring(&self) -> f32 {
         1.0
     }
 
-    /// The ring's radius in metres: the same on every frame of the window,
-    /// wide enough to be read round a body lying down.
+    /// How far through the window this frame is: 0 on the first, 1 on the last.
+    pub fn progress(&self) -> f32 {
+        let last = self.span.saturating_sub(1).max(1);
+        (self.age.min(last) as f32 / last as f32).clamp(0.0, 1.0)
+    }
+
+    /// The ring's radius in metres: [`RING_WIDE`] on the frame the window
+    /// opens, shrinking by the same step every frame to [`RING_SNUG`], round
+    /// a body, on the last.
     pub fn ring_radius(&self) -> f32 {
-        0.8
+        RING_WIDE + (RING_SNUG - RING_WIDE) * self.progress()
     }
 }
 
@@ -73,7 +95,7 @@ pub const BODY_OPEN: f32 = 1.1;
 pub fn body(impact: ImpactRecovery, open_for: Option<u16>) -> f32 {
     match impact {
         ImpactRecovery::None => 0.0,
-        _ if of(impact, open_for).is_some() => BODY_OPEN,
+        _ if of(impact, open_for, 1).is_some() => BODY_OPEN,
         _ => BODY_DOWN,
     }
 }

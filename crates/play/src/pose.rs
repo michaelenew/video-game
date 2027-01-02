@@ -695,7 +695,7 @@ impl Seen {
                 .find(|f| at(*f).is_some_and(|j| shows(spec.kind, struck, &j, &rest, &cocked)))
         };
         // The slump the renderer and the blow both read (`world::spent_cue`): said
-        // once it is half down.
+        // once it is half down, and held to the end of the recovery.
         let sags = done + (sim::tuning::first_sag() / 2).max(1);
         let level = (sags + 1..end)
             .find(|f| {
@@ -738,14 +738,29 @@ pub fn now(l: &Live, seen: Option<&Seen>) -> Pose {
         return Pose::Flinching;
     }
     match seen {
-        Some(s) if l.act == 3 => match s.at(i32::from(l.act_a)) {
-            // The slump is the opening's (`world::spent_cue`): when that is over
-            // the frill is up, whatever is left of the recovery.
-            Pose::Sagging if world::spent_cue(l).is_none() => Pose::Level,
-            p => p,
-        },
+        Some(s) if l.act == 3 => s.at(i32::from(l.act_a)),
         _ => Pose::Level,
     }
+}
+
+/// Does the first quarry step back after the move it is in? Not after its run, nor
+/// the shake (`sim::breed::brain`, "It draws breath").
+pub(crate) fn draws_breath(l: &Live) -> bool {
+    move_of(l).is_some_and(|m| !matches!(m.kind, MoveKind::Charge | MoveKind::Shake))
+}
+
+/// Is the first quarry's walk its step back: still resting from a move, and no
+/// further from the fighter at `me` than it steps back to? What else walks it away
+/// is its walk, which `obs` has.
+pub(crate) fn steps_back(l: &Live, me: V3, map_origin: V3) -> bool {
+    let mut balls = [(V3::ZERO, Fx::ZERO); world::MAX_BALLS];
+    let n = world::balls(l, 0, map_origin, &mut balls);
+    let out = m(sim::tuning::first_breath_out());
+    l.brain.rest > 0
+        && balls[..n].iter().any(|(at, r)| {
+            let gap = (m(at.x) - m(me.x)).hypot(m(at.z) - m(me.z));
+            gap - m(*r) <= out
+        })
 }
 
 /// Which way a walking body goes, off the fighter at `me`, one frame after it stood

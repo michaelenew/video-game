@@ -97,24 +97,33 @@ fn the_cue_is_on_exactly_when_the_window_is_open() {
         Airborne { can_recover: false },
         Prone { can_recover: false },
     ] {
-        assert_eq!(cue::of(impact, None), None, "{impact:?}");
-        assert_eq!(cue::of(impact, Some(0)), None, "{impact:?} with a count");
+        assert_eq!(cue::of(impact, None, 5), None, "{impact:?}");
+        assert_eq!(cue::of(impact, Some(0), 5), None, "{impact:?} with a count");
     }
-    for (impact, in_air) in [
-        (Airborne { can_recover: true }, true),
-        (Prone { can_recover: true }, false),
-    ] {
-        assert_eq!(cue::of(impact, None), None, "a window with no count");
-        let first = cue::of(impact, Some(0)).expect("open");
-        assert_eq!(first.in_air, in_air);
-        // On at full on the first frame and the same on every one after it:
-        // a ring that shrinks or dims is a countdown, and a reader waits.
-        for age in [1, 2, 7, 14, 30, 60, 200] {
-            let later = cue::of(impact, Some(age)).unwrap();
-            assert_eq!(later.ring(), first.ring(), "the ring changed at {age}");
-            assert_eq!(later.ring_radius(), first.ring_radius(), "size at {age}");
+    // A window of `span` frames: frame `age` has `span - age` left.
+    for span in [2u16, 20, 37] {
+        for (impact, in_air) in [
+            (Airborne { can_recover: true }, true),
+            (Prone { can_recover: true }, false),
+        ] {
+            assert_eq!(cue::of(impact, None, span), None, "a window with no count");
+            let at = |age: u16| cue::of(impact, Some(age), span - age).expect("open");
+            let first = at(0);
+            assert_eq!(first.in_air, in_air);
+            // Wide at the open frame, snug on the last, shrinking every frame
+            // in between, and at full strength throughout: it closes, it does
+            // not fade.
+            assert!((first.ring_radius() - cue::RING_WIDE).abs() < 1e-4);
+            assert!((at(span - 1).ring_radius() - cue::RING_SNUG).abs() < 1e-4);
+            for age in 1..span {
+                assert!(
+                    at(age).ring_radius() < at(age - 1).ring_radius(),
+                    "span {span}: no smaller at {age}"
+                );
+                assert_eq!(at(age).ring(), first.ring(), "the ring dimmed at {age}");
+            }
+            assert!(first.ring() > 0.99, "bright from the first frame");
         }
-        assert!(first.ring() > 0.99, "bright from the first frame");
     }
 }
 

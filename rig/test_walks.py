@@ -113,7 +113,7 @@ class Walks(unittest.TestCase):
         self.assertIn("600 s of game time", self.report())
         dest = os.path.join(self.d, "round")
         self.walks("collect", dest)
-        self.assertEqual(sorted(n.rsplit("-", 1)[1] for n in os.listdir(dest)), ["report.md", "tester.txt"])
+        self.assertEqual(sorted(n.rsplit("-", 1)[1] for n in os.listdir(dest)), ["build.txt", "report.md", "tester.txt"])
         self.assertFalse(self.pinned())
 
     def test_ended_in_plain_text_counts_as_returned(self):

@@ -224,6 +224,7 @@ pub fn step(
                         blocked: guarding,
                         parried,
                         interrupts: true,
+                        floors: true,
                     },
                 );
                 *slot = None;

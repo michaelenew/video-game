@@ -484,6 +484,14 @@ def status():
     return 0
 
 
+def head_commit(root):
+    try:
+        r = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], capture_output=True, text=True, timeout=20)
+        return r.stdout.strip() or None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
 def ready(args, root, force, stale_ok, hands=False, screen=False):
     if len(args) not in (1, 2, 4):
         sys.stderr.write(__doc__)
@@ -514,12 +522,34 @@ def ready(args, root, force, stale_ok, hands=False, screen=False):
         elif os.path.isfile(screen_path(root, slot)):
             os.remove(screen_path(root, slot))
         state = load_state(slot)
-        state["ready"] = {"at": time.time(), "scenario": scenario}
+        state["ready"] = {"at": time.time(), "scenario": scenario, "commit": head_commit(root)}
         save_state(slot, state)
     print("ready (%s)%s. Send these three Agent calls in ONE message:" % (root, (", hands mode" if hands else "") + (", screen-only mode" if screen else "")))
     for slot, cls in zip(SLOTS, classes):
         print('  subagent_type="blind-playtester-%d" prompt="start %s %s"' % (slot, scenario, cls))
     return 0
+
+
+def keep_build(slot, walk, base, state):
+    """Keep what `tell exchange --tape` and rig/walk-tape.py need to replay this walk later: the pinned
+    binary (the slot's next walk overwrites slotN-play.bin) in <logs>/keep/, and a note of the commit
+    the round was made ready at. The blind walk's tape only replays on the same build."""
+    try:
+        logs = logdir()
+        src = os.path.join(logs, "slot%d-play.bin" % slot)
+        name = os.path.basename(base) + "-play.bin"
+        kept = ""
+        if os.path.isfile(src):
+            os.makedirs(os.path.join(logs, "keep"), exist_ok=True)
+            kept = os.path.join(logs, "keep", name)
+            shutil.copyfile(src, kept)
+            os.chmod(kept, 0o755)
+        commit = (state.get("ready") or {}).get("commit") or "unknown (made ready before this note existed)"
+        with open(base + "-build.txt", "w", encoding="utf-8") as f:
+            f.write("commit at ready: %s\npinned play binary kept at: %s\nreplay with: python3 rig/walk-tape.py <run log> --bin <that binary>, "
+                    "then `tell exchange --tape` from the same commit\n" % (commit, kept or "(none found)"))
+    except OSError as e:
+        print("  (could not keep the walk's build: %s)" % e)
 
 
 def collect(dest, root):
@@ -544,6 +574,7 @@ def collect(dest, root):
             base = os.path.join(dest, "slot%d-%s-%s" % (slot, d["scenario"],
                                                          run_name(slot, walk.get("log")).split("-", 1)[1]))
             shutil.copyfile(d["report"], base + "-report.md")
+            keep_build(slot, walk, base, state)
             shutil.copyfile(d["words"], base + "-tester.txt")
             print("slot %d: %s, audit %s -> %s-report.md" % (slot, "MET" if d["met"] else "NOT MET", d["audit"], base))
             more = resume_lines(walk)

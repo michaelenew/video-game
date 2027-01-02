@@ -366,6 +366,7 @@ impl World {
                         blocked: false,
                         parried: false,
                         interrupts: true,
+                        floors: true,
                     },
                 );
                 self.bred.live[slot].struck |= 1 << i;
@@ -429,6 +430,10 @@ impl World {
                         blocked: guarding,
                         parried,
                         interrupts: true,
+                        // The size rule: shorter than a fighter wounds and
+                        // flinches, and cannot floor.
+                        floors: world::size_of(blow.kind as usize).1.raw()
+                            >= t::body_height().raw(),
                     },
                 );
                 freeze(

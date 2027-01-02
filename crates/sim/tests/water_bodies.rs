@@ -401,7 +401,9 @@ fn the_kinds_of_the_world_stay_in_their_water() {
                 continue;
             };
             let l = w.bred.live[slot];
-            let at = l.pos();
+            // Where it stands, not where its move began: in a rush the record
+            // keeps the start, and the body is sunk to the bed it is over.
+            let at = world::stands(&l);
             let Some((s, b)) = water::column(&t, sim::atlas::lower_land(at.x, at.z)) else {
                 continue;
             };

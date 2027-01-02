@@ -207,6 +207,7 @@ fn main() {
     for k in kinds {
         let (len, h) = world::size_of(k);
         let (ms, _) = world::moves_of(k);
+        let tall = h.raw() >= fh.raw();
         println!(
             "KIND {k} | {} | len={:.2} h={:.2} mass={:.2} | len/fighter={:.2} h/fighter={:.2}",
             label(k),
@@ -225,7 +226,9 @@ fn main() {
             let mut cells = String::new();
             let mut n = 0;
             for (c, a, w) in &classes {
-                let (f, s) = floors(shove, *a, *w);
+                let (f0, s) = floors(shove, *a, *w);
+                // The size rule: a body shorter than a fighter cannot floor.
+                let f = f0 && tall;
                 n += f as usize;
                 cells += &format!(
                     " {:?}={}",
@@ -239,12 +242,17 @@ fn main() {
                 _ => "some",
             };
             println!(
-                "  MOVE {i} {:?} dmg={} reach={:.1} active={} shove={:.1} -> {sum} |{cells}",
+                "  MOVE {i} {:?} dmg={} reach={:.1} active={} shove={:.1} -> {sum} (size rule: {}) |{cells}",
                 m.kind,
                 m.damage,
                 m.reach.to_f32_for_render(),
                 m.active,
-                shove.to_f32_for_render()
+                shove.to_f32_for_render(),
+                if tall {
+                    "tall enough"
+                } else {
+                    "shorter: cannot floor"
+                }
             );
         }
     }

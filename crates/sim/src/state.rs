@@ -5268,6 +5268,7 @@ impl World {
                             blocked,
                             parried: false,
                             interrupts: true,
+                            floors: true,
                         },
                     );
                     // A loaded one knocks them down: on the floor, whatever
@@ -6043,6 +6044,11 @@ pub(crate) struct Hit {
     /// It is about **frames**, not about force. Knockback is still whatever the
     /// number says, because moving somebody is not the same as stopping them.
     pub interrupts: bool,
+    /// May landing this throw the victim off their feet (`Fall::from_hit`)?
+    /// True for everything but a bred animal shorter than a fighter: it
+    /// wounds, flinches and shoves as ever, and cannot floor (the size rule,
+    /// `docs/context/creatures/knockdown-by-kind.md`).
+    pub floors: bool,
 }
 
 /// The attack volume a fighter currently has out.
@@ -6761,6 +6767,7 @@ fn resolve_hit(attacker: &Player, defender: &Player, by: u8) -> Option<Hit> {
         blocked: guarding,
         parried,
         interrupts: true,
+        floors: true,
     })
 }
 
@@ -7074,7 +7081,9 @@ pub(crate) fn apply_hit(defender: &mut Player, hit: Hit) {
         let (shove, lift) = match fall {
             Some(f) => f.launch(shove, lift),
             // Not floored again, so the same bounds hold the throw.
-            None if defender.impact.wary => (
+            // (Or a blow from something shorter than a fighter: it carries them,
+            // bounded, and cannot floor them: the size rule.)
+            None if defender.impact.wary || !hit.floors => (
                 impact::compress(shove, t::dodge_speed()),
                 impact::compress(lift, t::jump_speed()),
             ),
@@ -7607,6 +7616,7 @@ impl World {
                     blocked: guarding,
                     parried,
                     interrupts: true,
+                    floors: true,
                 },
             );
             if parried {
@@ -8051,6 +8061,7 @@ impl World {
                     blocked: guarding,
                     parried,
                     interrupts: true,
+                    floors: true,
                 },
             );
             let hold = impact_freeze(effect.source().hitstop, guarding && !parried);
@@ -8131,6 +8142,7 @@ impl World {
                         blocked: guarding,
                         parried,
                         interrupts: true,
+                        floors: true,
                     },
                 );
                 if parried {
@@ -16236,6 +16248,7 @@ impl World {
                     // because not even her own animations gate it. It cuts and it
                     // slows; what it may not do is hand her the exchange back.
                     interrupts: false,
+                    floors: true,
                 },
             );
             self.players[target].slow(t::slow_frames(), t::shadow_recall_slow());
@@ -17113,6 +17126,7 @@ impl World {
                 blocked: guarding,
                 parried,
                 interrupts: true,
+                floors: true,
             },
         );
         if parried {
@@ -19126,6 +19140,7 @@ impl World {
                         blocked: guarding,
                         parried,
                         interrupts: true,
+                        floors: true,
                     },
                 );
                 if parried {
@@ -19196,6 +19211,7 @@ impl World {
                     blocked: guarding,
                     parried,
                     interrupts: true,
+                    floors: true,
                 },
             );
             if parried {
@@ -21868,6 +21884,7 @@ impl World {
                         blocked: guarding,
                         parried,
                         interrupts: true,
+                        floors: true,
                     },
                 );
                 if parried {
@@ -22153,6 +22170,7 @@ impl World {
                         blocked: guarding,
                         parried,
                         interrupts: true,
+                        floors: true,
                     },
                 );
                 if parried {
@@ -22782,6 +22800,7 @@ mod fury_tests {
             blocked: false,
             parried: false,
             interrupts: true,
+            floors: true,
         }
     }
 
@@ -22941,6 +22960,7 @@ mod knockback_tests {
             blocked: false,
             parried: false,
             interrupts: true,
+            floors: true,
         }
     }
 

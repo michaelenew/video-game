@@ -951,6 +951,7 @@ impl World {
                 blocked: false,
                 parried: false,
                 interrupts: true,
+                floors: true,
             },
         );
         {
@@ -1028,6 +1029,7 @@ impl World {
                     blocked: guarding,
                     parried,
                     interrupts: true,
+                    floors: true,
                 },
             );
             if dealt > 0 {
@@ -1269,6 +1271,7 @@ impl World {
                 blocked: false,
                 parried: false,
                 interrupts: true,
+                floors: true,
             },
         );
         // Pinned on its thorns, at its side, half way up.
@@ -1368,6 +1371,7 @@ impl World {
                     blocked: guarding,
                     parried,
                     interrupts: true,
+                    floors: true,
                 },
             );
             if dealt > 0 {
@@ -1462,6 +1466,7 @@ impl World {
                     blocked: guarding,
                     parried,
                     interrupts: true,
+                    floors: true,
                 },
             );
             if dealt > 0 {

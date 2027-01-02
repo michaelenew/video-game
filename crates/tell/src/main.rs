@@ -42,7 +42,7 @@ const USAGE: &str = "usage:
   tell why <class|slug> [n] [--skill good|beginner] [--limit FRAMES] [--shift FRAMES --press jump|left|right|middle|mechanic|dodge] | --tape FILE
   tell walk underfall [flags] | tell walk --tape FILE [flags]
   tell first-hour
-  tell exchange <class> [--solo] [--skip-lesson] [--save FILE] | tell exchange --tape FILE
+  tell exchange <class|recruit (the Champion stands in)> [--solo] [--skip-lesson] [--save FILE] | tell exchange --tape FILE
   tell journey <class> [--solo] [--bank] [--skip-lesson] [--save FILE]
   tell screentext <class|all> [--solo] [--skip-lesson] [--all]   (`all` = the five classes, totals only; `--all` = every line)
   tell fair <class|slug> [--skill good|beginner] | tell fair --all-mechanic
@@ -168,6 +168,9 @@ fn options(args: &[String]) -> Result<Options, String> {
     Ok(o)
 }
 
+/// Said first when the Recruit is asked for.
+const STAND_IN: &str = "A STAND-IN, NOT THE RECRUIT: the journey hunts only after the class is chosen, so this is the Champion's hunt, with the Champion's blows and reach. For a Recruit's own numbers use `tell exchange --tape FILE` on a tape one was played on.";
+
 fn go(args: &[String]) -> Result<String, String> {
     let Some(command) = args.first() else {
         return Err(USAGE.to_string());
@@ -192,6 +195,7 @@ fn go(args: &[String]) -> Result<String, String> {
             Ok(text)
         }
         "exchange" => {
+            let mut stand_in = false;
             let tape = match value(rest, "--tape") {
                 Some(file) => {
                     let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
@@ -199,6 +203,9 @@ fn go(args: &[String]) -> Result<String, String> {
                 }
                 None => {
                     let name = plain(rest).first().copied().ok_or(USAGE)?;
+                    // The journey hunts only after the class is chosen.
+                    stand_in = name.eq_ignore_ascii_case("recruit");
+                    let name = if stand_in { "champion" } else { name };
                     let class = sim::replay::class_named(name)
                         .filter(|c| sim::class::MOVERS.contains(c))
                         .ok_or_else(|| {
@@ -216,7 +223,12 @@ fn go(args: &[String]) -> Result<String, String> {
             if let Some(file) = value(rest, "--save") {
                 std::fs::write(file, tape.to_text()).map_err(|e| format!("{file}: {e}"))?;
             }
-            tell::exchange::tell_exchanges(&tape)
+            let told = tell::exchange::tell_exchanges(&tape)?;
+            Ok(if stand_in {
+                format!("{STAND_IN}\n{told}")
+            } else {
+                told
+            })
         }
         "screentext" => {
             let name = plain(rest).first().copied().ok_or(USAGE)?;

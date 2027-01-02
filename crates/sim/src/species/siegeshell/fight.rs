@@ -1194,6 +1194,7 @@ pub fn strike(w: &mut World, who: usize, from: V3, damage: i32, kind: u8) {
             blocked: guarding,
             parried: false,
             interrupts: true,
+            floors: true,
         },
     );
 }
