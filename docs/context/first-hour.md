@@ -104,9 +104,7 @@ board should be easy to find. Neither a lesson nor a hunt is required to
 explore. Check that the player can linger, leave and return in safety.
 
 See [the road out of Harrowgate](first-hour/pasture.md) for the route over
-the saddle. At the outbound hunter, show which way to travel and let the
-player look for the animal. A gesture that exposes the quarry through the
-hill would spoil the discovery. Check the approach from the stream as well
+the saddle. **The way out is lit, not said** (2027-01-02, the owner: "blindingly obvious"): a run of gold ground lights along the road to the saddle's crest, from the seat's nearest point (`World::harrow_hunt_way`, `sim::harrow::way`), ending at the crest diamond, gone once over it; no text, the roadside hunter's gesture and line are removed ([pictures](../world/first-hour/way/a_arrival_facing_west.jpg), from the arrival, the fire, 30 m short and past the crest). It is seen only when the look takes in the west: the camp's opening look faces the teacher ([`a0`](../world/first-hour/way/a0_arrival_default_look.jpg) shows no light) and a human walk is owed. The herd stays out of sight until the crest. Check the approach from the stream as well
 as the road and preserve the choice to turn back. After a kill, follow the
 proof from the loose plate to the hunter and through a save and reload.
 

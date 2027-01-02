@@ -192,6 +192,7 @@ own log, latest offers and known faults: [look-and-sound/look-stream.md](look-an
 | Character close-up, turntable | `SHOT_PORTRAIT=seat,deg,dist,height SHOT_SPIN=` |
 | Pose a creature's move | `SHOT_MOVE=`, `SHOT_BRED=`, `SHOT_STONE=` |
 | A camp hand-over | `--camp-save '<Start line>'` (`sim::harrow::start::recruit_with_plate_start(class).to_line()`) with `DEMO=1 SHOT_PRESS=_:5,TAKE:1,_:99999 SHOT_FRAME=n SHOT_IDLE=out.png`; the flash is frames 5 to 95 ([pictures](../world/first-hour/advancement/sheet.jpg)) |
+| The lit way to the hunt | `./scripts/places.sh target/way 'x,z@yaw,pitch;...' --camp-save '<recruit_camp_start().to_line()>'` (the first place is a loading frame: repeat it; yaw in radians from +x toward +z, west is 3.14); [pictures](../world/first-hour/way/a_arrival_facing_west.jpg) |
 | Frame cost | `./scripts/profile.sh out.log 45 --arena ...` |
 
 Traps: the software renderer is slow, so a heavy look needs a longer wait or land is missing; never

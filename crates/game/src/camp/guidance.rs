@@ -96,7 +96,9 @@ pub(super) fn spawn(
     let dot = meshes.add(Sphere::new(0.10));
     let bar = meshes.add(Cuboid::new(0.09, 0.46, 0.09));
     let blue = super::glow(materials, [0.43, 0.88, 1.0], 8.0);
-    let gold = super::glow(materials, [1.0, 0.72, 0.17], 8.0);
+    let gold = super::glow(materials, [1.0, 0.72, 0.17], 4.0);
+    // The way's own, a little lower so the gold survives the tonemapper.
+    let amber = super::glow(materials, [1.0, 0.66, 0.12], 2.6);
     let yard = commands
         .spawn((Transform::default(), Visibility::Hidden))
         .with_children(|c| {
@@ -132,7 +134,7 @@ pub(super) fn spawn(
             commands
                 .spawn((
                     Mesh3d(light.clone()),
-                    MeshMaterial3d(gold.clone()),
+                    MeshMaterial3d(amber.clone()),
                     Visibility::Hidden,
                     NotShadowCaster,
                 ))
@@ -187,7 +189,11 @@ pub(super) fn signals(w: &World, me: usize) -> [Option<Transform>; 2] {
             } else if player.x > crest.x {
                 // The lit way ends here: the same gold diamond, from both
                 // the arrival and the fire.
-                Some(marker(crate::fx3(crest), 2.65))
+                // Far off, it has to stand out of the land at the road's end.
+                let mut mark = marker(crate::fx3(crest), 2.65);
+                let away = (crate::fx3(crest) - crate::fx3(player)).xz().length();
+                mark.scale *= 1. + ((away - 45.) / 40.).clamp(0., 2.5);
+                Some(mark)
             } else {
                 None
             }

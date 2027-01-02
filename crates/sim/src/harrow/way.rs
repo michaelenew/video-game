@@ -74,8 +74,8 @@ impl World {
         let origin = self.map_origin();
         let here = self.players[who].pos.add(origin);
         let me = (
-            here.x.raw() as i64 * 100 >> 16,
-            here.z.raw() as i64 * 100 >> 16,
+            (here.x.raw() as i64 * 100) >> 16,
+            (here.z.raw() as i64 * 100) >> 16,
         );
         let (pts, n) = route();
         // The nearest point on the road, and how far along it that is.
