@@ -81,3 +81,11 @@ rest: no new bytes). Tried at 0.5, 0.7 and 0.95: it does NOT lengthen the fight
 longest dead stretch rises to 10-12 s. The cycle is not the limit; the bot hits in
 any opening. Kept off; remove if no use is found.
 
+
+## The armed Recruit alone, on 8dfc57f/edc8631 (for the owner's open question)
+
+`bredfight --kind 65 --by <skill> --novice --repeats 8 --limit 21600` (spear, no class):
+beginner 0/8 (dies at 81 s), normal 0/8 (dies at 146 s, 22 openings used), expert 8/8 in
+250 s with 40 openings, 362 HP lost. So as tuned the animal is not a Recruit's fight: it is
+a class's fight, as the owner said. Not yet tabled: the Recruit with two class hunters
+beside them (the harness seats one scripted fighter; a second plan is owed).
