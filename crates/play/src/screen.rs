@@ -665,10 +665,12 @@ impl Session {
             }
             out.push(e);
         }
-        // A blow on a practice-course target (`sim::targets`) is no fight:
-        // nothing in the yard fights back. (`view::bars` already leaves a
-        // target's bar out, `bars.rs:263`.)
-        let blow = blow && !sim::targets::is_yard(self.w.arena);
+        // A blow on a practice-course target (`sim::targets`) is no fight.
+        // Only while a course stands: the whole Harrowgate map is one arena
+        // (`is_yard`), camp, pasture and the first quarry's ground included, and
+        // a blow given or taken there must still count. (`view::bars` already
+        // leaves a target's bar out, `bars.rs:263`.) Review of de0beab, 2027-01-02.
+        let blow = blow && self.w.standing_course().is_none();
         self.screen_fight(&mut s, before, blow);
         if down {
             s.fight = None;

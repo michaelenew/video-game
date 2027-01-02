@@ -10,7 +10,7 @@ Run: `play --sight screen`, or `PLAY_SIGHT=screen` in a slot. It sets the pictur
 - A blow you take: **no number over your own body** (`view/src/hits.rs`, "Your own body has no number"). Your health is a bar fill (`game/src/vitals.rs` `health`, no text in it).
 - A creature's health: a bar fill and a pale slice (`view::bars`, `game/src/bars.rs`), thin and dim while it is unhurt and not after you, full size when it is. For a creature that can be knocked down a thin second line; the mode leaves that out.
 - The quarry's charge lane: **violet, filling brighter violet, red as it runs** (`game/src/spoor.rs` `Batch::lane`; `game/src/beast.rs` skips kind 65 in the ordinary amber markers). `crates/eye/src/marks.rs` drew it **amber**, so testers' pictures
-  and reports up to this date say amber. In this mode the eye draws the game's violet (`eye::Options::game_lane`, off elsewhere) and the words say violet.
+  and reports up to this date say amber. In this mode the eye draws the game's violet (in every mode now: the option is gone, `eye/src/marks.rs` cites `spoor.rs`) and the words say violet.
 
 ## In a fight
 For ten seconds after the last of: a creature on the screen within 40 m (`view::bars::RANGE`) wearing the game's fighting bar (`Creature::hunting` or `fighting`), or a blow landing either way. Over at once if that creature falls or you do.
@@ -49,8 +49,7 @@ After any of them: *its head sinks and its frill goes down* (`world::spent_cue`,
 **Could not be read headless:** the baked grown skin's own deformation, the hit recoil (`view::hits::recoil`) and the effects. The joints are the sim's; whether the *picture* reads is still open.
 
 ## The crossing kinds' poses (4, 7, 17, 22, 23)
-**State 2027-01-02: words, measures and tests are in `pose.rs` (`CROSSING`, `Pose::said`, `shown`); the mode does not say them yet.** `screen.rs` still asks for the first quarry alone
-(`screen_poses`, `screen_windups`, `screen_windup`, `screen_doing`), so a tester still reads "winding up". Two tests in `screen_sight.rs` are `#[ignore]`d until it asks `pose::posed(kind)`; run on a scratch copy wired that way, they passed. Not reviewed yet.
+**State 2027-01-02: the five crossing kinds (4, 7, 17, 22, 23) are told by their poses in screen mode** (`pose.rs`, wired in `screen.rs`), independently reviewed (accepted: no leaks across about 360 staged moves; all 30 moves' sentences match the joints; one fix made, below).
 Read headless off `world::boxes` at every frame of every move, turned three ways and aimed near and far. A part counts as moved at a **twentieth of the body's length** (19 cm on 4, 22 on 7, 6 on 17, 7 on 22, 16 on 23). Frames below are this build's: windup/strike/recovery, then the frame each sentence comes.
 **30 moves; 29 have a windup sentence, 29 a strike sentence, 28 both.** These bodies have no frill and no sag: **nothing marks the opening**. After the strike the pose is held until *it stands as it did before*, and the log's *sagging* never comes, so a punish is not judged.
 
@@ -99,8 +98,8 @@ Read headless off `world::boxes` at every frame of every move, turned three ways
 ## What still leaks (say so in any report)
 - `t=` stays a frame number, because the tester's prompt and the rig ask for frames: a tester can subtract. Distances and bearings in metres and degrees stay, standing in for the picture.
 - `step 60 wake; raw a+dodge 6` on one line still answers anything at a perfect 15 frames. It is logged as chained, not stopped: read the count before reading the fight.
-- Each sentence is a clean label: it reads better than a silhouette does, and two moves are never confused. It tests whether the *idea* of a warning works, not whether the picture does.
-- Other creatures only *wind up* and *strike*; poses are written for the crossing kinds and not told yet (above), and for no others. The one line of advice after a fall (`world::downed_by`), which the game does show, is not told by `play` in any mode.
+- Each sentence is a clean label: it reads better than a silhouette does, and two moves are rarely confused (23 Conjure and Shake share one windup sentence; only Conjure's floor line separates them). It tests whether the *idea* of a warning works, not whether the picture does.
+- Other creatures only *wind up* and *strike*; poses are told for kind 65 and the crossing kinds and for no others. The one line of advice after a fall (`world::downed_by`), which the game does show, is not told by `play` in any mode.
 - A walk's "on the way" lines (any `raw` with a direction key for eight seconds) use the same pose words; a state this mode has no words for is dropped, there and in `obs` (`screen.rs` `state_words`).
 
 ## Independent review (2027-01-02) and limits to state in every report
@@ -111,3 +110,9 @@ Reviewed by a second worker on `735b275`: accepted with fixes, no blockers. Veri
 3. Possible over-flagging when a combo is already running as a sag appears (not reproduced); with two creatures winding up the later one is taken as the answered one.
 4. Other creatures still say "winding up" and "striking"; `look at b65` still gives exact aim; a creature that has given up the chase can still count as a fight because its bar stays up; `t=` is still a frame number; obs distances stay in metres; clean sentences are easier to tell apart than silhouettes, so this tests the warning's idea, not the picture.
 5. How to run: `python3 rig/walks.py ready --screen <scenario> [class class class]` writes a marker file beside each slot pin (`<N>.screen` in the rig slot-start folder); `rig/play-mcp.py` then starts the game with `--sight screen` at the next `start`.
+
+## Review of de0beab (2027-01-02): what it found and what is true now
+- **Fight rule:** a blow on a practice target must not count as a fight, but the first version exempted `is_yard`, which is the whole Harrowgate map (camp, pasture and the first quarry). Fixed: the exemption holds only while a course stands (`standing_course().is_none()`); `a_blow_on_a_course_target_leaves_no_fight` fails without it. Add a camp-grazer test: still owed.
+- **Poses for the crossing kinds:** 30 moves (5/5/7/7/6), 29 windup and 29 strike sentences. **22 Guard has no windup sentence** (the body moves about 0.05 of its length: "its whole body lifts a little"); **22 Curl never says when it lets go**; **six recoveries are almost invisible** ("it stands as it did before" within a frame of the strike ending: 17 Rake, Spit, Leap; 22 Conjure; 23 Conjure, Shoulder). **The same sentence marks the start of the opening on those six and the near end of it on most others** (4 Bite f54 of 59, 4 Rush f95 of 104), so **a missed punish on these kinds is not evidence that an opening reads badly**. A crossing kind's floor mark is told only while its body is visible, and the mark turning live is not announced as an event.
+- **Lane colour:** `text`, `picture` and `round` sights name no colour in words ("a line churns along the floor"); `scene`, `both` and `screen` say violet/red. The game also paints a bright leading edge (0.91, 0.48, 1.0) that the eye leaves out. Twelve non-lane scenes are byte-identical to before.
+- Crossing evidence is staged on turf, not in water; a natural crossing fight was not run.
