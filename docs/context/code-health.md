@@ -33,6 +33,11 @@ What follows from it, for anyone making a change:
 
 ## Operational efficiency
 
+**The owner, 2027-01-02, on a cache of compiled third-party libraries for the cold build:** "Precompiled external libs is fine
+as long as it's reasonably done. I could spin up a second repo to hold the precompiled modules and we could link by git
+submodules, for example. You tell me if there's a better way". Nothing is published until the owner says yes; what is being
+built and measured is in [the plan](../design/plans/operational-efficiency.md).
+
 **The owner's targets, 2027-01-02, verbatim (these replace the proposed targets below where they differ):** "Any single
 block of waiting time over 20 minutes is a fault. That means we must build from scratch and run a full test suite in 20
 minutes. I do not care how the time is distributed among different checks in that 20 minutes beyond the cold build not

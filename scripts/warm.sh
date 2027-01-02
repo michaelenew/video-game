@@ -86,6 +86,12 @@ step() { # step <what it is for> <cargo arguments...>
   grep -E "^error" "$note/warm-step.log" | head -5
 }
 : >"$note/warm.log"
+# WARM_LIBS=<directory of archives> (scripts/libs-pack.sh pack): the compiled third-party libraries come from there when an
+# archive has this checkout's key, and are compiled when none does (2027-01-02, off unless asked; nothing is published yet).
+if [ -n "${WARM_LIBS:-}" ]; then
+  echo "warm: unpacking compiled libraries from $WARM_LIBS" | tee -a "$note/warm.log"
+  ./scripts/libs-pack.sh unpack "$WARM_LIBS" "$main/target" 2>&1 | tee -a "$note/warm.log" || true
+fi
 # The play tool first, every time: a blind tester's first call waits on it.
 step "the play tool" build --release -p play
 if ! warm; then

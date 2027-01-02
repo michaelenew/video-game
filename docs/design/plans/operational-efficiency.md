@@ -131,3 +131,42 @@ cores is about 26 minutes (735 + 843) and can be brought to about 15 by the leve
 test's quick-profile and front-menu questions and this owner question to the owner; (3) apply what is measured to be
 worth it, each with its number in [code-health.md](../../context/code-health.md); (4) re-measure cold, end to end, on a fresh
 container, and write the true figure.
+
+## 8. The library cache: measured and proved (2027-01-02; nothing published)
+
+The owner's answer is in [code-health.md](../../context/code-health.md#operational-efficiency): precompiled libraries are
+fine "as long as it's reasonably done", in a way I (the lead) choose. `scripts/libs-pack.sh` packs the compiled
+registry-package units (`build/<package>/<hash>/`, what `seed-target.sh` moves between worktrees) into one archive per set, keyed by
+a hash of `Cargo.lock`, every `Cargo.toml`, the exact compiler, the root profiles, RUSTFLAGS and the set's name; `unpack` takes
+only an archive with this checkout's key (otherwise exit 3: compile instead); `warm.sh` does it first when `WARM_LIBS=<dir>`.
+Cargo itself refuses any unit whose inputs differ, so a wrong archive costs a compile and never links a stale library.
+
+| Set | Raw | zstd -3 (pack, unpack) | zstd -19 (pack) |
+| --- | --- | --- | --- |
+| native release (tests, pictures) | 1,676 MB, 388 packages | 399 MB (11 s, 2 to 3 s) | 268 MB (276 s) |
+| page, quick profile | 927 MB, 303 | 233 MB (6 s, 2 s) | 150 MB (136 s) |
+| page, published profile | 1,135 MB, 303 | 280 MB (8 s, 2 s) | not measured |
+| the build machine's half of each page set (build scripts, macros) | 236 MB each, 102 | 56 MB each | not measured |
+
+Everything at -3 is 1.07 GB; a release file holds 2 GB and GitHub takes no file over 2 GiB, so each set is one file. **A git
+submodule is recommended against** (every version of a multi-GB binary stays in history for ever; a file over 100 MB needs LFS):
+release files, or the cloud environment's own setup script, are the cheaper ways.
+
+**Proof (fresh worktree at a different path, empty `target/`, archives unpacked, plain cargo):**
+- native test build: **288 s** and 16 crates compiled (ours only), against 735 s and 691 cold. Under the 10 minute target by itself.
+- page, quick profile: **195 s** and 12 crates compiled, against 449 s cold. (A first try compiled 240 crates and took 409 s:
+  a cross build also runs build scripts and macros on the build machine, under `target/<profile>`, and those were not in the
+  set; they are now, as the two `-host` sets.)
+- So **every cold build of what the tests and the page test need is 288 + 195 = 483 s, 8 minutes**, with the archives in hand;
+  the published-profile page and the release game binary for pictures are not in that figure.
+
+**What it leaves over the 20 minutes:** builds 8, then the gate's tests (886 s, 3,463 processor-seconds) and the page test's
+steps (674 s). One after another that is 8 + 15 + 11 = 34 minutes. The page lanes wait on the software renderer and the tests
+use the processors, so running both at once is the next experiment, but a loaded machine fails the page test (see
+[check-times.md](../../context/operations/check-times.md)), so it is not assumed.
+
+**Inside `sim shelf` and `underfall_seam` (worker's per-test profile):** `shelf`'s one big test is 157 of its 207 s: five movers
+each flood jumps over about 107k nodes (29 to 49 s each); nothing is shared between classes, so it is real work. In
+`underfall_seam`, `the_way_back_goes_round_every_stone` is 41 s, of which **25.6 s is eight `camera::eye_under` calls per
+falling frame**: the only lever found that cuts CPU and not just wall time, and it is in `camera.rs` (engine code: the
+engine seat's call, not changed here).
