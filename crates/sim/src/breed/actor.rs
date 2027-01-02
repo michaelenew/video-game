@@ -540,6 +540,15 @@ impl Actor {
         }
     }
 
+    /// **Swing the aim of the strike in hand** (the first hunt's charge, while
+    /// it still follows the fighter): `bearing` turns off its facing, as
+    /// [`Actor::strike_at`] is given it. Only while it is in the windup.
+    pub fn retarget(&mut self, bearing: Fx) {
+        if let Act::Strike { bearing: b, .. } = &mut self.act {
+            *b = wrap_half(bearing);
+        }
+    }
+
     /// One frame on.
     pub fn step(&mut self) {
         self.age += 1;

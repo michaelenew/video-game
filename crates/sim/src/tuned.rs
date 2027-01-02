@@ -948,6 +948,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("PlagueHeight", 262144), // blood_mage.hemoplague,_cloud_height = 4
     ("BreedSwimSpeed", 39322), // breeding.swims_at_(x_its_walking_top_speed) = 0.6
     ("ViseTall", 170394), // elementalist.vise,_fingers_on_a_fighter_stand_(m) = 2.6
+    ("FirstChargeTrack", 32768), // bred_creatures.the_first_hunt's_charge_follows_the_fighter_through_this_share_of_its_warning,_then_its_lane_is_fixed = 0.5
     ("SpikeErupt", 20), // blood_mage.black_spike,_eruption_lasts = 20
     ("BredStandLength", 0), // bred_creatures.dev:_a_stood_body_is_brought_to_this_many_metres_by_its_size_slider_alone_(0_its_own;_shot_stand_len) = 0
     ("BredRootFlat", 47841), // bred_creatures.a_haunch_or_a_shoulder_is_this_much_as_thick_across_as_it_is_deep = 0.73

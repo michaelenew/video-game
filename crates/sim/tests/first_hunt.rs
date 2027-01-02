@@ -753,6 +753,47 @@ fn it_opens_with_one_long_charge() {
     );
 }
 
+/// **The charge follows the fighter through the first third of its warning,
+/// then its lane is fixed** (the coordinator, 2027-01-02): a sidestep made
+/// early is followed and is hit; one made after the lane has frozen is not.
+/// What the floor mark draws is the lane it runs (`the_warning_marks_its_lane`).
+#[test]
+fn the_charge_follows_an_early_sidestep_and_not_a_late_one() {
+    let moves = world::moves_of(FIRST_HUNT).0;
+    let hit_after_a_step_at = |frame: i16| -> i32 {
+        let mut w = met(Class::Champion, 9.0);
+        let (x, z) = mark();
+        let mut stepped = false;
+        let mut lost = 0;
+        for _ in 0..900 {
+            w.players[0].health = 3000;
+            let l = animal(&w).expect("awake");
+            let charging =
+                l.act == 3 && moves[l.index as usize].is_some_and(|m| m.kind == MoveKind::Charge);
+            if charging && l.act_a >= frame {
+                stepped = true;
+            }
+            stand(&mut w, x + if stepped { 4.0 } else { 0.0 }, z + 9.0);
+            // A fighter who is still is not seen: he has just moved.
+            if stepped {
+                w.players[0].vel = V3::new(Fx::from_int(7), Fx::ZERO, Fx::ZERO);
+            }
+            w.advance([Input::default(); 2]);
+            lost = lost.max(3000 - w.players[0].health);
+            if stepped && l.act == 0 && lost > 0 {
+                break;
+            }
+        }
+        lost
+    };
+    let third = tuning::first_charge_warning() / 3;
+    let early = hit_after_a_step_at(2);
+    let late = hit_after_a_step_at((tuning::first_charge_warning() * 2 / 3) as i16);
+    assert!(third > 2);
+    assert!(early > 0, "an early sidestep was not followed");
+    assert_eq!(late, 0, "a late sidestep was still hit for {late}");
+}
+
 /// A heavy hit can stop a charge before it launches. The animal should
 /// flinch, then show a fresh complete warning even under repeated blows.
 #[test]
