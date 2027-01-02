@@ -16,11 +16,15 @@ use sim::salvage::{Armour, Broke, Carry, Piece, Weapon};
 use sim::state::World;
 use sim::tuning as t;
 use sim::underfall::camp;
-use sim::wreck::{NoSalve, NoTake, Note, Pressed, ground};
+use sim::wreck::{NoSalve, NoTake, Note, ground};
 
 use crate::{Ev, Kind, Session, bearing_text, err, flat_gap, m};
 
 pub(crate) use sim::wreck::{Camp, hurt_enough};
+
+/// What the game's cover says on the road from the summit
+/// (`game/src/opening.rs`), and so what an arrival says here.
+pub(crate) const ARRIVED: &str = "Two days later, the relief party reaches Harrowgate.";
 
 fn say(b: Broke) -> String {
     match b {
@@ -356,102 +360,130 @@ impl Session {
         out
     }
 
-    /// Whether this `take` is the choosing key before a hunter at the top of
-    /// the climb: a Novice there, naming that class or nothing at all.
+    /// Whether this `take` is the leaving key: the Recruit at the captain at the
+    /// top of the climb, once he has said his say (`wreck::Camp::can_leave`).
+    pub(crate) fn may_leave(&self, args: &[&str]) -> bool {
+        args.is_empty() && self.camp.as_ref().is_some_and(|c| c.can_leave(&self.w))
+    }
+
+    /// `take` at the captain, as the game's `X`: the Recruit goes to Harrowgate
+    /// as a Recruit, loot and morph kept. Nobody is chosen at the summit.
+    pub(crate) fn leave_summit(&mut self) -> String {
+        if !self.camp.as_mut().is_some_and(|c| c.leave(&self.w)) {
+            return err("not_taken", "nothing happened", "`take` again");
+        }
+        let (mut evs, ran) = self.raw(0, 1, false, None);
+        if !sim::harrow::is(self.w.arena) {
+            return err("not_taken", "nothing happened", "`take` again");
+        }
+        // Map coordinates and creature slots are local to a place.
+        self.mem = Default::default();
+        self.last_seen.clear();
+        self.heard.clear();
+        self.bot_spent.clear();
+        self.bot_swim = None;
+        self.bot_across = None;
+        self.hunter = self.fresh_hunter();
+        self.face_arrival();
+        evs.push(ev(ran, ARRIVED.into()));
+        self.settle("time", ran, evs.first(), None);
+        self.timed(ran, &evs)
+    }
+
+    /// Whether this `take` hands over the plate: the Recruit on a camp hunter's
+    /// mark with it (`World::at_camp_hunter`), naming that class or nothing.
     pub(crate) fn at_the_offer(&self, args: &[&str]) -> bool {
-        self.camp.is_some()
-            && self.w.at_hunter(0).is_some()
+        self.w.at_camp_hunter(0).is_some()
             && (args.is_empty() || sim::replay::class_named(&args.join("")).is_some())
     }
 
-    /// `take` before a hunter, as the game's `X`: the first asks, the second
-    /// becomes their class. The world does it, on the frame this steps.
+    /// `take` before a camp hunter with the plate, as the game's `X`: one press
+    /// is the class, the flash and the notch. The world does it.
     pub(crate) fn take_class(&mut self, args: &[&str]) -> String {
-        let here = self.w.at_hunter(0);
+        let here = self.w.at_camp_hunter(0);
         if let Some(named) = sim::replay::class_named(&args.join(""))
             && Some(named) != here
         {
             return err(
                 "not_offered",
-                format!("this hunter does not offer the {}", named.name()),
+                format!("this hunter is not the {}", named.name()),
                 "walk to the hunter of the class you want and `take`",
             );
         }
-        match self.camp.as_mut().and_then(|c| c.choose(&self.w)) {
-            Some(Pressed::Asked(class)) => format!(
-                "Become the {}? `take` again to confirm, or walk away.",
-                class.name()
-            ),
-            Some(Pressed::Taking(_)) => {
-                let before = self.w.clone();
-                let (mut evs, mut ran) = self.raw(0, 1, false, None);
-                // The choice and the road to Harrowgate are separate tape words.
-                // Only an accepted advancement can send the second one.
-                if let Some(word) = camp::after_choice(&before, &self.w) {
-                    evs.extend(self.frame_with_word(
-                        sim::Input::looking_at(0, self.want.0, self.want.1),
-                        Some(word),
-                    ));
-                    ran += 1;
-                    if sim::harrow::is(self.w.arena) {
-                        // Map coordinates and creature slots are local to a place.
-                        self.mem = Default::default();
-                        self.last_seen.clear();
-                        self.heard.clear();
-                        self.bot_spent.clear();
-                        self.bot_swim = None;
-                        self.bot_across = None;
-                        self.hunter = self.fresh_hunter();
-                        self.face_arrival();
-                        evs.push(ev(ran, "You travel with the hunters to Harrowgate.".into()));
-                    }
-                }
-                if evs.is_empty() {
-                    return err("not_taken", "nothing happened", "`take` again");
-                }
-                self.timed(ran, &evs)
-            }
-            None => err("not_taken", "nothing happened", "`take` again"),
+        if let Err(e) = self.can_run() {
+            return e;
         }
+        self.ran = 0;
+        let evs = self
+            .frame(sim::Input::looking_at(0, self.want.0, self.want.1).travelling(Travel::TAKE));
+        self.settle("time", 1, evs.first(), None);
+        if evs.is_empty() {
+            return err("not_taken", "nothing happened", "`take` again");
+        }
+        self.timed(1, &evs)
     }
 
-    /// The camp at the top of the climb, for `obs`: the hunter stood before
-    /// and what `take` does, or who is in sight.
-    fn camp_people(&self) -> String {
-        if !sim::underfall::is(self.w.arena) || !self.is_recruit() {
+    /// The people of a camp, for `obs`: at the top of the climb the captain and
+    /// what `take` does at him, and the five behind him; in Harrowgate its five
+    /// hunters, and what `take` does on one's mark with the plate in hand.
+    pub(crate) fn camp_people(&self) -> String {
+        if !self.is_recruit() {
             return String::new();
         }
-        if let Some(h) = self.w.at_hunter(0).and_then(camp::hunter) {
-            let then = match self.camp.as_ref().and_then(|c| c.pick()) {
-                Some(class) => format!(
-                    "Become the {}? `take` again to confirm, or walk away.",
-                    class.name()
-                ),
-                None => format!("`take` to choose the {}.", h.class.name()),
-            };
-            return format!("\nbefore the {}: \"{}\"\n{then}", h.class.name(), h.says);
-        }
-        let me = self.w.players[0].pos;
         let origin = self.w.map_origin();
         let mut out = String::new();
+        if sim::harrow::is(self.w.arena) {
+            if self.w.standing_course().is_some() {
+                return out;
+            }
+            for h in &sim::harrow::camp::HUNTERS {
+                let cm = sim::arena::cm;
+                let mut at = V3::new(cm(h.mark.x), Fx::from_int(12), cm(h.mark.z)).sub(origin);
+                at.y = self.w.terrain().ground_under(at);
+                out.push_str(&self.stands(&format!("The camp's {}", h.class.name()), at, 30.0));
+            }
+            if let Some(class) = self.w.at_camp_hunter(0) {
+                out.push_str(&format!(
+                    "\nYou stand before the camp's {}, the quarry plate in your hands. Use `take` to hand it over.",
+                    class.name()
+                ));
+            }
+            return out;
+        }
+        if !sim::underfall::is(self.w.arena) {
+            return out;
+        }
         let people = camp::HUNTERS
             .iter()
             .map(|h| (h.class.name(), h.mark.at))
             .chain([(camp::CAPTAIN_NAME, camp::CAPTAIN.at)]);
         for (who, mark) in people {
-            let at = camp::at(mark).sub(origin);
-            let up = at.add(V3::new(Fx::ZERO, Fx::from_int(1), Fx::ZERO));
-            let gap = flat_gap(at, me);
-            if me.y >= at.y.sub(Fx::from_int(2)) && gap <= 60.0 && self.visible(up) {
-                out.push_str(&format!(
-                    "\n{who} stands d{gap:.0} {} @{:.1},{:.1}",
-                    bearing_text(self.off_look(at.sub(me))),
-                    m(at.x),
-                    m(at.z)
-                ));
-            }
+            out.push_str(&self.stands(who, camp::at(mark).sub(origin), 60.0));
+        }
+        if let Some(prompt) = self.camp.as_ref().and_then(|c| c.prompt(&self.w)) {
+            out.push_str(&format!(
+                "\nbefore the {}: \"{prompt}\" (here: `take`)",
+                camp::CAPTAIN_NAME
+            ));
         }
         out
+    }
+
+    /// Somebody standing at `at`, if they are on the screen and this near.
+    fn stands(&self, who: &str, at: V3, within: f32) -> String {
+        let me = self.w.players[0].pos;
+        let up = at.add(V3::new(Fx::ZERO, Fx::from_int(1), Fx::ZERO));
+        let gap = flat_gap(at, me);
+        if me.y < at.y.sub(Fx::from_int(2)) || gap > within || !self.visible(up) {
+            return String::new();
+        }
+        let point = at.add(self.w.map_origin());
+        format!(
+            "\n{who} stands d{gap:.0} {} @{:.1},{:.1}",
+            bearing_text(self.off_look(at.sub(me))),
+            m(point.x),
+            m(point.z)
+        )
     }
 
     /// **The Novice became a class this frame**: the session is that class's
@@ -464,6 +496,17 @@ impl Session {
         self.class = now.class;
         self.camp = None;
         self.hunter = self.fresh_hunter();
+        if let Some(class) = self.w.became(0) {
+            evs.push(ev(self.ran, format!("You become the {}.", class.name())));
+            evs.push(ev(
+                self.ran,
+                format!(
+                    "The {} cuts a notch in your token. “{}”",
+                    class.name(),
+                    sim::harrow::proof::RELEASE
+                ),
+            ));
+        }
         evs.push(ev(
             self.ran,
             format!(
@@ -566,6 +609,9 @@ impl Session {
         let Some(c) = self.camp.as_ref() else {
             return String::new();
         };
+        if !sim::underfall::is(self.w.arena) {
+            return String::new();
+        }
         let me = self.w.players[0].pos;
         let off = self.off_look(c.wagon.sub(me));
         let d = flat_gap(c.wagon, me);
@@ -660,6 +706,9 @@ impl Session {
         let mut out = String::new();
         out.push_str(&self.camp_held());
         out.push_str(&self.camp_people());
+        if !sim::underfall::is(self.w.arena) {
+            return out;
+        }
         let mut unseen = false;
         let wagon_reach = Fx::from_int(50).to_f32_for_render();
         let mut seen: Vec<(f32, String)> = Vec::new();

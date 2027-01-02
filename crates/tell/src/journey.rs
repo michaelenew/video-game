@@ -37,6 +37,10 @@ fn note(log: &mut String, w: &World, event: &str) {
     writeln!(log, "{:6.1}s  {event}", seconds(w.frame)).unwrap();
 }
 
+/// How long the retry may take, frames: a scripted Recruit needs about four
+/// minutes (`docs/context/creatures/fight-sheet.md`).
+const HUNT_LIMIT: u32 = 60 * 600;
+
 /// All subsequent movement and combat continue the same input tape and the
 /// same crowd history as the walk to the summit.
 struct Run {
@@ -44,11 +48,23 @@ struct Run {
     tape: Tape,
     books: regions::Ledger,
     log: String,
+    /// The class whose hunter the plate goes to.
     class: Class,
+    /// It has been handed over: until then the seat is a Recruit.
+    taken: bool,
     companion: bool,
 }
 
 impl Run {
+    /// What the seat should be now.
+    fn seat(&self) -> Class {
+        if self.taken {
+            self.class
+        } else {
+            Class::Recruit
+        }
+    }
+
     fn step(&mut self, input: Input) {
         let mut wire = [Input::default(); sim::state::MAX_PLAYERS];
         wire[0] = input;
@@ -67,8 +83,8 @@ impl Run {
         if w.arena != ArenaId::YARD
             || !w.harrow_hunt_laid()
             || w.standing_course().is_some()
-            || w.players[0].class != self.class
-            || w.players[0].kit != Carry::GRADUATED
+            || w.players[0].class != self.seat()
+            || w.players[0].kit.is_graduated() != self.taken
             || w.morphs[0].has != self.companion
         {
             return Err(format!(
@@ -284,8 +300,9 @@ impl Run {
                     &mut self.log,
                     &self.w,
                     &format!(
-                        "Back on my feet at {}, carrying the same class and kit.",
-                        metres(position(&self.w))
+                        "Back on my feet at {}, a Recruit still, with {}.",
+                        metres(position(&self.w)),
+                        held(&self.w)
                     ),
                 );
                 return Ok(());
@@ -303,8 +320,14 @@ impl Run {
         use sim::breed::world::FirstHunt::{HarrowPlate, HarrowWon};
         let back = Start::parse(&save.to_line())?.world();
         let phase = self.w.bred.first_hunt;
-        if back.players[0].class != self.class
-            || back.players[0].kit != Carry::GRADUATED
+        // A Recruit's wreck loot is not saved: it comes back bare-handed.
+        let kit = if self.taken {
+            Carry::GRADUATED
+        } else {
+            Carry::NONE
+        };
+        if back.players[0].class != self.seat()
+            || back.players[0].kit != kit
             || back.morphs[0].has != self.companion
             || back.morphs[0].morph != self.w.morphs[0].morph
             || back.morphs[0].bag != self.w.morphs[0].bag
@@ -312,9 +335,10 @@ impl Run {
             || back.morphs[0].lent.is_some()
             || back.bred.first_hunt != phase
             || back.harrow_proof_target().is_some() != matches!(phase, HarrowWon | HarrowPlate)
-            || back
-                .harrow_proof_target()
-                .is_some_and(|p| p.sub(back.harrow_witness()).flat_len() > Fx::from_int(5))
+            || phase == HarrowWon
+                && back
+                    .harrow_proof_target()
+                    .is_some_and(|p| p.sub(back.harrow_witness()).flat_len() > Fx::from_int(5))
         {
             return Err(format!("Harrowgate reload lost progress at {phase:?}"));
         }
@@ -328,62 +352,103 @@ impl Run {
         {
             return Err("The loose plate did not start beside a real kill".into());
         }
-        for phase in [FirstHunt::HarrowPlate, FirstHunt::HarrowNotched] {
-            let at = self
-                .w
-                .harrow_proof_target()
-                .ok_or("Lost track of the first plate")?;
-            if phase == FirstHunt::HarrowNotched {
-                self.walk(self.w.harrow_saddle().add(self.w.map_origin()), 1.5)?;
+        let at = self
+            .w
+            .harrow_proof_target()
+            .ok_or("Lost track of the first plate")?;
+        // A killing blow can leave us standing on a spike or the carcass.
+        // Being over the plate does not put it in reach. Step down toward the
+        // actual prompt before trying Take.
+        self.walk(at.add(self.w.map_origin()), 1.7)?;
+        for _ in 0..180 {
+            if self.w.near_proof(0) {
+                break;
             }
-            // A killing blow can leave us standing on a spike or the
-            // carcass. Being over the plate does not put it in reach.
-            // Step down toward the actual prompt before trying Take.
-            self.walk(at.add(self.w.map_origin()), 1.7)?;
-            for _ in 0..180 {
-                if self.w.near_proof(0) {
-                    break;
-                }
-                let d = at.sub(self.w.players[0].pos);
-                let key = if d.flat_len() > Fx::ratio(1, 4) {
-                    Input::W
-                } else {
-                    0
-                };
-                self.step(Input::looking_at(
-                    key,
-                    atan2_turns(d.z, d.x).raw() as u16,
-                    0,
-                ));
-            }
-            if !self.w.near_proof(0) {
-                return Err(format!(
-                    "No prompt for {phase:?} at {} near {}",
-                    metres(position(&self.w)),
-                    metres(at.add(self.w.map_origin()))
-                ));
-            }
-            self.ask(Travel::TAKE);
-            if self.w.bred.first_hunt != phase || !self.w.first_hunt_won() {
-                return Err(format!(
-                    "X failed to reach {phase:?} at {}",
-                    metres(position(&self.w))
-                ));
-            }
-            if Camp::record(save, &self.w, &[]) != Some(true) {
-                return Err(format!("Could not save {phase:?}"));
-            }
-            self.check_rest(save)?;
-            let message = if phase == FirstHunt::HarrowPlate {
-                String::from("I take the loose plate by the kill. My hunter is back by the road.")
+            let d = at.sub(self.w.players[0].pos);
+            let key = if d.flat_len() > Fx::ratio(1, 4) {
+                Input::W
             } else {
-                format!(
-                    "I show the plate. The {} cuts the first notch in my token. “{}”",
-                    self.class.name(),
-                    sim::harrow::proof::RELEASE
-                )
+                0
             };
-            note(&mut self.log, &self.w, &message);
+            self.step(Input::looking_at(
+                key,
+                atan2_turns(d.z, d.x).raw() as u16,
+                0,
+            ));
+        }
+        if !self.w.near_proof(0) {
+            return Err(format!(
+                "No prompt for the plate at {} near {}",
+                metres(position(&self.w)),
+                metres(at.add(self.w.map_origin()))
+            ));
+        }
+        self.ask(Travel::TAKE);
+        self.proved(FirstHunt::HarrowPlate, save)?;
+        note(
+            &mut self.log,
+            &self.w,
+            "I take the loose plate by the kill. The hunters are back in camp.",
+        );
+        Ok(())
+    }
+
+    /// The hunt's proof has reached `phase`, and a save keeps it.
+    fn proved(&self, phase: world::FirstHunt, save: &mut Start) -> Result<(), String> {
+        if self.w.bred.first_hunt != phase || !self.w.first_hunt_won() {
+            return Err(format!(
+                "X failed to reach {phase:?} at {}",
+                metres(position(&self.w))
+            ));
+        }
+        if Camp::record(save, &self.w, &[]) != Some(true) {
+            return Err(format!("Could not save {phase:?}"));
+        }
+        self.check_rest(save)
+    }
+
+    /// **The choice**: back over the crest to the camp's fire, onto the mark of
+    /// the hunter of the class wanted, and one X. It is the class, the flash and
+    /// the notch, on the one frame `World::became` says so.
+    fn choose(&mut self, save: &mut Start) -> Result<(), String> {
+        let hunter = sim::harrow::camp::hunter_of(self.class).ok_or("No hunter for this class")?;
+        self.walk(self.w.harrow_saddle().add(self.w.map_origin()), 1.5)?;
+        self.walk(self.w.harrow_witness().add(self.w.map_origin()), 2.)?;
+        let mark = V3::new(cm(hunter.mark.x), Fx::ZERO, cm(hunter.mark.z));
+        self.walk(mark, 1.)?;
+        for _ in 0..30 {
+            self.step(Input::default());
+        }
+        if self.w.at_camp_hunter(0) != Some(self.class) {
+            return Err(format!(
+                "Missed the {} at {}",
+                self.class.name(),
+                metres(position(&self.w))
+            ));
+        }
+        self.ask(Travel::TAKE);
+        if self.w.became(0) != Some(self.class) {
+            return Err(format!("X did not make me the {}", self.class.name()));
+        }
+        self.taken = true;
+        note(
+            &mut self.log,
+            &self.w,
+            &format!("I become the {}.", self.class.name()),
+        );
+        self.proved(world::FirstHunt::HarrowNotched, save)?;
+        note(
+            &mut self.log,
+            &self.w,
+            &format!(
+                "I show the plate. The {} cuts the first notch in my token. “{}”",
+                self.class.name(),
+                sim::harrow::proof::RELEASE
+            ),
+        );
+        // The flash holds the hands for its first second.
+        for _ in 0..sim::tuning::becoming_length() {
+            self.step(Input::default());
         }
         self.at_camp()
     }
@@ -401,7 +466,7 @@ impl Run {
         let (moves, _) = world::moves_of(FIRST_HUNT);
         let mut last_damage = self.w.frame;
         let mut quiet = 0;
-        for _ in 0..14400 {
+        for _ in 0..HUNT_LIMIT {
             let i = self
                 .w
                 .bred
@@ -498,7 +563,8 @@ impl Run {
             }
         }
         Err(format!(
-            "Hunt unfinished after 240 s and {openings} openings."
+            "Hunt unfinished after {} s and {openings} openings.",
+            HUNT_LIMIT / 60
         ))
     }
 }
@@ -606,7 +672,38 @@ fn watch_bank(s: &mut play::Session, log: &mut String) -> Result<(), String> {
     Ok(())
 }
 
-/// Walk, climb and make the actual two-press choice through the play rig.
+/// Take a piece of the wreck the way a tester does, by its name.
+fn arm(s: &mut play::Session, log: &mut String, piece: &str) -> Result<(), String> {
+    let before = s.world().players[0].kit;
+    let mut said = s.run(&format!("take {piece}"));
+    if s.world().players[0].kit == before {
+        s.run("look round");
+        said = s.run(&format!("take {piece}"));
+    }
+    if s.world().players[0].kit == before {
+        return Err(format!(
+            "Could not take the {piece} at {}: {said}",
+            metres(position(s.world()))
+        ));
+    }
+    note(
+        log,
+        s.world(),
+        &format!("I take the {piece} from the wreck."),
+    );
+    Ok(())
+}
+
+/// What the Recruit holds, in words.
+fn held(w: &World) -> &'static str {
+    match w.players[0].kit.weapon() {
+        Some(sim::salvage::Weapon::Spear) => "the spear from the wreck",
+        Some(sim::salvage::Weapon::Maul) => "the maul from the wreck",
+        None => "bare hands",
+    }
+}
+
+/// Walk, climb and leave the summit with the column through the play rig.
 fn summit(class: Class, watch: bool, companion: bool) -> Result<Run, String> {
     let mut log = String::from(
         "Story simulation from the Recruit’s wake. The pilot knows the climb and the hunter knows the quarry. The course runner has practiced.\n",
@@ -655,6 +752,7 @@ fn summit(class: Class, watch: bool, companion: bool) -> Result<Run, String> {
     if watch {
         watch_bank(&mut s, &mut log)?;
     }
+    arm(&mut s, &mut log, "spear")?;
     go(&mut s, "go waterfall 120s")?;
     let apron = sim::underfall::layout::APRON;
     go(
@@ -690,37 +788,33 @@ fn summit(class: Class, watch: bool, companion: bool) -> Result<Run, String> {
             metres(position(s.world()))
         ),
     );
-    let hunter = camp::hunter(class).ok_or("No hunter for this class")?;
-    let (x, z) = hunter.mark.at;
+    let (x, z) = camp::CAPTAIN.at;
     go(
         &mut s,
         &format!("go {} {} 30s", x as f32 / 100., z as f32 / 100.),
     )?;
-    // The walker stops a pace outside some conversation circles.
-    if s.world().at_hunter(0) != Some(class) {
-        s.run(&format!("look at {} {}", x as f32 / 100., z as f32 / 100.));
-        s.run("step 20");
-        s.run("raw w 8");
+    // Hear him out: the way on opens when his exchange is done.
+    let mut seen = String::new();
+    for _ in 0..90 {
+        seen = s.run("step 30; obs");
+        if seen.contains(camp::LEAVE) {
+            break;
+        }
     }
-    if s.world().at_hunter(0) != Some(class) {
+    if !seen.contains(camp::LEAVE) {
         return Err(format!(
-            "Missed {} at {}",
-            class.name(),
+            "The captain never let me go at {}: {seen}",
             metres(position(s.world()))
         ));
     }
-    // Confirming in play records both words, first the job and then
-    // travel. Inspect the arrival and replay both before touching the
-    // controls again. A second request would repeat the journey.
-    let offer = s.run("take");
-    let choice = s.run("take");
-    if s.world().arena != ArenaId::YARD || s.world().players[0].class != class {
-        return Err(format!("Choice failed: {offer} / {choice}"));
+    let left = s.run("take");
+    if s.world().arena != ArenaId::YARD || s.world().players[0].class != Class::Recruit {
+        return Err(format!("Could not leave the summit: {left}"));
     }
     note(
         &mut log,
         s.world(),
-        &format!("I confirm the offer and become the {}.", class.name()),
+        "I hear the captain out and go with the column, still a Recruit.",
     );
     let tape = s.tape();
     let mut books = regions::Ledger::for_tape(&tape, &tape.world()?, false);
@@ -734,6 +828,7 @@ fn summit(class: Class, watch: bool, companion: bool) -> Result<Run, String> {
         books,
         log,
         class,
+        taken: false,
         companion,
     };
     r.step(Input::default());
@@ -742,9 +837,9 @@ fn summit(class: Class, watch: bool, companion: bool) -> Result<Run, String> {
         &mut r.log,
         &r.w,
         if companion {
-            "The road opens into Harrowgate. My new class, kit and morph came through."
+            "The road opens into Harrowgate. My spear and morph came through."
         } else {
-            "I reach Harrowgate alone with my new class and kit."
+            "I reach Harrowgate alone with my spear."
         },
     );
     Ok(r)
@@ -798,9 +893,6 @@ pub fn travel(
         let arrival = r.w.morphs[0];
         let mut save = Camp::arrival(&r.w, &[]).ok_or("Could not save camp arrival")?;
         r.check_rest(&save)?;
-        if train {
-            r.lesson()?;
-        }
         r.meet()?;
         r.lose_and_retry()?;
         // Walk back immediately. The last attack may still be in recovery
@@ -818,6 +910,11 @@ pub fn travel(
         )
         .unwrap();
         r.claim(&mut save)?;
+        r.choose(&mut save)?;
+        // The teacher has nothing for a Recruit: the lesson is the class's.
+        if train {
+            r.lesson()?;
+        }
         // Spend a real drop after the last hunt milestone. A save triggered
         // only by proof would quietly give the part back on the next load.
         let first = r.w.morphs[0].items().next();
@@ -839,7 +936,7 @@ pub fn travel(
         }
         writeln!(
             r.log,
-            "Reloads matched at camp arrival, victory, plate and notch."
+            "Reloads matched at camp arrival, victory, plate and class."
         )
         .unwrap();
         Ok(())
@@ -887,15 +984,19 @@ fn first_time(log: &str, phrase: &str) -> Option<f32> {
 /// cannot separate the wreck from the walk, so that stretch is `-`.
 pub fn ledger(log: &str) -> String {
     let wake = first_time(log, "I wake in the Underfall");
+    let class = first_time(log, "I become the ");
+    let notch = first_time(log, "cuts the first notch");
     let marks = [
-        first_time(log, "I reach the first step by the waterfall"),
-        first_time(log, "The last lift carries me up"),
-        first_time(log, "I confirm the offer"),
-        first_time(log, "the quarry is"),
-        first_time(log, "I take the loose plate"),
-        first_time(log, "cuts the first notch"),
+        (
+            "walk",
+            first_time(log, "I reach the first step by the waterfall"),
+        ),
+        ("climb", first_time(log, "The last lift carries me up")),
+        ("summit", first_time(log, "go with the column")),
+        ("camp", first_time(log, "the quarry is")),
+        ("hunt", first_time(log, "I take the loose plate")),
+        ("plate", class),
     ];
-    let names = ["walk", "climb", "summit", "camp", "hunt", "plate"];
     let mut out = String::from("\nLEDGER (game time, as rig/walk-ledger.py counts it)\n");
     writeln!(
         out,
@@ -903,23 +1004,35 @@ pub fn ledger(log: &str) -> String {
     )
     .unwrap();
     let mut before = wake;
-    for (name, at) in names.iter().zip(marks) {
+    let mut stretch = |out: &mut String, name: &str, at: Option<f32>| {
         let span = before.zip(at).map(|(a, b)| b - a);
-        writeln!(out, "  {name:<7} {}", mmss(span)).unwrap();
+        write!(out, "  {name:<7} {}", mmss(span)).unwrap();
         if at.is_some() {
             before = at;
         }
+    };
+    for (name, at) in marks {
+        stretch(&mut out, name, at);
+        out.push('\n');
     }
+    let choice = wake.zip(class).map(|(a, b)| b - a);
+    writeln!(
+        out,
+        "  choice  at {} from the wake: the class taken, which ends `plate`",
+        mmss(choice)
+    )
+    .unwrap();
+    stretch(&mut out, "notch", notch);
+    out.push_str("  (the same press as the class)\n");
     let deaths = log.matches("I fall and the game advises").count();
     let retries = log.matches("Back on my feet").count();
     writeln!(out, "  deaths {deaths}, retries {retries}").unwrap();
-    let total = wake.zip(marks[5]).map(|(a, b)| b - a);
+    let total = wake.zip(notch).map(|(a, b)| b - a);
     writeln!(out, "  total to the notch {}", mmss(total)).unwrap();
-    let advance = wake.zip(marks[2]).map(|(a, b)| b - a);
     writeln!(
         out,
         "The owner's target for the time to the advancement, retries included, is 45 to 55 minutes; this pilot, which knows the way, takes {}.",
-        mmss(advance)
+        mmss(choice)
     )
     .unwrap();
     out
@@ -929,7 +1042,7 @@ pub fn ledger(log: &str) -> String {
 mod tests {
     use super::ledger;
 
-    const LOG: &str = "Story.\n   0.0s  I wake in the Underfall as a Recruit. I am alone.\n 100.0s  I reach the first step by the waterfall at (1, 2, 3).\n 400.0s  The last lift carries me up. I step onto the roof.\n 500.0s  I confirm the offer and become the Champion.\n 620.0s  I pass the hunter on the west road. At the crest the quarry is 30.0 m away.\n 700.0s  I keep walking into attacks. I fall and the game advises me to try again.\n 705.0s  Back on my feet at (1, 2, 3).\n 800.0s  I take the loose plate by the kill.\n 830.0s  The Hunter cuts the first notch in my token.\n";
+    const LOG: &str = "Story.\n   0.0s  I wake in the Underfall as a Recruit. I am alone.\n 100.0s  I reach the first step by the waterfall at (1, 2, 3).\n 400.0s  The last lift carries me up. I step onto the roof.\n 500.0s  I hear the captain out and go with the column, still a Recruit.\n 620.0s  I pass the hunter on the west road. At the crest the quarry is 30.0 m away.\n 700.0s  I keep walking into attacks. I fall and the game advises me to try again.\n 705.0s  Back on my feet at (1, 2, 3).\n 800.0s  I take the loose plate by the kill.\n 830.0s  I become the Champion.\n 830.0s  The Champion cuts the first notch in my token.\n";
 
     #[test]
     fn stretches_sum_to_the_total_and_a_defeat_counts_once() {
@@ -942,12 +1055,14 @@ mod tests {
         assert!(text.contains("plate   0:30"), "{text}");
         assert!(text.contains("deaths 1, retries 1"), "{text}");
         assert!(text.contains("total to the notch 13:50"), "{text}");
-        assert!(text.contains("takes 8:20."), "{text}");
+        assert!(text.contains("choice  at 13:50 from"), "{text}");
+        assert!(text.contains("notch   0:00"), "{text}");
+        assert!(text.contains("takes 13:50."), "{text}");
         let secs = |t: &str| -> u32 {
             let (m, s) = t.split_once(':').unwrap();
             m.parse::<u32>().unwrap() * 60 + s.parse::<u32>().unwrap()
         };
-        let sum: u32 = ["walk", "climb", "summit", "camp", "hunt", "plate"]
+        let sum: u32 = ["walk", "climb", "summit", "camp", "hunt", "plate", "notch"]
             .iter()
             .map(|n| {
                 let line = text

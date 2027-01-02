@@ -112,9 +112,9 @@ fn compare_ranks_two_narrations_or_one_against_the_intent() {
 }
 
 #[test]
-fn journey_requires_a_summit_class() {
+fn journey_requires_a_camp_hunters_class() {
     let (_, err, ok) = tell(&["journey", "recruit"]);
-    assert!(!ok && err.contains("five summit classes"), "{err}");
+    assert!(!ok && err.contains("five camp hunters' classes"), "{err}");
 }
 
 #[test]
@@ -126,15 +126,16 @@ fn journey_reaches_a_kill_and_replays_the_saved_inputs() {
     println!("{out}");
     for event in [
         "wake in the Underfall",
-        "become the Champion",
-        "The last target breaks",
+        "go with the column, still a Recruit",
         "I fall",
         "My attack lands in an opening",
         "The quarry falls",
         "I take the loose plate",
+        "I become the Champion.",
         "cuts the first notch",
+        "The last target breaks",
         "I feed one part.",
-        "Reloads matched at camp arrival, victory, plate and notch.",
+        "Reloads matched at camp arrival, victory, plate and class.",
         "Replay from the start matched",
     ] {
         assert!(out.contains(event), "{event} missing in {out}");

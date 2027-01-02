@@ -2,8 +2,8 @@
 //! composed, and what kind of line it is (the design owner's question: *show by default;
 //! contextual text only for what the game cannot reasonably show*).
 //!
-//! The route is the one [`crate::journey`] walks (wake, the climb, the class choice, the teacher,
-//! the quarry, a defeat, the hunt, the plate, the notch). It is run once, its tape is played back
+//! The route is the one [`crate::journey`] walks (wake, the climb, the captain, the quarry, a
+//! defeat, the hunt, the plate, the class and the notch, the teacher). It is run once, its tape is played back
 //! frame by frame, and after each frame the text composers are asked what the screen would say.
 //! Three honest grades of evidence, never mixed (column `how`):
 //!
@@ -30,11 +30,10 @@ use std::fmt::Write;
 
 use sim::breed::world::{self, FirstHunt};
 use sim::class::Mechanic;
-use sim::input::Travel;
 use sim::replay::Tape;
 use sim::targets::{Glyph, Until};
 use sim::underfall::{camp, orders};
-use sim::{Class, Input, World, wreck};
+use sim::{Class, World, wreck};
 use view::hits::Hits;
 
 // ---------------------------------------------------------------------------------------------
@@ -218,12 +217,20 @@ src!(
     None
 );
 src!(
-    PROMPT_VOICE,
-    "prompt in the speech block",
-    "sim/src/wreck.rs:255 (voice.rs:304)",
+    PROMPT_LEAVE,
+    "prompt at the captain: leave the summit",
+    "sim/src/wreck.rs Camp::prompt, sim/src/underfall/camp.rs LEAVE",
     How::Observed,
     Some(Kind::Timing),
     Some(KEY_DOUBT)
+);
+src!(
+    PROMPT_CLASS,
+    "prompt at a camp hunter: hand over the plate",
+    "no words in sim yet; shown where World::at_camp_hunter holds",
+    How::Static,
+    Some(Kind::Timing),
+    Some("the line is a placeholder: the game half has not written the class verb")
 );
 src!(
     PROMPT_VOICE_KEY,
@@ -446,29 +453,29 @@ const MARKERS: [(&[&str], &str); 8] = [
     ),
     (&["The last lift carries me"], "2 the climb to the roof"),
     (
-        &["I confirm the offer"],
-        "3 the summit: captain, hunters, class choice",
-    ),
-    (
-        &["Shift+X returns"],
-        "4 Harrowgate: arrival and the teacher's lesson",
+        &["I hear the captain out"],
+        "3 the summit: the captain, and leaving",
     ),
     (
         &["The quarry winds up to charge"],
-        "5 the road to the quarry",
+        "4 Harrowgate: arrival and the road to the quarry",
     ),
     (
         &["I keep walking into attacks"],
-        "6 a first defeat: walking into its blows",
+        "5 a first defeat: walking into its blows",
     ),
-    (&["The quarry falls"], "7 told why, the retry and the hunt"),
+    (&["The quarry falls"], "6 told why, the retry and the hunt"),
     (
-        &["I show the plate", "I feed one part"],
-        "8 the plate and the notch",
+        &["I show the plate"],
+        "7 the plate, the class and the notch",
+    ),
+    (
+        &["Shift+X returns", "I feed one part"],
+        "8 after the class: the teacher's lesson",
     ),
 ];
 // A line that appears on the very frame a stretch's closing note is made belongs to the next
-// stretch, except the defeat's own advice, which is said on the frame of the fall (stretch 6).
+// stretch, except the defeat's own advice, which is said on the frame of the fall (stretch 5).
 
 /// Read the stretches off a journey's log: every note is `{secs}s  text`.
 pub fn stretches(log: &str, end: f32) -> Vec<Stretch> {
@@ -503,7 +510,7 @@ pub fn stretches(log: &str, end: f32) -> Vec<Stretch> {
         last.end = end;
     } else {
         out.push(Stretch {
-            name: "8 the plate and the notch",
+            name: "8 after the class: the teacher's lesson",
             start,
             end,
         });
@@ -630,7 +637,6 @@ fn yard_prompt(w: &World) -> Option<&'static str> {
     }
     match w.bred.first_hunt {
         FirstHunt::HarrowWon => Some("X  Take the loose plate"),
-        FirstHunt::HarrowPlate => Some("X  Show the plate"),
         _ => None,
     }
 }
@@ -959,27 +965,10 @@ impl Screen {
         }
     }
 
-    fn frame(&mut self, before: &World, inputs: [Input; sim::state::MAX_PLAYERS], w: &World) {
+    fn frame(&mut self, before: &World, w: &World) {
         let t = w.frame as f32 / 60.0;
         let class = w.players[0].class;
 
-        // The two presses of the choosing key: the tape holds only the second, as a word.
-        if let Some(c) = self.camp.as_mut()
-            && sim::class::MOVERS
-                .iter()
-                .any(|&k| inputs[0].travel == Travel::step_up(k))
-            && before.at_hunter(0).is_some()
-        {
-            c.choose(before);
-            let ask = c.prompt(before);
-            c.choose(before);
-            self.put(
-                "voice prompt",
-                (w.frame.saturating_sub(1)) as f32 / 60.0,
-                &PROMPT_VOICE,
-                ask,
-            );
-        }
         if let Some(c) = self.camp.as_mut() {
             c.hear(w);
         }
@@ -1019,18 +1008,22 @@ impl Screen {
             if road.is_some() && w.bred.first_hunt == FirstHunt::HarrowNotched {
                 self.put("voice prompt", t, &PROMPT_NOTCH, Some("First notch".into()));
             } else if let Some(c) = self.camp.as_ref() {
-                if let Some(p) = c.prompt(w) {
-                    self.put("voice prompt", t, &PROMPT_VOICE, Some(p));
-                } else {
-                    let key = orders::due(w, 0).and_then(|_| pickup_key(c, w));
-                    self.put("voice prompt", t, &PROMPT_VOICE_KEY, key);
-                }
+                let key = orders::due(w, 0).and_then(|_| pickup_key(c, w));
+                self.put("voice prompt", t, &PROMPT_VOICE_KEY, key);
             } else {
-                self.put("voice prompt", t, &PROMPT_VOICE, None);
+                self.put("voice prompt", t, &PROMPT_VOICE_KEY, None);
             }
         } else {
-            self.put("voice prompt", t, &PROMPT_VOICE, None);
+            self.put("voice prompt", t, &PROMPT_VOICE_KEY, None);
         }
+        // The two presses of the new order. He has stopped talking by then, so the leaving
+        // line is not tied to somebody speaking.
+        let leave = self.camp.as_ref().and_then(|c| c.prompt(w));
+        self.put("leave prompt", t, &PROMPT_LEAVE, leave.map(str::to_string));
+        let verb = w
+            .at_camp_hunter(0)
+            .map(|c| format!("X  [the class verb, {}: no words yet]", c.name()));
+        self.put("class prompt", t, &PROMPT_CLASS, verb);
 
         // The tiles and the line over them, hushed while somebody speaks (tiles.rs:150).
         let fighting = Road::fighting(w);
@@ -1307,8 +1300,8 @@ pub fn read(class: Class, log: &str, tape: &Tape) -> Result<Report, String> {
     let start = tape.world()?;
     let mut books = regions::Ledger::for_tape(tape, &start, false);
     let mut screen = Screen::new(Some(&start));
-    let end = tape.play(&mut books, |before, inputs, after| {
-        screen.frame(before, inputs, after);
+    let end = tape.play(&mut books, |before, _, after| {
+        screen.frame(before, after);
     })?;
     let seconds = end.frame as f32 / 60.0;
     let mut opening = captions(include_str!("../../../docs/world/intro/scene/column.srt"));
@@ -1321,16 +1314,11 @@ pub fn read(class: Class, log: &str, tape: &Tape) -> Result<Report, String> {
         .filter(|e| e.src.name.starts_with("spoken line"))
         .map(|e| e.text.as_str())
         .collect();
-    let mut unheard: Vec<String> = camp::LINES
+    let unheard: Vec<String> = camp::LINES
         .iter()
         .map(|l| format!("{}: {}", titled(l.who), l.says))
         .filter(|t| !heard.contains(t.as_str()))
         .collect();
-    for c in sim::class::MOVERS.iter().filter(|c| **c != class) {
-        if let Some(h) = camp::hunter(*c) {
-            unheard.push(format!("{}: {}", titled(c.name()), h.says));
-        }
-    }
     Ok(Report {
         class: class.name(),
         unheard,
@@ -1363,7 +1351,7 @@ pub fn cannot_see() -> [&'static str; 8] {
 fn stretch_of(stretches: &[Stretch], t: f32) -> usize {
     stretches
         .iter()
-        .position(|s| t < s.end - 0.06 || (s.name.starts_with('6') && t <= s.end + 0.06))
+        .position(|s| t < s.end - 0.06 || (s.name.starts_with('5') && t <= s.end + 0.06))
         .unwrap_or(stretches.len().saturating_sub(1))
 }
 
@@ -1658,13 +1646,14 @@ mod tests {
 
     #[test]
     fn stretches_are_read_off_the_journey_notes() {
-        let log = "Story simulation.\n   0.0s  I wake.\n  10.0s  I leave the little creature by the wagon.\n  50.0s  The last lift carries me up.\n  80.0s  I confirm the offer and become the Champion.\n 100.0s  Shift+X returns me to camp alone.\n 140.0s  The quarry winds up to charge.\n 150.0s  I keep walking into attacks. I fall.\n 151.0s  Back on my feet.\n 200.0s  The quarry falls 20 s after I fell.\n 230.0s  I show the plate.\n";
+        let log = "Story simulation.\n   0.0s  I wake.\n  10.0s  I leave the little creature by the wagon.\n  50.0s  The last lift carries me up.\n  80.0s  I hear the captain out and go with the column, still a Recruit.\n 140.0s  The quarry winds up to charge.\n 150.0s  I keep walking into attacks. I fall.\n 151.0s  Back on my feet.\n 200.0s  The quarry falls 20 s after I fell.\n 220.0s  I become the Champion.\n 220.0s  I show the plate.\n 230.0s  Shift+X returns me to camp alone.\n";
         let s = stretches(log, 240.0);
         assert_eq!(s.len(), 8);
         assert_eq!((s[0].start, s[0].end), (0.0, 10.0));
         assert_eq!((s[2].start, s[2].end), (50.0, 80.0));
-        assert_eq!((s[7].start, s[7].end), (200.0, 240.0));
-        assert_eq!((s[5].start, s[5].end), (140.0, 150.0));
+        assert_eq!((s[6].start, s[6].end), (200.0, 220.0));
+        assert_eq!((s[7].start, s[7].end), (220.0, 240.0));
+        assert_eq!((s[4].start, s[4].end), (140.0, 150.0));
     }
 
     #[test]

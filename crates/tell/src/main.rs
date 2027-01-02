@@ -42,7 +42,7 @@ const USAGE: &str = "usage:
   tell why <class|slug> [n] [--skill good|beginner] [--limit FRAMES] [--shift FRAMES --press jump|left|right|middle|mechanic|dodge] | --tape FILE
   tell walk underfall [flags] | tell walk --tape FILE [flags]
   tell first-hour
-  tell exchange <class|recruit (the Champion stands in)> [--solo] [--skip-lesson] [--save FILE] | tell exchange --tape FILE
+  tell exchange recruit [--solo] [--skip-lesson] [--save FILE] | tell exchange --tape FILE
   tell journey <class> [--solo] [--bank] [--skip-lesson] [--save FILE]
   tell screentext <class|all> [--solo] [--skip-lesson] [--all]   (`all` = the five classes, totals only; `--all` = every line)
   tell fair <class|slug> [--skill good|beginner] | tell fair --all-mechanic
@@ -168,8 +168,8 @@ fn options(args: &[String]) -> Result<Options, String> {
     Ok(o)
 }
 
-/// Said first when the Recruit is asked for.
-const STAND_IN: &str = "A STAND-IN, NOT THE RECRUIT: the journey hunts only after the class is chosen, so this is the Champion's hunt, with the Champion's blows and reach. For a Recruit's own numbers use `tell exchange --tape FILE` on a tape one was played on.";
+/// Said first when a class's own fight is asked for.
+const RECRUITS: &str = "THE RECRUIT'S HUNT: the journey hunts before the class is taken, so these are the Recruit's blows with the wreck's spear, whichever class is named. For a class's own fight use `tell exchange --tape FILE` on a tape one was played on.";
 
 fn go(args: &[String]) -> Result<String, String> {
     let Some(command) = args.first() else {
@@ -182,7 +182,9 @@ fn go(args: &[String]) -> Result<String, String> {
             let name = plain(rest).first().copied().ok_or(USAGE)?;
             let class = sim::replay::class_named(name)
                 .filter(|c| sim::class::MOVERS.contains(c))
-                .ok_or_else(|| format!("Choose one of the five summit classes, got {name}"))?;
+                .ok_or_else(|| {
+                    format!("Choose one of the five camp hunters' classes, got {name}")
+                })?;
             let (text, tape) = tell::journey::travel(
                 class,
                 !has(rest, "--skip-lesson"),
@@ -195,7 +197,7 @@ fn go(args: &[String]) -> Result<String, String> {
             Ok(text)
         }
         "exchange" => {
-            let mut stand_in = false;
+            let mut of_class = false;
             let tape = match value(rest, "--tape") {
                 Some(file) => {
                     let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
@@ -203,14 +205,13 @@ fn go(args: &[String]) -> Result<String, String> {
                 }
                 None => {
                     let name = plain(rest).first().copied().ok_or(USAGE)?;
-                    // The journey hunts only after the class is chosen.
-                    stand_in = name.eq_ignore_ascii_case("recruit");
-                    let name = if stand_in { "champion" } else { name };
+                    // The hunt is the Recruit's; whose hunter the plate goes
+                    // to after it changes nothing in it.
+                    of_class = !name.eq_ignore_ascii_case("recruit");
+                    let name = if of_class { name } else { "champion" };
                     let class = sim::replay::class_named(name)
                         .filter(|c| sim::class::MOVERS.contains(c))
-                        .ok_or_else(|| {
-                            format!("Choose one of the five summit classes, got {name}")
-                        })?;
+                        .ok_or_else(|| format!("Choose recruit or one of the five, got {name}"))?;
                     tell::journey::travel(
                         class,
                         !has(rest, "--skip-lesson"),
@@ -224,8 +225,8 @@ fn go(args: &[String]) -> Result<String, String> {
                 std::fs::write(file, tape.to_text()).map_err(|e| format!("{file}: {e}"))?;
             }
             let told = tell::exchange::tell_exchanges(&tape)?;
-            Ok(if stand_in {
-                format!("{STAND_IN}\n{told}")
+            Ok(if of_class {
+                format!("{RECRUITS}\n{told}")
             } else {
                 told
             })
@@ -234,7 +235,9 @@ fn go(args: &[String]) -> Result<String, String> {
             let name = plain(rest).first().copied().ok_or(USAGE)?;
             let class = sim::replay::class_named(name)
                 .filter(|c| sim::class::MOVERS.contains(c))
-                .ok_or_else(|| format!("Choose one of the five summit classes, got {name}"))?;
+                .ok_or_else(|| {
+                    format!("Choose one of the five camp hunters' classes, got {name}")
+                })?;
             let report =
                 tell::screentext::report(class, !has(rest, "--skip-lesson"), !has(rest, "--solo"))?;
             Ok(report.text(has(rest, "--all")))
