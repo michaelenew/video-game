@@ -1,0 +1,70 @@
+REPORT
+
+1. What I did, in order
+   frame 1204: `help`, then `start recruit_hunt recruit`. I got a guard's spear. The hunter said "Over the rise, grazing by the stream. Bring me a plate from the big one."
+   frame 1384-1798: Walked west over the rise. The first reply had "footfalls on earth" in the sound line. At the crest I could see the camp's flag and buildings.
+   frame 1812-2250: A four-legged creature (b65, about 5 m tall) came into view at 61 m. It was in a herd with three small ones (b66-b68). I approached. `go b65` kept stopping with "not all on ground you have seen", so I steered with `look at` and `raw w`.
+   frame 2289: "a violet lane on the floor ahead of it" and "it drops its head low and a forefoot rakes the ground". I dodged sideways with `raw a+dodge` (frame 2299).
+   frame 2363: The lane turned red and it charged straight past me. I was not hit.
+   frame 2410-2530: After a charge its head hangs and its frill goes down. I rushed in and hit it (15 damage at frame 2530).
+   frame 2530-7290: Long fight, about 40 cycles. The boss cycled through four attacks: lane charge, tail-sweep fan behind it, forefoot-stomp disc, and crouch then spin. After each attack it hangs its head and can be hit.
+   frame 7012: I was hit once, from 2 m away, by the tail fan while attacking (bar went to about eight tenths).
+   frame 7290: Killed b65 ("kill you killed b65 ... LYING DEAD"). "A loose plate by a glowing marker" appeared.
+   frame 7309: `take` picked up the quarry plate. It said to take it to a hunter in camp.
+   frame 8481-8944: Walked back to camp. The hunters' marker was at -55.5,0. Four camp figures stood there.
+   frame 8945: `take` in front of the Shadow Reaver: "You become the Shadow Reaver." The Novice's spear and salves stayed behind. `kit` showed lmb Reave (dash cut), mmb Shuriken, rmb Send shadow, dodge, jump, crouch.
+   frame 9332-9365: Took the Training teacher's practice course. The first target was "The cut (6 left)". Killed c0 with w+lmb, then c2.
+   frame 9465-9667: Shuriken (mmb) threw but flew off 13-16 m and did not kill. rmb placed the shadow 18 m ahead ("shadow: out"). The camera pitched oddly up to 27 degrees at frame 9465 after `look at c3` and needed an explicit `look 330 0` to fix.
+   frame 10267-10407: Climbed a cliff with `climb 60 -30`. w+jump+lmb lifted me to y=5.6, then "plunge not ready" on landing.
+   frame 10707-11307: Walked into a wall and stuck for 600 frames (t=10707 to 11307) because I held w against it.
+   frame 11607-12231: Climbed into a teal bowl of steep slope. `look round` showed it enclosed.
+   frame 12831-16451: Long walks through a forest of tall brown trunks, down to the stream and through shallow water, then back to the grazing meadow. The herd and the boss carcass were no longer visible.
+   frame 17151-18051: Went back toward camp. Targets c1, c3, c5 showed 110 m ahead.
+   frame 19129-19410: Back at the cut course. `take` moved to the blades course ("The blades (5 left)"). Threw blades three times. One knocked on wood at 13 m and one "rocks on its pin", but no kill registered.
+   frame 21313-21991: Climbed a cliff face: "hanging-by-the-hands" at y=4.4, then ledges at y=6 and y=7. Got stuck in a corner.
+   frame 22555: Dropped off a ledge; the wake said "fell 4.8 m; your bar full".
+   frame 24055-25035: Walked through camp. Jumped the practice fence.
+   frame 25935-29875: Followed the stream far west and southwest, to about x=-329, z=105. Climbed more slopes.
+   frame 31375-32899: Found a high ridge with a view of the camp. Did mmb+jump (tumble) at frame 32919.
+   frame 34419-34594: Back in camp. Tried crouch-walk, rmb and lmb.
+   frame 36094-37214: More long walks. Ended at t=37214 (session clock 10:00), standing on a slope with trunks around me.
+
+2. The moments
+   Arrival: I expected a hunter and a quest. The game named my weapon and gave me a goal in one line (frame 1204). The picture showed only a path on a green hill.
+   First sight: At frame 1798 the camp appeared, with a flag and buildings over the rise. At frame 2289 I first saw the beast, a red four-legged creature with a frill and a violet lane on the floor. I had expected something scarier. Instead the lane read like a warning.
+   First fight: frames 2289-7290. I expected a short fight. It took about 5000 frames, because each hit did only 8 to 15 damage against a big health bar. I won by learning the pattern: dodge the violet marker, wait for "its head sinks and its frill goes down", then rush in and stab. I was hit once (frame 7012) and never dropped below eight tenths.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   - frame 1890: `go b65` refused ("the way there is not all on ground you have seen; look round first"). I worked around it with `look at` and `raw w`.
+   - frame 2530-7290: The fight was repetitive. My hits took the bar down only a tenth at a time. This was tedious, not hard.
+   - Several times a `look at` followed in the same line by `raw ... lmb` made the swing miss, because the attack waits for the turn to finish. I learned to send the look and the attack as separate commands.
+   - frame 9465: After `look at c3` the camera stayed pitched 27 degrees up. It cleared only when I gave `look 330 0`.
+   - frame 10707-11307: Held w into a wall for 600 frames. The reply gave no sign I was blocked except an unchanged position.
+   - frame 21991: Stuck in a corner on the cliff ledges.
+   - frame 19176-19410: Shuriken on the blades course never killed a target. I could not tell whether my aim was off or the target needs more hits.
+   - frame 29535 and 31375: Several times a steep slope filled the whole screen and I could not see where to go until `look round`.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 37214: standing on a steep slope near the stream (-76, 91), in the Shadow Reaver form. I stopped because the session clock reached 10:00 and I had used over 150 commands. Something else: the game did not end and I did not die.
+   What I still wanted to do next: find the grazing herd again and try the Reaver on the two smaller creatures (b66-b68); finish the blades course; take the shadow-send into combat; find out what the orange dots in the sky are (I saw them at frames 2244 and 2361, near the mountain, and never went to look). Nothing in the game stopped me; I stopped because of the time limit.
+
+4. I wish I could ...
+   - see a path to the unreachable target. At frame 1890 `go b65` refused, and I had no compass or map.
+   - tell when I'm blocked by a wall. At frame 10707 I held w for 600 frames against a wall.
+   - see the enemy's health bar as a number, so I could tell whether my hits mattered. At frame 2530 I could not tell whether 15 damage was a lot.
+   - get the dodge and the strike in one `raw` line without the turn delay. I wanted to dodge the stomp disc and counter-stab (frames 3137-3189).
+   - know where the practice targets are when they are behind walls (frame 19176).
+   - hit a far target with shuriken and see the flight path (frame 9465).
+
+5. It would be cool if ...
+   - the violet-lane warning also gave a short sound cue. I only ever saw it in text.
+   - the boss got a tell for when I'm too close. At frame 7012 I was hit from 2 m while in the fan, with no warning beyond the violet text.
+   - a loose plate or the carcass stayed marked after I left it, so I could find the meadow again.
+   - the Shadow Reaver's `rmb` shadow had a visible use beyond "shadow: out" (frame 9596).
+
+6. Would I go on?
+   Yes. The boss fight became readable after about ten cycles: its tells were clear, I could dodge, and I got a kill (frame 7290). The handover to a new class (frame 8945) made me want to test the new kit on a real fight, and I did not get to. The dull stretches were the grind of small hits and the long walks against terrain.
+
+7. Answers at pauses
+   The game asked no questions at a pause.

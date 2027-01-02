@@ -1,0 +1,66 @@
+REPORT
+
+Note: two separate runs. The first was recruit_hunt (frames 1204-18865). After the coordinator said the session wasn't over, I started a second run, `start gnawers elementalist` (frames 0-2324, a separate counter). The game's session clock said 4:54 when I started the second run. Total game time across both runs was about 10 minutes. I sent about 140 commands in all.
+
+1. What I did, in order
+   Run 1 (recruit_hunt):
+   frame 1204: started as a Recruit with a spear. The hunter said "Over the rise, grazing by the stream. Bring me a plate from the big one."
+   frame 1864: saw four red four-legged creatures, the big one hp 433.
+   frame 2223-2251: the big one wound up a charge along a violet floor lane. I dodged left, unhurt.
+   frame 2531-2552: stomp windup with me in the ring. `do dodge b` did not get me out. `raw s+dodge` then `raw s` did.
+   frame 2732-5869: loop of retreat, wait out the tailsweep, attack. Killed it at frame 5869 with hp still 1000/1000.
+   frame 5895: `take` picked up the plate.
+   frame 7741-7861: walked to camp and handed the plate to the Elementalist with `take` (only worked after looking down). "You become the Elementalist."
+   frame 7886-9228: `kit`, the Training teacher, and a 4-stage practice course (stone, fire, wind, wind through fire). Jumping while firing laid a fire carpet, and a jump plus rmb made a gale (frame 8653, 17605).
+   frame 9228-17521: explored the stream valley. A stone pillar and jumping did not climb a steep slope (frame 11847). `climb` reached 3.6 m up (frame 11935), then a 40 s `climb` made no progress (frame 14389). `go down` worked. `goto` got stuck at frame 16818, and `go ... swim` solved it (frame 17521).
+   frame 17545: `look round` at the hunt site, and then a 20 s watch (to frame 18865). No creatures left.
+   Run 2 (gnawers as an Elementalist):
+   frame 0: four gnawers (hp 160 each) listed at 23 m, and the screen showed a walled arena.
+   frame 40-155: mmb fire pillar at c0. A fire pillar flinched two of them (frame 88-100). Gnawers closed to 2 m by frame 155.
+   frame 294-334: jump+rmb gale, then jump+mmb fire carpet. Gnawers surrounded me.
+   frame 590: first hit taken as Elementalist (-45 from a dart-bite).
+   frame 972: one fire pillar aimed at my feet hit c0, c1, c3 and the leader for 58 each.
+   frame 1080: took -25 hamstring, -45 dart-bite and -5 "from nowhere you can place" in three frames. hp 790.
+   frame 1317: killed c0 and c4.
+   frame 1560-2205: killed c2. Only the leader (c6) was left; it reached hp 56.
+   frame 2324: "the hunt is won". Final hp 770/1000.
+
+2. The moments
+   Arrival: frame 1204, run 1. I expected an errand. I got a hunter's instruction and a road leading over a hill. Run 2, frame 0: four gnawers at 23 m in a walled bowl.
+   First sight: frame 1864, run 1. Four red creatures, the big one hp 433.
+   First fight: frame 2223-2251, run 1. I expected simple melee. The big one showed a violet lane and a windup line, and I dodged left out of the charge.
+   First death: did not die. I ended run 2 at hp 770/1000 after taking about 230 damage.
+
+3. Where I was lost, bored or stuck
+   frame 2552 (run 1): dodge backward while inside the stomp ring did not clear it.
+   frames 2732-5869 (run 1): the retreat/attack loop repeated about 12 times. Safe but repetitive.
+   frame 7740 (run 1): `take` said "nothing within reach" beside the hunter until I looked down (frame 7860).
+   frame 8446-8490 (run 1): lmb stones did not land on targets until I used `look at <target>` first.
+   frame 11847 (run 1): a steep slope would not climb with jump, and stone pillars did not help.
+   frame 11959-14389 (run 1): a 40 s `climb` spent the whole cap without progress and gave no reason.
+   frame 16818 (run 1): `goto` stuck 79 m from the goal (water in the way). `go ... swim` fixed it.
+   frame 17545 (run 1): the hunting ground was empty of creatures.
+   frame 383-883 (run 2): `do auto` as the Elementalist stopped at every windup and mostly stood still. Repeating it ~6 times cost me hp (955 to 910 to 865) while I did not attack.
+   frame 1015 and 1058 (run 2): `look at <gnawer>` often pointed the view at the floor, and my fire pillars missed.
+
+3b. Where I was when I stopped, and why
+   run 2, frame 2324: "the hunt is won" appeared. `do attack` then returned "error over: the hunt is won". Which of these: the game ended. What I still wanted to do: try other fights (`start hunt hornback ...` and the others on `list`) with the new class, and the stream and cliffs in run 1. Nothing stopped me except that this hunt was over and I chose to report.
+
+4. I wish I could ...
+   know the stomp and tailsweep ring sizes before the windup, so I could step out earlier (frame 2531).
+   have `take` work beside the hunter without a downward look (frame 7740).
+   have `climb` say why it made no progress (frame 14389).
+   aim fire and stone at a creature without `look at` pointing the view at the floor (frames 1015 and 1058, run 2).
+   have `do auto` use the Elementalist's buttons instead of waiting (frame 383, run 2).
+   see which creature dealt a hit when it says "from nowhere you can place" (frame 1080, run 2).
+
+5. It would be cool if ...
+   every enemy used the violet and red floor shapes as its attack warning. They were readable (run 1 frames 2223-2774).
+   the amber warning marks on the floor (run 2, frame 250) were shown for every windup, including the pile-on at frame 294.
+   the fire carpet (frame 8733) were placeable on a target at range.
+
+6. Would I go on?
+   Yes. In run 1, beating the big creature without taking damage was satisfying. In run 2, getting four enemies in one fire pillar (frame 972) and winning the gnawer hunt was fun. The Elementalist was hard to aim without `look at`, and `do auto` does not handle it well.
+
+7. Answers at pauses
+   The game asked no questions at a pause.
