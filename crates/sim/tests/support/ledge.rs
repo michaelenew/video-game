@@ -45,6 +45,10 @@ pub struct LedgeCase {
     pub kind: usize,
     /// A fighter who stands in the lane's line and steps aside.
     pub dodge: bool,
+    /// The fighter is still by when it lands. False: it leaves the whole
+    /// place the frame the animal goes over, so nobody is there to have
+    /// beaten it (swept, not credited).
+    pub watched: bool,
 }
 
 impl LedgeCase {
@@ -57,6 +61,7 @@ impl LedgeCase {
             water_m: 3.0,
             kind: CHARGER,
             dodge: true,
+            watched: true,
         }
     }
 
@@ -92,11 +97,16 @@ pub struct LedgeOutcome {
     /// It rose at some frame while airborne.
     pub rose: bool,
     pub landed: Landing,
+    /// Swept with nobody by: the kind's `Pool::swept` bit.
     pub swept_bit_set: bool,
-    /// The record left the pool (swept), with no carcass and no slain bit.
+    /// Swept with a fighter by: the animal is beaten, its slain bit set, as
+    /// a kill (but no carcass).
+    pub beaten: bool,
+    /// The record left the pool (swept or beaten), with no carcass.
     pub record_freed: bool,
-    /// Swept: after the fighter left and came back it woke afresh. Not swept:
-    /// it lay, rose and stood alive, not thrown.
+    /// Swept unwatched: after the fighter left and came back it woke afresh.
+    /// Beaten: it does not wake. Not swept: it lay, rose and stood alive,
+    /// not thrown.
     pub woke_again_after_return: bool,
 }
 
@@ -252,6 +262,7 @@ pub fn run_ledge(case: &LedgeCase) -> LedgeOutcome {
         rose: false,
         landed: Landing::Dry,
         swept_bit_set: false,
+        beaten: false,
         record_freed: false,
         woke_again_after_return: false,
     };
@@ -261,6 +272,8 @@ pub fn run_ledge(case: &LedgeCase) -> LedgeOutcome {
             out.charged |= l.act == 3 && l.index == RUSH;
             if l.act == THROWN {
                 out.fell = true;
+                // Nobody by when it lands: the fighter has gone.
+                f.gone = !case.watched;
                 break;
             }
         }
@@ -287,10 +300,12 @@ pub fn run_ledge(case: &LedgeCase) -> LedgeOutcome {
     }
     out.max_step_m = most.raw() as f32 / 65536.0;
     out.swept_bit_set = f.pool.swept == swept_bit(case.kind);
+    out.beaten = f.pool.is_slain(case.kind);
     if out.record_freed {
         out.landed = Landing::Swept;
-        // It stays out while the fighter stays; the fighter leaves and
-        // comes back, and it is at home afresh.
+        // Swept: it stays out while the fighter stays; the fighter leaves
+        // and comes back, and it is at home afresh. Beaten: it is dead,
+        // and stays so.
         f.gone = true;
         f.step();
         f.gone = false;

@@ -115,6 +115,10 @@ pub struct Actor {
     /// body that may fall into a thrown one ([`super::world::THROWN`]); for a
     /// body that may not, `at.y` is glued to the floor below as it always was.
     pub fell: Option<V3>,
+    /// **The pool says this body may fall** (scratch, loaded each frame by
+    /// [`super::world`]): not a herd's, the quarry's, the first hunt's, a
+    /// swarm's or the run's. Whether it does is [`Actor::lunging`]'s to say.
+    pub may_fall: bool,
     /// What it is on (a clinger's): the floor, a wall, or the roof.
     pub surface: Surface,
     /// It is swimming this frame: a swimmer's gait. For a body that lives
@@ -225,6 +229,7 @@ impl Actor {
             },
             settling: false,
             fell: None,
+            may_fall: false,
             surface: Surface::Floor,
             in_water: false,
             about: About::default(),
@@ -652,6 +657,23 @@ impl Actor {
         ))
     }
 
+    /// **Whether a move is carrying it**: in a committed move whose travel is
+    /// at least half its own length (a Charge, a Rush, a Pounce, a Leap, a
+    /// Plough, a Lunge: read off the move table's `surge`, not a list). A
+    /// burrow, an eruption, a drop from the roof and a blink are not a body
+    /// being carried over the ground.
+    pub fn lunging(&self) -> bool {
+        if !matches!(self.act, Act::Strike { .. }) {
+            return false;
+        }
+        self.striking().is_some_and(|(spec, _, m)| {
+            !matches!(
+                spec.kind,
+                MoveKind::Burrow | MoveKind::Erupt | MoveKind::Drop | MoveKind::Conjure
+            ) && m.struck.surge >= proportions(&self.genome).len.mul(fx(1, 2))
+        })
+    }
+
     /// This frame's drive.
     pub fn drive(&self) -> Drive {
         match self.act {
@@ -856,6 +878,10 @@ impl Actor {
     pub fn step_in(&mut self, place: &dyn Place) {
         let before = self.at;
         self.fell = None;
+        // **Carried**, asked before the step, which may end the move: only a
+        // body in a committed lunge goes over an edge by itself. Walking
+        // stops where it always did.
+        let carried = self.may_fall && self.lunging();
         let (from, was) = self.posed();
         let blinking = matches!(self.striking(), Some((s, _, _)) if s.kind == MoveKind::Conjure)
             && self.genome.organ.magic == super::Magic::Shadow;
@@ -884,7 +910,7 @@ impl Actor {
             }
         }
         let stepped = self.at;
-        self.settle(place, before, (from, was));
+        self.settle(place, before, (from, was), carried);
         self.settling = false;
         if let Some(phase) = phase {
             self.pace_legs(before, stepped, phase);
@@ -915,7 +941,7 @@ impl Actor {
         }
     }
 
-    fn settle(&mut self, place: &dyn Place, before: V3, was: (V3, Fx)) {
+    fn settle(&mut self, place: &dyn Place, before: V3, was: (V3, Fx), carried: bool) {
         // A ball: carried by the slope while it is curled. Before the water
         // is asked, so it rolls no further in than it may.
         if self.curled() {
@@ -931,7 +957,7 @@ impl Actor {
         let len = proportions(&self.genome).len;
         let medium = self.genome.form.medium;
         let column = if self.surface == Surface::Floor {
-            self.keep_to_water(place, before)
+            self.keep_to_water(place, before, carried)
         } else {
             place.water_column(self.at)
         };
@@ -993,10 +1019,13 @@ impl Actor {
         match self.surface {
             Surface::Floor => {
                 let floor = place.floor(under);
-                // **Over an edge**: a body that was standing higher than any
-                // step it climbs above the floor it is now over is not walking
-                // down, it is falling (the pool makes it so, `Actor::fell`).
-                if self.age > 1
+                // **Over an edge**: a body carried by its own lunge that was
+                // standing higher than any step it climbs above the floor it
+                // is now over is falling (the pool makes it so,
+                // `Actor::fell`). A walking body is not: it stays on the
+                // floor it walks on, as it always did.
+                if carried
+                    && self.age > 1
                     && !self.caps.swims
                     && !self.caps.clings
                     && medium != super::Medium::Water
@@ -1105,7 +1134,7 @@ impl Actor {
     /// land body is only stopped, and what it does next is its brain's.
     ///
     /// Returns the column of water where it ends up, so it is asked once.
-    fn keep_to_water(&mut self, place: &dyn Place, before: V3) -> Option<(Fx, Fx)> {
+    fn keep_to_water(&mut self, place: &dyn Place, before: V3, carried: bool) -> Option<(Fx, Fx)> {
         let column = place.water_column(self.at);
         if self.at.x == before.x && self.at.z == before.z {
             return column;
@@ -1122,11 +1151,13 @@ impl Actor {
             })
         };
         let feet = self.at.y;
-        // A land body going over an edge is not wading into what is below:
-        // it falls there (`Actor::fell`), and the fall's landing is what
-        // the water does to it.
+        // A land body carried over an edge by its own lunge is not wading
+        // into what is below: it falls there (`Actor::fell`), and the fall's
+        // landing is what the water does to it. One that walks is stopped at
+        // the edge of what it may wade, as it always was.
         let off = |x: Fx, z: Fx| {
-            wades.is_some()
+            carried
+                && wades.is_some()
                 && !self.caps.swims
                 && !self.caps.clings
                 && self.age > 1

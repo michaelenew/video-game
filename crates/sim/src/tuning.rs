@@ -6289,6 +6289,12 @@ pub fn bred_thrown_weight_min() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredThrownWeightMin))
 }
 
+/// How long an animal swept away unseen (`Pool::swept`) stays gone, frames:
+/// it wakes afresh at home after this, with or without a fighter by.
+pub fn bred_swept_return() -> i32 {
+    oven::scalar(Scalar::BredSweptReturn).max(1)
+}
+
 /// How many times harder a small animal above the weight floor is to throw
 /// than its weight alone says (`breed::world::Pool::throw`): a knockdown is the
 /// answer to a heavy blow, not to a thrust.
