@@ -815,7 +815,11 @@ fn the_warning_marks_its_lane() {
         let ground = w.terrain();
         let l = animal(&w).expect("awake");
         if let Some(c) = world::stone_cue(&l, w.frame as i32, w.map_origin(), &ground) {
-            let line = c.line.expect("a lane");
+            // The other heavy moves are told by a disc, not a lane.
+            let Some(line) = c.line else {
+                assert!(c.field.is_some());
+                continue;
+            };
             assert!(c.progress >= last || c.live, "the fill went back");
             last = c.progress;
             assert!(line.length <= tuning::first_charge_length());

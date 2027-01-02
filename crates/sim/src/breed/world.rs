@@ -1080,8 +1080,13 @@ impl Kind {
             // The flat base gives a small grazer too much staying power.
             // Weight the herd by relative length. The quarry keeps its full share.
             let quarry_length = proportions(genome_of(homes::FIRST_HUNT)).len;
+            let share = if kind == homes::FIRST_HUNT {
+                tuning::first_hunt_health()
+            } else {
+                tuning::first_small_health()
+            };
             Fx::from_int(health)
-                .mul(tuning::first_hunt_health())
+                .mul(share)
                 .mul(length.div(quarry_length))
                 .to_int()
         } else if kind < KINDS {
@@ -3630,8 +3635,9 @@ pub fn open(l: &Live) -> bool {
     spent_cue(l).is_some()
 }
 
-/// The first quarry's opening. The longer pause before it chooses another
-/// attack includes time back under guard, even when it is standing still.
+/// The first quarry's opening: the recovery of a move of its own, a window where
+/// a blow is worth more (`FirstOpeningBonus`). What follows it, the step back
+/// and the pause before it chooses again, is not part of it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Spent {
     /// Frames since the last active frame, starting with zero.

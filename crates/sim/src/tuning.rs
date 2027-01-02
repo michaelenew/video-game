@@ -7486,6 +7486,11 @@ pub fn teach_from() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::TeachFrom))
 }
 
+/// The first hunt's small grazers' health, in times the teacher's.
+pub fn first_small_health() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstSmallHealth))
+}
+
 /// The first small hunt's animal's health, as a multiple of the teacher's.
 pub fn first_hunt_health() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstHuntHealth))
