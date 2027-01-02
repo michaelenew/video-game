@@ -593,6 +593,24 @@ half speed (2026-12-27: all the tests, 554 s whole and 978 s so). `profile.sh`
 asks for the whole build (`GAME_BIN_EXACT=1`); a reading of the page's speed is
 of `--full`'s page.
 
+## Nobody waits: a slow check is a fault, and somebody owns it
+
+**The owner, 2027-01-02:** "The page test is a bottleneck ... The imperative should be in the repo to prevent
+exactly this scenario: waiting on builds and tests instead of working, and consistent maintenance to prevent loss of
+efficiency." The whole rule, with the table of every check's time and target, is
+[Operational efficiency](docs/context/code-health.md#operational-efficiency). The short of it:
+
+- **Nobody sits and waits on a build or a test.** Start it in the background and do other work. If there is no other
+  work because a check holds the line, that is the fault, and it is fixed, not waited out.
+- **A check that freezes shared work is a fault to fix, not a cost to pay.** A check that is voided by someone else's
+  commit, or that asks the line to stand still, is run from its own worktree on the commit it names.
+- **Every check has a measured time, a date, a target and a last-looked date** in that table. **A check over its
+  target is reported the same turn, like a build over ten minutes** ("CHECK OVER TARGET: name, time, target").
+- **The engine seat owns the table.** When nobody is in that seat the coordinator holds it, and says so in its first
+  report of the day.
+- **The gate prints its ten slowest programs; someone must read them.** The seat reads them each day the line
+  moves. Whoever adds a program to the ten, or makes one a quarter slower, fixes it or reports it in that change.
+
 ## Building: warm, small, and one at a time
 
 A cold build of Bevy is 20 to 30 minutes, and four cores are shared by every

@@ -36,19 +36,71 @@ What follows from it, for anyone making a change:
 "The general standard is someone owns operational efficiency or everyone does. I don't care who does." (2026-12-27;
 earlier: a 42 minute check "is not acceptable"; the Underfall "should take a second or two" to load.)
 
-- **Owner: the engine seat** (the coordinator's decision, 2026-12-27; the owner may change it). It keeps the table
-  below true and brings each time down. Everyone still reports a build over ten minutes the same turn.
-- **Measured 2026-12-27, on a four-core cloud machine:**
+"The page test is a bottleneck. The index should indicate someone is responsible for operationally relevant timings,
+such as a test that consistently takes a long time to run. Why is this not being handled? The imperative should be in
+the repo to prevent exactly this scenario: waiting on builds and tests instead of working, and consistent maintenance
+to prevent loss of efficiency." (2027-01-02, the owner.) Why it was not handled: the seat that owned it was empty, the
+table below had no targets, the page test froze the shared line while it ran, and nothing made a check that had become
+slow anybody's job.
 
-| What | Time | Target |
-| --- | --- | --- |
-| `./scripts/gate.sh` with everything (`GATE_ALL=1 GATE_PLAY=1`) | 870 to 1,410 s | NOT SET |
-| `./scripts/web-smoke.sh --full` | about 25 min to the front-menu step, which then fails for memory ([engine/open-work.md](engine/open-work.md)) | NOT SET |
-| The page's cover lifting, no graphics card | 70 s | "a second or two" on a real card; no real-card time exists |
-| A cold container's first build | 20 to 30 min | NOT SET |
+**The rules, for every agent** (short form in [CLAUDE.md](../../CLAUDE.md), "Nobody waits"):
 
-- Known waste: the full page test is voided by any commit made while it runs (it compares the page against the
-  newest commit); two leads lost a gate to a full disk on 2026-12-27.
+1. **Nobody waits on a build or a test instead of working.** Start it in the background, do other work, come back when
+   it finishes. If no other work exists because the check holds the line, the check is the fault.
+2. **A check that freezes shared work is a fault to fix, not a cost to pay.** While a check runs, nobody may be kept
+   from committing, merging or offering. A check that cannot stand that is run from its own worktree on the commit it
+   names ([the page test's way](#running-the-page-test-without-freezing-the-line)), never in the coordinator's.
+3. **Someone owns the times: the engine seat.** The owner may change that. **When nobody is in the seat, the
+   coordinator holds it, and says so in its first report of the day.** The seat keeps the table true, brings times
+   down, and is where anyone who finds a slow check sends it.
+4. **Every check in the table has a measured time, the date and machine it was measured on, a target, and a "last
+   looked" date.** A line without all four is a fault in the table. Measure with nothing else running, or say what was.
+5. **A check over its target is reported the same turn it is seen**, like a build over ten minutes:
+   `CHECK OVER TARGET: <name>, <time> against <target>`, sent to the coordinator (the coordinator to the owner in its next
+   report). A target is changed only by the coordinator with the owner's word, and the old one is kept beside the new.
+6. **The gate's ten slowest programs are read by someone.** `scripts/test-all.py` prints `slowest programs:` at the end
+   of every gate. The seat reads that list each day the line moves and writes the date in the table. Whoever makes a
+   program newly appear in it, or a quarter slower than the table says, fixes it or reports it in that change.
+7. **A slow step is cut by making it faster, not by weakening it.** No test is skipped, loosened or moved out of the
+   gate to make a number smaller. A step may move to a quicker form only when the document says what the quick form no
+   longer shows and which run still shows it.
+
+**Owner of the table: the engine seat** ([engine/open-work.md](engine/open-work.md)). **Today (2027-01-02) that seat has
+no one in it, so the coordinator holds it, and started an efficiency lead on its branch `claude/check-times`.**
+
+**The times.** TARGETS BELOW ARE PROPOSED by the efficiency lead and are not the owner's until the coordinator confirms
+them with the owner. "Last looked" is the last day the seat read the time and what makes it up.
+
+| What | Measured (date, machine) | Proposed target | Last looked |
+| --- | --- | --- | --- |
+| `./scripts/gate.sh` for an ordinary change | not measured this year | 10 min | never |
+| `GATE_PLAY=1 ./scripts/gate.sh` | 1,712 s and 2,141 s (2027-01-02, four cores, coordinator's machine); 870 to 1,410 s with `GATE_ALL=1` (2026-12-27) | 20 min | 2027-01-02 |
+| `./scripts/web-smoke.sh --full`, whole | about 70 min (2027-01-02, four cores, no graphics card; the last step not yet timed) | 20 min | 2027-01-02 |
+| page build, published form | 750 s (2027-01-02) | 10 min (the build alert) | 2027-01-02 |
+| page step: plain page | 152 s | 60 s | 2027-01-02 |
+| page step: replay saved / judged | 138 s / 93 s | 60 s each | 2027-01-02 |
+| page step: front menu | 864 s | 120 s | 2027-01-02 |
+| page step: painted look | 156 to 181 s | 60 s | 2027-01-02 |
+| page step: two tabs in a room | 238 to 269 s | 120 s | 2027-01-02 |
+| page step: two tabs by the menu | not timed (over 6 min) | 120 s | never |
+| page step: a room that cannot form | not timed | 60 s | never |
+| the page's cover lifting, no graphics card | 70 s (2026-12-27) | "a second or two" on a real card; no real-card time exists | 2026-12-27 |
+| a cold container's first build | 20 to 30 min (2026-12-27) | 20 min, once per container | 2026-12-27 |
+
+- The game draws about one frame a second in software on these machines, so every page step that waits for frames is
+  slow for that reason; the drawing is not what the page test protects in most steps ([the page test's steps](#running-the-page-test-without-freezing-the-line)).
+- Known waste, 2027-01-02: the page test froze the line for its whole length (three offers queued behind it) and was run
+  three times in a day, for a stale expectation in `crates/web/smoke.mjs`, a race in `front-smoke.mjs` and a 60 minute
+  limit. Two leads lost a gate to a full disk on 2026-12-27.
+
+### Running the page test without freezing the line
+
+What "voided by a commit" meant (read from `scripts/web-smoke.sh`, 2027-01-02): the page is built from the checkout as
+it stands, and the script's last step compares the page's stamp (`target/web-from.txt`: the commit, and a digest of any
+uncommitted change) with `crates/web/build-game.sh --from` now. If HEAD moved or any file changed while it ran, it exits 1
+with "the page is not of the source as it stands", however well the steps went. Running it in the coordinator's own
+checkout therefore bars every commit to that checkout for its length. The fix is in the script and a way of running it:
+see the lines below once task B lands.
 
 ## Hot spots (debts; measure before trusting, last measured in the line below)
 
