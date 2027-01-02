@@ -8255,6 +8255,11 @@ pub fn first_breath_out() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstBreathOut))
 }
 
+/// The share of its health at or below which the first hunt's animal chains.
+pub fn first_chain_below() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstChainBelow))
+}
+
 /// The most one turned blow may cost the first hunt's animal, as a share.
 pub fn first_guard_cap() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstGuardCap))

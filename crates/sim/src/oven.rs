@@ -1922,6 +1922,7 @@ scalars! {
     FirstOpeningCap,  "Bred creatures", "An opening on the first hunt's animal closes (the frill snaps up) once it has cost the animal this share of its health; 0 is no limit", Fixed, 0, fx(100,100);
     FirstRecoveryScale, "Bred creatures", "The first hunt's animal: every move's recovery (its opening) times this", Fixed, fx(50,100), fx(400,100);
     FirstGuardCap,    "Bred creatures", "A blow on the first hunt's animal outside an opening costs it at most this share of its health; 0 is no limit", Fixed, 0, fx(100,100);
+    FirstChainBelow,  "Bred creatures", "The first hunt's animal, once its health is at or below this share, chains two warned moves (stomp then tail sweep, charge then rear slam) and opens only after the second; 0 is never", Fixed, 0, fx(100,100);
     FirstGuardShare,  "Bred creatures", "First quarry damage share between attacks", Fixed, 0, fx(100,100);
     FirstBraceShare,  "Bred creatures", "First quarry damage share in windup and active frames", Fixed, 0, fx(100,100);
     UnderfallHealthShare, "Bred creatures", "Health share of the Underfall kinds", Fixed, fx(1,100), fx(100,100);

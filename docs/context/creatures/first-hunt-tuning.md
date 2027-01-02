@@ -64,3 +64,20 @@ together (x3, guard and brace 18%, cap 20%): every class wins 8/8 with 5-8 openi
 Champion, 2/8 Dual. The guard cap (3% or 1.5% a turned blow) changed nothing: what the
 casters deal outside openings is not the guard path.
 
+## Baked at 8dfc57f, and the chain (tried, off)
+
+8dfc57f bakes recovery x3 (Charge, Stomp, RearSlam, tail sweep), guard and brace
+18%, cap 20%, breath 60 (not after the Shake or Charge). Full sim suite 2898 green.
+Table on it, 8 seeds, win time: normal Champion 41 s, Reaver 28, Blood 32,
+Elementalist 26, Dual 27 (all 8/8); expert 31/29/30/21/23; beginner pilot wins
+0-2 of 8 and dies at 54-85 s. `first_job.rs`'s "a class is 1.6-2.5x an armed Recruit"
+became 1.6-5x: with an 18% guard an armed Recruit deals 19-22 HP in 10 s.
+
+`FirstChainBelow` (0 = off, as committed): once at or below that share of its health
+the animal chains Stomp then tail sweep and Charge then rear slam, the first leaving no
+recovery (`world::chains`, `Actor::cut`, `Brain::chain` kept in the top bit of the saved
+rest: no new bytes). Tried at 0.5, 0.7 and 0.95: it does NOT lengthen the fight
+(Champion 41-42 s, Reaver 28 s, Elementalist 26 to 33 s), and the Elementalist's
+longest dead stretch rises to 10-12 s. The cycle is not the limit; the bot hits in
+any opening. Kept off; remove if no use is found.
+

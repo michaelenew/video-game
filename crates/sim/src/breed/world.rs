@@ -1909,6 +1909,7 @@ fn load(k: &mut Kind, l: &Live, now: i32, origin: V3) {
     a.age = l.age;
     a.feeding = if l.alive() && l.act == 0 { l.act_a } else { 0 };
     a.velocity = V3::ZERO;
+    a.cut = l.act == 3 && a.kit[l.index as usize].is_some_and(|(spec, _)| chains_as(l, spec.kind));
     a.act = match l.act {
         1 => Act::Go {
             gait: a.gait_for(Fx::from_raw(l.share as i32 * 2)),
@@ -3467,6 +3468,28 @@ fn opening_room(l: &Live) -> Option<i32> {
     Some((Fx::from_int(top).mul(cap).to_int() - (was - i32::from(l.health))).max(0))
 }
 
+/// **The move in hand is the first of a chained pair** (the first quarry
+/// only): hurt, it stomps and then sweeps, or charges and then slams, and only
+/// the second leaves an opening. Read off the record alone.
+pub fn chains(l: &Live) -> bool {
+    l.kind as usize == homes::FIRST_HUNT
+        && l.act == 3
+        && moves_of(homes::FIRST_HUNT).0[l.index as usize].is_some_and(|m| chains_as(l, m.kind))
+}
+
+/// [`chains`], for a caller that already knows the kind of move in hand (and
+/// may not ask for the kit again: it is inside the borrow of it).
+fn chains_as(l: &Live, kind: super::build::MoveKind) -> bool {
+    l.kind as usize == homes::FIRST_HUNT
+        && l.alive()
+        && l.act == 3
+        && super::brain::chain_hurt(l.brain.base)
+        && matches!(
+            kind,
+            super::build::MoveKind::Stomp | super::build::MoveKind::Charge
+        )
+}
+
 /// The first quarry's opening. The longer pause before it chooses another
 /// attack includes time back under guard, even when it is standing still.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -3485,7 +3508,7 @@ pub fn spent_cue(l: &Live) -> Option<Spent> {
     }
     let spec = moves_of(homes::FIRST_HUNT).0[l.index as usize]?;
     let since = i32::from(l.act_a) - spec.startup - spec.active;
-    if since < 0 {
+    if since < 0 || chains_as(l, spec.kind) {
         return None;
     }
     // **The opening closes when it has cost enough**: what it has lost since
