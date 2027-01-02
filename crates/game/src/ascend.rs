@@ -40,13 +40,16 @@ fn bump(e: f32, from: f32, full: f32, hold: f32, gone: f32) -> f32 {
 }
 
 /// The four lights, each the brightness it is at `e` frames in: the pillar,
-/// the rays, the burst and the motes. The pillar and the burst are what could
-/// hide the body, and they are over by frame 50.
+/// the rays, the burst and the motes. **None of them is drawn over the body**
+/// (the sim has already made it the new class on frame 0, and that body, its
+/// new coat and weapon, is the picture): the pillar stands beside it, the rays
+/// and motes round it, the ring is a thin line on the ground and the burst a
+/// brief spark. What is nearest the body is over by frame 46.
 fn lights(e: f32) -> [f32; 4] {
     [
-        bump(e, 0.0, 16.0, 26.0, 48.0),
+        bump(e, 0.0, 14.0, 24.0, 46.0),
         bump(e, 2.0, 14.0, 34.0, 74.0),
-        bump(e, 17.0, 23.0, 25.0, 34.0),
+        bump(e, 19.0, 22.0, 24.0, 29.0),
         bump(e, 6.0, 20.0, 56.0, 90.0),
     ]
 }
@@ -93,7 +96,7 @@ fn spawn(
     mut looks: ResMut<Looks>,
 ) {
     let ball = meshes.add(Sphere::new(0.5).mesh().ico(3).unwrap());
-    let ring = meshes.add(Torus::new(0.42, 0.5));
+    let ring = meshes.add(Torus::new(0.47, 0.5));
     let shard = meshes.add(crate::blades::shard());
     for seat in 0..MAX_PLAYERS {
         let four = [
@@ -148,7 +151,7 @@ fn draw(
     mut shown: Local<bool>,
 ) {
     // Where each seat's burst is, and how old, if one is playing.
-    let mut playing: [Option<(Vec3, f32)>; MAX_PLAYERS] = [None; MAX_PLAYERS];
+    let mut playing: [Option<(Vec3, Quat, f32)>; MAX_PLAYERS] = [None; MAX_PLAYERS];
     for i in 0..MAX_PLAYERS {
         let Some((elapsed, length)) = sim.cur.becoming(i) else {
             continue;
@@ -157,13 +160,13 @@ fn draw(
             continue;
         };
         let t = f32::from(elapsed) / f32::from(length);
-        playing[i] = Some((body.1.translation, t));
+        playing[i] = Some((body.1.translation, body.1.rotation, t));
         let rgb = look::class::colour(sim.cur.players[i].class);
         let [pillar, rays, burst, motes] = lights(f32::from(elapsed));
         let wants = [
-            tone(rgb, 0.7, 0.9 * pillar, 1.0),
+            tone(rgb, 0.7, 0.8 * pillar, 1.0),
             tone(rgb, 0.4, 2.0 * rays, 1.0),
-            tone(rgb, 0.8, 2.6 * burst, 1.0),
+            tone(rgb, 0.8, 2.2 * burst, 1.0),
             tone(rgb, 0.3, 2.4 * motes, 1.0),
         ];
         for (handle, want) in looks.0[i].iter().zip(wants) {
@@ -188,39 +191,43 @@ fn draw(
             | Part::Ring(o)
             | Part::Mote(o, _) => o,
         };
-        let Some((foot, t)) = playing[owner] else {
+        let Some((foot, rot, t)) = playing[owner] else {
             seen.set_if_neq(Visibility::Hidden);
             continue;
         };
         let e = t * f32::from(sim::tuning::becoming_length() as u16);
+        let side = rot * Vec3::X;
         let out = 1.0 - (1.0 - t) * (1.0 - t);
         let frac = |k: usize, m: f32| (k as f32 * m).fract();
         *tf = match *part {
-            // A pillar narrowing to a point high overhead; it shoots up over
-            // the first frames and is thin enough to see the body through.
+            // A pillar narrowing to a point high overhead, standing a metre
+            // to the body's right, not over it: it shoots up over the first
+            // frames and the body is seen beside it.
             Part::Column(_) => {
                 let reach = 9.0 * (e / 14.0).min(1.0);
-                Transform::from_translation(foot + Vec3::Y * -0.2)
-                    .with_scale(Vec3::new(1.9, reach, 1.9))
+                Transform::from_translation(foot + side * 1.1 + Vec3::Y * -0.2)
+                    .with_scale(Vec3::new(0.7, reach, 0.7))
             }
             // Thin rays round the body, lifting off the ground as they go.
             Part::Ray(_, k) => {
                 let a = k as f32 * 2.4;
-                let r = 0.3 + 0.35 * frac(k, 0.618);
+                let r = 0.6 + 0.4 * frac(k, 0.618);
                 let long = 2.4 + 2.4 * frac(k, 0.37);
                 let lift = -0.4 + 3.2 * out + 1.2 * frac(k, 0.83);
                 Transform::from_translation(foot + Vec3::new(a.cos() * r, lift, a.sin() * r))
                     .with_rotation(Quat::from_rotation_y(a))
                     .with_scale(Vec3::new(0.13, long * (1.0 - 0.5 * t), 0.13))
             }
-            // The flash at the peak, round the middle and briefly.
-            Part::Flare(_) => Transform::from_translation(foot + Vec3::Y * 1.2)
-                .with_scale(Vec3::splat(0.25 + 0.03 * (e - 16.0).clamp(0.0, 16.0))),
-            // A ring thrown out along the ground from the peak.
+            // The spark at the peak, a hand's width, at the shoulder and
+            // beside the body, and gone in a few frames.
+            Part::Flare(_) => Transform::from_translation(foot + side * 0.7 + Vec3::Y * 1.6)
+                .with_scale(Vec3::splat(0.12 + 0.01 * (e - 19.0).clamp(0.0, 10.0))),
+            // A thin ring thrown out along the ground from the peak: a line,
+            // not a disc, so the feet are seen through it.
             Part::Ring(_) => {
-                let spread = ((e - 18.0) / 34.0).clamp(0.0, 1.0);
-                Transform::from_translation(foot + Vec3::Y * 0.08).with_scale(
-                    Vec3::new(1.0, 0.5, 1.0) * (0.6 + 9.0 * (1.0 - (1.0 - spread).powi(2))),
+                let spread = ((e - 16.0) / 30.0).clamp(0.0, 1.0);
+                Transform::from_translation(foot + Vec3::Y * 0.05).with_scale(
+                    Vec3::new(1.0, 0.3, 1.0) * (1.2 + 5.0 * (1.0 - (1.0 - spread).powi(2))),
                 )
             }
             // Motes climbing past the head, each starting a little after
@@ -229,7 +236,7 @@ fn draw(
                 let start = 6.0 + 26.0 * frac(k, 0.618);
                 let age = (e - start).max(0.0);
                 let a = k as f32 * 2.4 + age * 0.05;
-                let r = 0.35 + 0.5 * frac(k, 0.37);
+                let r = 0.55 + 0.45 * frac(k, 0.37);
                 let y = 0.1 + age * (0.028 + 0.02 * frac(k, 0.73));
                 let size = (1.0 - t * 0.6) * if e < start { 0.0 } else { 1.0 };
                 Transform::from_translation(foot + Vec3::new(a.cos() * r, y, a.sin() * r))
@@ -252,11 +259,11 @@ mod tests {
             assert!(lights(0.0)[light] < 0.01, "{light}");
             assert!(lights(f32::from(length))[light] < 0.01, "{light}");
         }
-        // The burst is at its brightest about frame 24, and is over by 34.
-        assert!(lights(24.0)[2] > 0.99);
-        assert!(lights(34.0)[2] < 0.01);
-        // Nothing that could hide the body is left after frame 50.
-        assert!(lights(50.0)[0] < 0.01 && lights(50.0)[2] < 0.01);
+        // The spark is at its brightest about frame 23, and is over by 29.
+        assert!(lights(23.0)[2] > 0.99);
+        assert!(lights(29.0)[2] < 0.01);
+        // The pillar and the spark are gone after frame 46.
+        assert!(lights(46.0)[0] < 0.01 && lights(46.0)[2] < 0.01);
         // The motes linger.
         assert!(lights(56.0)[3] > 0.99 && lights(75.0)[3] > 0.05);
     }
