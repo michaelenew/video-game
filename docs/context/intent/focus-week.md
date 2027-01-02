@@ -48,9 +48,31 @@ the coordinator the repository: "The repo is yours."
    contradict their own messages; a mark where a move or a thrown body meets a
    surface if it comes cheaply with a landing.
 
+## The main focus, restated (owner, 2027-01-02, later the same day)
+
+> I think the gameplay being challenging and fair, somewhat soulslike, and
+> building to a worthwhile class acquisition as a reward is the main focus
+> right now. Supporting that is the operational efficiency target (note I
+> call it operational efficiency, not build and test, because I mean it to
+> encompass everything that gets regularly run, and I don't want to miss
+> something with an overly specific term). Everything else will read flat if
+> there isn't a good foundation of gameplay in the fights, underfall,
+> training grounds, and first hunt.
+
+On the arrival at the camp, the same message: "Overall the intro to the camp
+seems fine to me though. You can see it is a camp, you have perspective to
+notice the major landmarks up front, and it is clearly the place to go." and
+"For now I think call the intro piece good enough, with the terrain and
+whaling fantasy work queued as the refinements we'd want to make next to the
+arrival scene". So the east arrival stands as built; its first view, a ridge
+and the land ships are [roadmap](../roadmap.md) §3, not this week. The
+operational efficiency target is in
+[code health](../code-health.md#operational-efficiency).
+
 ## Not this week
 
 Packs and groups fighting together, the draw cost of eight animals, adapting
 the creature grower, character creation, equipment, player abilities, more
-hunts, the opening's art review, refactoring. Each keeps its place in the
+hunts, the opening's art review, refactoring, the arrival's terrain and first
+view, the land ships. Each keeps its place in the
 [roadmap](../roadmap.md); none is dropped.

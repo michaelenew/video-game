@@ -8334,6 +8334,11 @@ pub fn first_quick_after() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstQuickAfter))
 }
 
+/// The share of the charge's warning through which it follows the fighter.
+pub fn first_charge_track() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstChargeTrack))
+}
+
 /// What the first hunt's tail sweep deals.
 pub fn first_tail_damage() -> i32 {
     oven::scalar(Scalar::FirstTailDamage)
@@ -8347,11 +8352,6 @@ pub fn first_stomp_damage() -> i32 {
 /// Health a left first-hunt animal regains in a second.
 pub fn first_mend_hp() -> i32 {
     oven::scalar(Scalar::FirstMendHp)
-}
-
-/// How far from its mark every hunter must be for it to be whole at once, metres.
-pub fn first_reset_far() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::FirstResetFar))
 }
 
 /// How many times its build's turn the first hunt's animal turns at.

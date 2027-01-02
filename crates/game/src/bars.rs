@@ -230,6 +230,17 @@ const EDGE: [u8; 3] = [214, 206, 196];
 const LEFT: [u8; 3] = [230, 62, 44];
 const GHOST: [u8; 3] = [255, 236, 176];
 const POISE: [u8; 3] = [250, 199, 89];
+/// What it has regained while it mends: a green that slowly pulses toward a
+/// paler one (`strength` is the pulse, about 0.2 to 1).
+const MENDED: [u8; 3] = [96, 200, 132];
+const MENDED_PALE: [u8; 3] = [214, 244, 222];
+
+fn mended(strength: f32) -> [u8; 3] {
+    let k = (1.0 - strength).clamp(0.0, 1.0);
+    std::array::from_fn(|i| {
+        (MENDED[i] as f32 + (MENDED_PALE[i] as f32 - MENDED[i] as f32) * k) as u8
+    })
+}
 
 /// With the numbers of a hit (`--hits`): a dark rounded back, what is left, and the pale
 /// slice just lost. No frame and no flash: the numbers and the body say that.
@@ -257,7 +268,20 @@ fn paint_slim(painter: &egui::Painter, bar: &Bar, k: f32) {
             colour(GHOST, 0.9),
         );
     }
-    painter.rect_filled(part(0.0, bar.fill.share), round, colour(LEFT, 1.0));
+    let mending = bar.fill.mending > 0.0 && bar.fill.share > bar.fill.mended_from;
+    let red_to = if mending {
+        bar.fill.mended_from
+    } else {
+        bar.fill.share
+    };
+    painter.rect_filled(part(0.0, red_to), round, colour(LEFT, 1.0));
+    if mending {
+        painter.rect_filled(
+            part(bar.fill.mended_from, bar.fill.share),
+            round,
+            colour(mended(bar.fill.mending), 1.0),
+        );
+    }
     if let Some(poise) = bar.poise {
         let y = bar.y + bar.h + 2.5 * k;
         let line = egui::Rect::from_min_size(
@@ -299,7 +323,20 @@ fn paint(painter: &egui::Painter, bar: &Bar, k: f32) {
     let lit = |c: [u8; 3]| {
         std::array::from_fn(|i| (c[i] as f32 + (255.0 - c[i] as f32) * flash * 0.22) as u8)
     };
-    painter.rect_filled(rect(bar.x, bar.y, left, bar.h), 0.0, colour(lit(LEFT), 1.0));
+    let mending = bar.fill.mending > 0.0 && bar.fill.share > bar.fill.mended_from;
+    let from = if mending {
+        (bar.fill.mended_from * bar.w).min(left)
+    } else {
+        left
+    };
+    painter.rect_filled(rect(bar.x, bar.y, from, bar.h), 0.0, colour(lit(LEFT), 1.0));
+    if mending {
+        painter.rect_filled(
+            rect(bar.x + from, bar.y, left - from, bar.h),
+            0.0,
+            colour(mended(bar.fill.mending), 1.0),
+        );
+    }
     if lost > 0.0 {
         painter.rect_filled(
             rect(bar.x + left, bar.y, lost.min(bar.w - left), bar.h),

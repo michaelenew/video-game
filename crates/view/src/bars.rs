@@ -81,6 +81,17 @@ pub const GHOST_HOLD: u16 = 8;
 pub const GHOST_DRAIN: f32 = 1.0 / 12.0;
 /// The whole bar flashes for this long.
 pub const FLASH: u16 = 9;
+
+/// **A bar that is mending** (the first hunt's animal, left): how long after
+/// its last small rise the regained part keeps its colour, in frames, and the
+/// biggest rise, as a share of its whole health, that counts as a mend and not
+/// as a reset.
+pub const MEND_HOLD: u16 = 150;
+pub const MEND_MOST: f32 = 0.05;
+/// The slow pulse of a mend, in frames.
+pub const MEND_PULSE: u32 = 150;
+/// How strongly the regained part is drawn when it is no longer rising.
+pub const MEND_STILL: f32 = 0.7;
 /// The smallest slice drawn, pixels: what 26 off 7000 looks like.
 pub const GHOST_LEAST: f32 = 3.0;
 /// Longer than any rollback: health that has been back up this long really is
@@ -358,6 +369,13 @@ struct Track {
     ghost: f32,
     hold: u16,
     flash: u16,
+    /// The health it had last frame, the health at which the mend began and
+    /// the frames the mend has left to show.
+    last: i32,
+    mend_base: i32,
+    mend: u16,
+    /// A mend has begun and nothing has ended it (a hit, a reset, whole).
+    mended: bool,
 }
 
 /// How one bar is filled.
@@ -369,6 +387,10 @@ pub struct Fill {
     /// One as it is struck, falling to nought.
     pub flash: f32,
     pub hurt: bool,
+    /// Where the regained part begins, as a share of the bar, and how strongly
+    /// it is drawn (a slow pulse, 0 to 1); nought when it is not mending.
+    pub mended_from: f32,
+    pub mending: f32,
 }
 
 /// The renderer's memory of every bar. Fed going forward only: the clock is
@@ -400,6 +422,7 @@ impl Memory {
         std::array::from_fn(|i| {
             let t = &mut self.tracks[i];
             for _ in 0..passed {
+                t.mend = t.mend.saturating_sub(1);
                 if t.hold > 0 {
                     t.hold -= 1;
                 } else {
@@ -414,6 +437,7 @@ impl Memory {
                     full: c.full.max(c.health),
                     low: c.health,
                     low_frame: now,
+                    last: c.health,
                     ..Track::default()
                 };
                 t.share = c.health.max(0) as f32 / t.full.max(1) as f32;
@@ -435,6 +459,35 @@ impl Memory {
                 t.low_frame = now;
                 t.ghost = share;
             }
+            // A small rise is a mend: the regained part, from where the mend
+            // began to where it stands, keeps its own colour **until the next
+            // hit, or it is whole**, so a hunter who comes back reads at a
+            // glance what it got back while he was gone. It pulses only while
+            // health is actually rising; otherwise it is still. A rise that is a
+            // whole reset is not a mend.
+            let rise = c.health - t.last;
+            if rise > 0 && (rise as f32) <= MEND_MOST * t.full.max(1) as f32 {
+                if !t.mended {
+                    t.mend_base = t.last;
+                    t.mended = true;
+                }
+                t.mend = MEND_HOLD;
+            } else if rise != 0 {
+                t.mended = false;
+                t.mend = 0;
+            }
+            if c.health >= t.full {
+                t.mended = false;
+            }
+            t.last = c.health;
+            let beat = (now % MEND_PULSE) as f32 / MEND_PULSE as f32;
+            let mending = if !t.mended {
+                0.0
+            } else if t.mend > 0 {
+                0.6 + 0.4 * (beat * std::f32::consts::TAU).sin()
+            } else {
+                MEND_STILL
+            };
             t.share = share;
             t.ghost = t.ghost.max(share);
             Some(Fill {
@@ -442,6 +495,8 @@ impl Memory {
                 ghost: t.ghost,
                 flash: t.flash as f32 / FLASH as f32,
                 hurt: c.health < t.full,
+                mended_from: t.mend_base.max(0) as f32 / t.full.max(1) as f32,
+                mending,
             })
         })
     }

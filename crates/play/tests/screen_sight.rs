@@ -1031,9 +1031,9 @@ fn an_answer_chained_before_it_was_read_is_logged_apart() {
 
 #[test]
 fn a_press_is_measured_against_what_it_answers() {
-    // Eighteen frames after the lane, eight after the head came down: in time.
+    // Twenty-seven frames after the lane, fifteen after the head came down: in time. (The charge follows the fighter through the first half of its warning, so the head it is drawn with comes down later than it did when the lane was fixed at once.)
     let mut s = staged(true, "champion", MoveKind::Charge, (9, 0));
-    let r = reactions(&mut s, "raw - 18; raw a+dodge 6");
+    let r = reactions(&mut s, "raw - 27; raw a+dodge 6");
     assert!(r.iter().all(|l| l.contains("chained")), "{r:?}");
     assert!(s.early_presses().is_empty(), "{:?}", s.early_presses());
     // As the lifted forefoot comes down: an answer to the lifting, long seen.

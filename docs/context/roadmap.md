@@ -38,6 +38,21 @@ The next goal after "playable" is that the owner's brother wants to play it (202
 
 ## 3. Owed: agreed or asked for by the owner, no order
 
+- **Land ships: the expedition's vessels, bigger and worked by hand** (the owner, 2027-01-02; "probably an eventual
+  thing"; NOT BUILT, queued with the arrival's terrain as the next refinements to the arrival scene and the opening
+  cinematic): "In the story you're coming in as part of the caravan with the hunters." "I think I want to lean into
+  the 'land ships' element of these larger whaling style expeditions. The ships should be bigger with some obvious
+  form of locomotion. Not wooden (or at least with material metal reinforcements) and much more substantial than the
+  one used in the intro. I think that we'd want whatever the locomotion form to be manually controlled like the sails
+  and rudder on a ship, so that there are analogs of 'raising sails' and 'docking' that require a flurry of activity.
+  I wouldn't mind as well if the ships hiver by default but can become a land bound skid, but not sure. The thing we
+  lose from a ship is that land is below you, so there's minimal threat or consequence to falling off unless you're
+  high up (so hovering may solve this)". Undecided by the owner: hovering. Scope: the caravan, the opening cinematic,
+  the arrival at Harrowgate.
+- **The arrival's terrain and first view** (the owner, 2027-01-02: "call the intro piece good enough, with the terrain
+  and whaling fantasy work queued"): the east arrival stands as built (`harrow::ARRIVAL`); a study of closer and
+  higher first views is [camp-before-the-hunt.md](../design/plans/camp-before-the-hunt.md) §8, on
+  `claude/camp-advancement` until merged. Not this week.
 - **The creature moves under the earth as the player crosses the Underfall** (the owner, 2026-12-27; NOT BUILT in
   the Underfall; part of the first hour, which is the objective: "the monster under the underfall that is part of gameplay";
   in order after the first hunt and the courses: "another piece we need to bring in after the first hunt and courses

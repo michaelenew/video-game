@@ -80,7 +80,9 @@ const canvas = await page.evaluate(() => {
 const text = await page.evaluate(() => document.body.innerText);
 // The controls panel is generated from the manual, so a binding the game has
 // and the page does not describe is a build that did not run the manual.
-const expected = ['Mouse side buttons', 'F and R', 'Fissure', 'Updraft'];
+// The player's help is the three-click kit (manual's `complete` test names
+// the same entries); the side buttons and F and R left it on 2026-12-30.
+const expected = ['J or left click', 'K or right click', 'U or middle click', 'Fissure', 'Updraft'];
 const missing = expected.filter((k) => !text.includes(k));
 if (!canvas) errors.push('no canvas on the page');
 if (missing.length) errors.push(`controls panel is missing: ${missing.join(', ')}`);
