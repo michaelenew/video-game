@@ -1901,6 +1901,7 @@ pub fn pad((x0, z0, x1, z1): (i32, i32, i32, i32)) -> Pad {
         rim: None,
         door: (Fx::ZERO, Fx::ZERO),
         ledge: true,
+        bank: crate::valley::land::BANK,
     }
 }
 

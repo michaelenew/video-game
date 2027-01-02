@@ -152,8 +152,11 @@ fn every_home_is_footing_in_its_own_haunt_and_far_from_the_start() {
         let floor = Place::floor(&t, sim::atlas::lower_land(fx, fz));
         let up =
             sim::breed::habitat::builds(world::genome_of(k)) && !sim::underfall::layout::CRAG_LAID;
+        // Nor the lookout's shelf, the climb's first rest, 5.5 m over the
+        // lake (`underfall::shelf`, kind `homes::LANE_KIND`).
+        let shelf = k == homes::LANE_KIND && floor.abs() < Fx::from_int(7);
         assert!(
-            up || floor.abs() < Fx::from_int(3),
+            up || shelf || floor.abs() < Fx::from_int(3),
             "{k}: home ({x},{z}) is {} m up",
             floor.raw() as f64 / 65536.0
         );

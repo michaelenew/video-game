@@ -82,6 +82,11 @@ pub struct Pad {
     /// land under it falls away as its rim's cliff all round, not as an
     /// embankment anybody could walk up.
     pub ledge: bool,
+    /// **How steeply the ground falls away from its edge** (rise over run):
+    /// [`BANK`] (45 degrees, walkable) for a room's skirt; steeper than
+    /// `terrain_steepest` for a raised rock whose faces are walls, such as the
+    /// lookout's shelf (`underfall::shelf`, 2027-01-02).
+    pub bank: Fx,
 }
 
 /// **A mound**: ground raised over whatever the land would be, in
@@ -563,7 +568,11 @@ const FOOT: Fx = Fx::from_int(5);
 
 /// How steeply an embankment falls off a raised path's edge: a drop, not a
 /// slope anybody walks up.
-const BANK: Fx = Fx::from_int(1);
+pub const BANK: Fx = Fx::from_int(1);
+
+/// How far from a raised rock (a [`Pad`] with a steeper `bank`) the land still
+/// reads it: metres. A hill rises past it over the lake's own ground.
+const ROCK_REACH: Fx = Fx::from_int(5);
 
 /// How steep the foothills are: walkable, and a climb.
 const HILL: Fx = Fx::ratio(8, 25);
@@ -1305,6 +1314,9 @@ impl Land {
         // floor on it, falling away off its edge as an embankment. What lets
         // a path climb above the valley it leaves, to a room on a rise.
         let mut fill = Fx::from_int(-10_000);
+        // The same for raised rock alone (a steeper `Pad::bank`): flat, where it
+        // stands, with no mound and no noise on it.
+        let mut rock = Fx::from_int(-10_000);
         // The highest a rim holds the ground up to here, and the lowest a
         // trodden way would have it: the rim stands except where a path
         // comes through it.
@@ -1411,6 +1423,12 @@ impl Land {
                 let p = &self.pads[k - self.segs.len()];
                 let dx = p.lo.0.sub(x).max(x.sub(p.hi.0)).max(Fx::ZERO);
                 let dz = p.lo.1.sub(z).max(z.sub(p.hi.1)).max(Fx::ZERO);
+                // **A raised rock's reach is short** (`Pad::bank` over the
+                // walkable [`BANK`]): past [`ROCK_REACH`] its cliffs and its
+                // foot are not in the land's answer, and it is not asked.
+                if p.bank.raw() > BANK.raw() && dx.max(dz).raw() > ROCK_REACH.raw() {
+                    continue;
+                }
                 let d = crate::math::wide_len(V3::new(dx, Fx::ZERO, dz));
                 let r = match &p.rim {
                     Some((rim, at)) => {
@@ -1466,10 +1484,15 @@ impl Land {
                     by_pad = Some(d);
                 }
                 if !p.ledge {
-                    fill = fill.max(p.y.sub(d.mul(BANK)));
+                    let held = p.y.sub(d.mul(p.bank));
+                    fill = fill.max(held);
+                    if p.bank.raw() > BANK.raw() {
+                        rock = rock.max(held);
+                    }
                 }
             }
         }
+        let flat = rock.raw() > best.raw() && rock.raw() == fill.raw();
         if fill.raw() > best.raw() {
             best = fill;
             best_rise = Fx::ZERO;
@@ -1481,7 +1504,7 @@ impl Land {
             best_rise = Fx::ZERO;
         }
         // The mounds stand on whatever the ground came to, rim and all.
-        best = best.add(raised);
+        best = best.add(if flat { Fx::ZERO } else { raised });
         // The Sleeper (`super::dragon`): the range carved down round it into
         // a hollow, and its body lying in the hollow -- under the land's
         // noise and crags like the rest of the mountain, though gentler.
@@ -1499,7 +1522,7 @@ impl Land {
         let amp = amp.mul(Fx::ONE.sub(carve.mul(Fx::ratio(4, 5))));
         let amp = match by_pad {
             // A rim carries its own noise.
-            _ if rimmed => Fx::ZERO,
+            _ if rimmed || flat => Fx::ZERO,
             Some(d) => amp.mul(d.div(Fx::from_int(6)).min(Fx::ONE)),
             None => amp,
         };

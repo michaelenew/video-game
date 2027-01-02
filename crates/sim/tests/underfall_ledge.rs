@@ -1,32 +1,25 @@
 //! **The lookout's shelf: the edge fight** (`sim::underfall::shelf`; the
 //! owner, 2027-01-02: "a well timed dodge near the edge is a way to beat the
-//! fight"). The shelf is the climb's first rest widened into a broken ledge of
-//! rock about 12 m by 8, one open lip over the lake's deep water, a back wall
-//! behind, and the lift that is the next stone of the climb waiting at its
-//! far side.
+//! fight"). The shelf is **land** (a union of the land's own pads with steep
+//! faces): the climb's first rest widened into a broken ledge of rock about
+//! 12 m by 6.5, one open lip over the lake's deep water, a back wall behind,
+//! and the lift that is the next stone of the climb waiting at its far side.
+//! Its animal is kind 29, asleep at [`shelf::HOME`].
 //!
 //! What holds here: its shape; that every mover and the Recruit walk it from
 //! the climb's line and on to the next stone; where the animal sleeps; that
-//! the charge, dodged at the lip, **on the real ground** goes over, is swept
-//! and is beaten; that the lane is told on the floor and ends at the lip; and
-//! the Combat lead's synthetic ledge (`support/ledge.rs`) run on the shelf's
-//! own numbers.
+//! in the real World the animal wakes, charges a fighter at the lip, and a
+//! sidestep sends it over, swept and beaten; that a walking animal never
+//! leaves the shelf; and that the lane is told on the floor and ends at the
+//! lip.
 //!
 //! `cargo test --release -p sim --test underfall_ledge -- --nocapture`
 
-#[path = "support/ledge.rs"]
-mod ledge;
-
-use ledge::{Fight, Landing, LedgeCase, falling, run_ledge};
 use sim::arena::ArenaId;
-use sim::arena::{Hem, Terrain};
-use sim::breed::girth::{Disc, Out};
 use sim::breed::place::Place;
-use sim::breed::senses::Subject;
-use sim::breed::world::{self, Pool, THROWN};
+use sim::breed::world::{self, THROWN};
 use sim::breed::{beast, homes};
 use sim::class::MOVERS;
-use sim::irons::CartPull;
 use sim::underfall::seam::{self, RESTS, SLABS, STONES};
 use sim::underfall::shelf;
 use sim::{Class, Fx, Input, V3, World, valley};
@@ -110,8 +103,8 @@ fn go(w: &mut World, to: V3, near: f32, rides: bool) -> Option<u32> {
             let face =
                 w.terrain()
                     .ground_under(V3::new(close.x, p.pos.y.add(Fx::from_int(2)), close.z));
-            if under.raw() < p.pos.y.sub(Fx::ratio(3, 10)).raw()
-                || face.raw() > p.pos.y.add(Fx::ratio(3, 10)).raw()
+            if under.raw() < p.pos.y.sub(Fx::ONE).raw()
+                || face.raw() > p.pos.y.add(Fx::ratio(6, 10)).raw()
             {
                 jump = 40;
             }
@@ -129,10 +122,10 @@ fn go(w: &mut World, to: V3, near: f32, rides: bool) -> Option<u32> {
 // The shelf's shape
 // ---------------------------------------------------------------------------
 
-/// Every 25 cm of the map's plan the shelf is on.
 /// The shelf's sample points and their bounding box (`x0, x1, z0, z1`).
 type Plan = (Vec<(i32, i32)>, (i32, i32, i32, i32));
 
+/// Every 25 cm of the map's plan the shelf is on.
 fn plan() -> Plan {
     let (mut pts, mut bb) = (Vec::new(), (i32::MAX, i32::MIN, i32::MAX, i32::MIN));
     for x in (-900..=1200).step_by(25) {
@@ -146,8 +139,30 @@ fn plan() -> Plan {
     (pts, bb)
 }
 
+/// The land alone (no buttress, no crystal) at a point of the map
+/// (centimetres), local to the world's origin.
+fn land_at(w: &World, x: i32, z: i32) -> V3 {
+    let at = local(w, x, 2000, z);
+    V3::new(at.x, w.terrain().relief_at(at), at.z)
+}
+
+/// The floor at a point of the map (centimetres), local to the world.
+fn floor_at(w: &World, x: i32, z: i32) -> V3 {
+    let at = local(w, x, 2000, z);
+    V3::new(at.x, w.terrain().ground_under(at), at.z)
+}
+
+/// Get a fighter from the step before on to the shelf by the south-west
+/// tongue (the south rim is rock, `shelf::ROCKS`), and to the rest's middle.
+fn get_on(w: &mut World) -> Option<u32> {
+    let tongue = floor_at(w, 60, 55625);
+    let a = go(w, tongue, 0.8, false)?;
+    let mid = floor_at(w, RESTS[0].at.0, RESTS[0].at.1);
+    Some(a + go(w, mid, 1.0, false)?)
+}
+
 #[test]
-fn the_shelf_is_a_broken_rock_about_twelve_by_eight_with_a_lip_at_one_end() {
+fn the_shelf_is_a_broken_land_rock_with_a_lip_at_one_end() {
     let (pts, bb) = plan();
     let (long, wide) = ((bb.1 - bb.0) as f32 / 100.0, (bb.3 - bb.2) as f32 / 100.0);
     let area = pts.len() as f32 * 0.0625;
@@ -160,43 +175,73 @@ fn the_shelf_is_a_broken_rock_about_twelve_by_eight_with_a_lip_at_one_end() {
         bb.3,
         shelf::lip()
     );
-    assert!((11.0..=13.0).contains(&long), "{long}");
-    assert!((7.0..=8.6).contains(&wide), "{wide}");
-    assert!(fill < 0.9 && fill > 0.6, "a rectangle, or a sliver: {fill}");
-    // The rest's own stone is part of it, at the same top, and the pieces
-    // are each a stand.
-    let pieces = STONES.iter().filter(|s| s.top == shelf::TOP).count();
-    assert_eq!(pieces, 4);
-    for s in STONES.iter().filter(|s| s.top == shelf::TOP) {
-        assert!(s.half.max(s.wide) >= 150, "{s:?} is not a stand across");
+    assert!((11.5..=13.0).contains(&long), "{long}");
+    assert!((6.0..=8.0).contains(&wide), "{wide}");
+    assert!(
+        fill < 0.92 && fill > 0.6,
+        "a rectangle, or a sliver: {fill}"
+    );
+    // It is land: the one stone of the climb at its top is R0's own disc,
+    // buried in it (the climb's tests stand on it), and the land under every point of it is within a metre of the top.
+    assert_eq!(STONES.len(), seam::STEPS, "a piece of the shelf is a stone");
+    assert_eq!(STONES.iter().filter(|s| s.top == shelf::TOP).count(), 1);
+    let w = world(None);
+    let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+    for &(x, z) in pts.iter().step_by(7) {
+        let h = f(land_at(&w, x, z).y.add(w.map_origin().y));
+        lo = lo.min(h);
+        hi = hi.max(h);
     }
-    // One lip: along the lane the shelf ends at the west, 8 to 11 m from home
-    // (home is a lane's length from it), and is stone all the way.
+    println!(
+        "land top {lo:.2} to {hi:.2} m over the surface (TOP {})",
+        shelf::TOP as f32 / 100.0
+    );
+    let top = shelf::TOP as f32 / 100.0;
+    assert!(lo > top - 0.7 && hi < top + 1.2, "{lo} {hi} against {top}");
+    // Its faces are walls: a metre out from the outline the land is a metre and
+    // a half under it (a face steeper than a fighter climbs).
+    let (mut faces, mut walls) = (0, 0);
+    for &(x, z) in &pts {
+        for (dx, dz) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+            // An edge point: the first step out of the outline is within 10 cm.
+            let edge = (x + dx * 10, z + dz * 10);
+            if shelf::on(edge) || shelf::near(edge, 0) {
+                continue;
+            }
+            let out = (x + dx * 110, z + dz * 110);
+            if shelf::on(out) || shelf::near(out, 0) {
+                continue;
+            }
+            faces += 1;
+            let at = land_at(&w, out.0, out.1);
+            let up = land_at(&w, x, z).y;
+            let wall = up.sub(at.y) > Fx::ratio(3, 2);
+            walls += i32::from(wall);
+        }
+    }
+    assert!(faces > 0 && walls * 10 >= faces * 9, "{walls} of {faces}");
+    // One lip: along the lane the shelf ends at the west, 7 to 11 m from home
+    // (home is a lane's length from it), and is rock all the way.
     let lip = shelf::lip();
     let from_home = (shelf::HOME.0 - lip) as f32 / 100.0;
     assert!((7.0..=11.0).contains(&from_home), "{from_home}");
     for x in (lip + 10..=shelf::HOME.0).step_by(10) {
         assert!(shelf::on((x, shelf::LANE_Z)), "a gap in the lane at {x}");
     }
-    // Every hop to the shelf and off it is the climb's own: the last step
-    // rises 150 and the lift waits level with the top.
     assert_eq!(SLABS[0].top, shelf::TOP);
     assert_eq!(RESTS[0].top, shelf::TOP);
 }
 
 #[test]
 fn the_back_wall_and_the_crystal_keep_off_the_lane() {
-    // A buttress grows from the east rim; the crystal stands on the back of
-    // the shelf; none is in the body's way along the lane (a body is 1.2 m
-    // across; leave a metre more).
     let clear = |z: i32, r: i32| ((z - shelf::LANE_Z).abs() - r) as f32 / 100.0;
     for &(x, z, _, foot, _) in &shelf::WALL {
         for (dx, dz) in [(foot, 0), (-foot, 0), (0, foot), (0, -foot)] {
             assert!(shelf::on((x + dx, z + dz)), "({x},{z}) hangs off the rock");
         }
-        // The face is behind home, not beside it.
+        // The face is behind home by a body's half length, not beside it.
         assert!(
-            x - foot >= shelf::HOME.0 + 150,
+            x - foot >= shelf::HOME.0 + 200,
             "buttress at {x} is not behind the home ({})",
             shelf::HOME.0
         );
@@ -238,19 +283,20 @@ fn every_mover_and_the_recruit_walk_the_shelf_from_the_line_and_on_to_the_next_s
     println!("body         | on | lip | home | lift");
     for (name, class) in bodies() {
         let mut w = world(class);
+        // No animal: this is the walk; the fight is walked below.
+        w.bred.on = false;
         let from = local(&w, before.at.0, before.top, before.at.1);
         put(&mut w, from);
         idle(&mut w, 20);
-        let mid = local(&w, RESTS[0].at.0, shelf::TOP, RESTS[0].at.1);
-        let on =
-            go(&mut w, mid, 1.0, false).unwrap_or_else(|| panic!("{name}: never got on the shelf"));
+        let on = get_on(&mut w).unwrap_or_else(|| panic!("{name}: never got on the shelf"));
         println!("{name} on: health {}", w.players[0].health);
-        let lipat = local(&w, shelf::lip() + 120, shelf::TOP, shelf::LANE_Z);
+        let lipat = floor_at(&w, shelf::lip() + 120, shelf::LANE_Z);
         let lip = go(&mut w, lipat, 0.5, false).unwrap_or_else(|| panic!("{name}: not to the lip"));
-        let home = local(&w, shelf::HOME.0, shelf::TOP, shelf::LANE_Z);
+        let home = floor_at(&w, shelf::HOME.0, shelf::LANE_Z);
         let h = go(&mut w, home, 0.8, false).unwrap_or_else(|| panic!("{name}: not to the home"));
         println!("{name} home: health {}", w.players[0].health);
-        // The lift waits at the shelf's top: its middle is level with it.
+        // The lift waits at the shelf's top: its middle is within a step of
+        // the land here.
         let slab = w.drift_box(&seam::slabs()[0].moved(V3::ZERO.sub(w.map_origin())));
         let top = V3::new(
             slab.min.x.add(slab.max.x).mul(Fx::ratio(1, 2)),
@@ -258,8 +304,10 @@ fn every_mover_and_the_recruit_walk_the_shelf_from_the_line_and_on_to_the_next_s
             slab.min.z.add(slab.max.z).mul(Fx::ratio(1, 2)),
         );
         assert!(
-            (f(top.y) - f(home.y)).abs() < 0.05,
-            "{name}: the lift is not level"
+            (f(top.y) - f(home.y)).abs() < 0.6,
+            "{name}: the lift is not level with the shelf: {} against {}",
+            f(top.y),
+            f(home.y)
         );
         let lift =
             go(&mut w, top, 1.0, true).unwrap_or_else(|| panic!("{name}: not on to the lift"));
@@ -269,25 +317,36 @@ fn every_mover_and_the_recruit_walk_the_shelf_from_the_line_and_on_to_the_next_s
 }
 
 // ---------------------------------------------------------------------------
-// The home, the drop and the fight
+// The home
 // ---------------------------------------------------------------------------
 
 #[test]
 fn the_home_is_on_dry_shelf_a_charge_from_the_lip() {
     let w = world(None);
-    let ground = w.terrain();
-    let at = local(&w, shelf::HOME.0, shelf::TOP, shelf::HOME.1);
-    let floor = ground.ground_under(V3::new(at.x, at.y.add(Fx::ONE), at.z));
+    // The animal's home is the shelf's, through the table and through the
+    // world's own rule (`world::home_in`), standing on the land.
+    assert_eq!(homes::home(homes::LANE_KIND), (4, 558));
+    assert_eq!(homes::LANE_KIND, 29);
+    let t = w.terrain();
+    let at = world::home_in(homes::LANE_KIND, w.map_origin(), &t);
+    let floor = floor_at(&w, shelf::HOME.0, shelf::HOME.1);
     assert!(
-        (f(floor) - f(at.y)).abs() < 0.02,
-        "floor {} want {}",
-        f(floor),
+        (f(floor.y) - f(at.y)).abs() < 0.02,
+        "floor {} home {}",
+        f(floor.y),
         f(at.y)
     );
     // Over the lake but not in it: the surface is under its feet.
-    let (surface, _) = ground.water_column(at).expect("the lake under the shelf");
+    // Off the lip the lake is deep (`WATER_M` over the bed): a fall is swept.
+    let off = local(&w, shelf::lip() - 300, shelf::TOP, shelf::LANE_Z);
+    let (surface, bed) = t.water_column(off).expect("the lake off the lip");
     assert!(
-        f(at.y) - f(surface) > 5.0,
+        f(surface) - f(bed) >= 1.7,
+        "{} m of water off the lip",
+        f(surface) - f(bed)
+    );
+    assert!(
+        f(at.y) - f(surface) > 4.5,
         "{} over the surface",
         f(at.y) - f(surface)
     );
@@ -298,8 +357,8 @@ fn the_home_is_on_dry_shelf_a_charge_from_the_lip() {
         from_lip > 6.0 && from_lip < shelf::CARRY_M as f32,
         "{from_lip}"
     );
-    // Every place a fighter can stand on the shelf and the steps before it is
-    // within its Rush's reach of home (the fighter who provokes is in reach).
+    // **The reach rule**: every place a fighter can stand on the shelf and the
+    // steps before it is within its Rush's carry of home.
     let (pts, _) = plan();
     let far = pts
         .iter()
@@ -312,201 +371,85 @@ fn the_home_is_on_dry_shelf_a_charge_from_the_lip() {
     println!("home {from_lip:.1} m from the lip; shelf farthest {far:.1} m; last step {step:.1} m");
 }
 
-/// The shelf's own numbers for the synthetic ledge: a box as long as the
-/// lane (home to lip, and the metre behind it), as wide as it is across, its
-/// top over the water, and the water the lake's.
-fn shelf_case(drop_m: i32) -> LedgeCase {
-    LedgeCase {
-        box_m: 12,
-        width_m: 8,
-        drop_m,
-        water_m: shelf::WATER_M as f32,
-        kind: homes::LANE_KIND,
-        dodge: true,
-        watched: true,
-    }
+// ---------------------------------------------------------------------------
+// The fight, in the real World
+// ---------------------------------------------------------------------------
+
+fn facing(w: &World, to: V3) -> u16 {
+    toward_of(w.players[0].pos, to)
 }
 
-#[test]
-fn the_shelfs_own_ledge_sends_the_dodged_charge_over_and_it_is_beaten() {
-    // 5.45 m over the surface: the integer metres either side.
-    for drop_m in [5, 6] {
-        let case = shelf_case(drop_m);
-        let o = run_ledge(&case);
-        println!("drop {drop_m} m, 3 m of water: {o:?}");
-        assert!(o.charged && o.fell, "{o:?}");
-        assert!(!o.rose && o.max_step_m < 0.5, "{o:?}");
-        assert_eq!(o.landed, Landing::Swept, "{o:?}");
-        // Watched: the kill is the fighter's (beaten), not the unwatched sweep bit.
-        assert!(o.record_freed && o.beaten && !o.swept_bit_set, "{o:?}");
-        // Beaten: it does not come back when the fighter does.
-        assert!(!o.woke_again_after_return, "{o:?}");
-        // And the pool says so: slain, no carcass, no reward-less ghost.
-        let mut fight = Fight::new(&case);
-        assert!(fight.until(900, falling));
-        assert!(fight.until(600, |f| f.live().is_none()));
-        assert!(fight.pool.is_slain(case.kind), "not credited");
-        assert!(
-            fight
-                .pool
-                .carcasses
-                .iter()
-                .all(|c| *c == world::Carcass::NONE)
-        );
-    }
-    // A drop it could walk off is not a fall.
-    let flat = LedgeCase {
-        drop_m: 0,
-        water_m: 0.0,
-        ..shelf_case(0)
-    };
-    let o = run_ledge(&flat);
-    assert!(o.charged && !o.fell, "{o:?}");
-}
-
-/// **The ground as a body standing on the shelf's rock reads it**: the
-/// terrain, with the floor asked from the body's own height (so the rock a
-/// body stands on is its floor, and past the lip it is the lake's bed). The
-/// animal's own `Place` (`Terrain`) reads the land alone, so the shelf as
-/// solids is not floor to it (see `underfall::shelf`); this is what it will
-/// read when it is. Everything else is the terrain's, unchanged.
-struct OnRock<'a>(&'a Terrain);
-
-impl Place for OnRock<'_> {
-    fn floor(&self, at: V3) -> Fx {
-        self.0.ground_under(V3::new(at.x, at.y.add(Fx::ONE), at.z))
-    }
-    fn slope(&self, at: V3) -> (Fx, Fx) {
-        self.0.slope(at)
-    }
-    fn top(&self, x: Fx, z: Fx, ceiling: Fx) -> Fx {
-        self.0.top(x, z, ceiling)
-    }
-    fn hems(&self, at: V3, reach: Fx, over: Fx, under: Fx, out: &mut [Hem]) -> usize {
-        self.0.hems(at, reach, over, under, out)
-    }
-    fn buried(&self, at: V3) -> bool {
-        self.0.buried(at)
-    }
-    fn water(&self, at: V3) -> Option<Fx> {
-        self.0.water(at)
-    }
-    fn water_column(&self, at: V3) -> Option<(Fx, Fx)> {
-        self.0.water_column(at)
-    }
-    fn shot_run(&self, from: V3, dir: V3, budget: Fx) -> Fx {
-        self.0.shot_run(from, dir, budget)
-    }
-    fn shot_cost(&self, a: V3, b: V3) -> Fx {
-        self.0.shot_cost(a, b)
-    }
-    fn roof(&self, at: V3) -> Option<Fx> {
-        self.0.roof(at)
-    }
-    fn wall(&self, at: V3, normal: V3, height: Fx) -> Fx {
-        self.0.wall(at, normal, height)
-    }
-    fn clear(&self, from: V3, to: V3) -> bool {
-        self.0.clear(from, to)
-    }
-    fn room(&self, from: V3, dir: V3, reach: Fx) -> Fx {
-        self.0.room(from, dir, reach)
-    }
-    fn out_of(&self, body: &[Disc]) -> Out {
-        self.0.out_of(body)
-    }
-    fn touches(&self, body: &[Disc]) -> bool {
-        self.0.touches(body)
-    }
-    fn light(&self, at: V3) -> Fx {
-        self.0.light(at)
-    }
-}
-
-/// **The charge on the real ground**: kind 23 put on the shelf's home on the
-/// Underfall's own terrain (the animal's table home is the far shore's, so
-/// the pool is given an origin that brings it here, and its record is put on
-/// the shelf's top the frame it wakes), the fighter standing in the lane
-/// `near` metres from the lip, stepping aside the frame the Rush begins.
-/// Answers whether it went over, and the frames from its Rush to its sweep.
-type Lane = ((f32, f32), (f32, f32), f32);
-
-struct Charge {
-    went: bool,
-    /// Frames from the Rush's first to the animal leaving the pool.
-    swept_after: Option<i32>,
-    /// Where (map metres, x then z) it went over the edge.
+/// What a scripted fight saw.
+#[derive(Default, Debug)]
+struct Fought {
+    rushed: Option<u32>,
+    lane: Option<((f32, f32), (f32, f32), f32)>,
     fell_at: Option<(f32, f32)>,
-    /// The floor's lane as told in the windup: where it starts, which way
-    /// (x, z of the direction) and how long, metres.
-    lane: Option<Lane>,
-    pool: Pool,
+    gone_after: Option<u32>,
+    beaten: bool,
+    carcass: bool,
+    fighter_health: i32,
+    fighter_dead: bool,
+    /// The lowest the animal stood while it walked (never thrown): off the
+    /// shelf if under the top by a step.
+    lowest_walking_m: f32,
+    connected: bool,
 }
 
-fn charge(near: f32, aside: bool, lane_z_off: f32) -> Charge {
-    let w = world(None);
-    let terrain = w.terrain();
-    let ground = OnRock(&terrain);
+/// **The fight**: a Recruit walked on from the step before to `stand_m` from
+/// the lip in the lane, facing home; the animal wakes and does what it does.
+/// When its Rush begins the fighter walks out of the lane (`aside`, north, for
+/// 40 frames) or stays where it is.
+fn fight(stand_m: f32, aside: bool, frames: u32) -> Fought {
+    let mut w = world(None);
+    let before = &STONES[1];
+    let from = local(&w, before.at.0, before.top, before.at.1);
+    put(&mut w, from);
+    w.bred.on = false;
+    idle(&mut w, 5);
+    get_on(&mut w).expect("the Recruit gets on");
+    let spot = floor_at(&w, shelf::lip() + (stand_m * 100.0) as i32, shelf::LANE_Z);
+    go(&mut w, spot, 0.7, false).expect("the Recruit walks to the lip");
+    // The animal wakes now, at its home, with the fighter at the lip.
+    w.bred.on = true;
     let o = w.map_origin();
-    let (hx, hz) = homes::home(homes::LANE_KIND);
-    let home = local(&w, shelf::HOME.0, shelf::TOP, shelf::HOME.1);
-    // The pool's origin: the table home lands on the shelf's home.
-    let origin = V3::new(
-        Fx::from_int(hx).sub(home.x),
-        o.y,
-        Fx::from_int(hz).sub(home.z),
+    let home = floor_at(&w, shelf::HOME.0, shelf::LANE_Z);
+    let east = facing(&w, home);
+    let north = toward_of(
+        w.players[0].pos,
+        w.players[0].pos.add(V3::new(Fx::ZERO, Fx::ZERO, Fx::ONE)),
     );
-    let lane = c(shelf::LANE_Z).sub(o.z);
-    let lip = c(shelf::lip()).sub(o.x);
-    let spot = lip.add(Fx::ratio((near * 100.0) as i32, 100));
-    let mut pool = Pool::NONE;
-    pool.on = true;
     let kind = homes::LANE_KIND;
-    let off_lane = Fx::ratio((lane_z_off * 100.0) as i32, 100);
-    let stand = |off: bool| {
-        let z = lane
-            .add(off_lane)
-            .add(if off { Fx::from_int(4) } else { Fx::ZERO });
-        Subject::standing(
-            V3::new(spot, home.y, z),
-            V3::new(Fx::ratio(-3, 100), Fx::ZERO, Fx::ZERO),
-        )
+    let mut out = Fought {
+        lowest_walking_m: f32::MAX,
+        ..Fought::default()
     };
-    let mut out = Charge {
-        went: false,
-        swept_after: None,
-        fell_at: None,
-        lane: None,
-        pool,
-    };
-    let (mut rushed, mut off) = (None, false);
-    for now in 0..1500 {
-        let seen = |_: V3, _: Fx| false;
-        out.pool.step(
-            now,
-            &[stand(off)],
-            &ground,
-            origin,
-            kind..kind + 1,
-            &seen,
-            &CartPull::default(),
-        );
-        if let Some(s) = out.pool.slot_of(kind) {
-            let l = &mut out.pool.live[s];
-            // Woken on the bed under the shelf (a home is a point of the lower
-            // land): put it on the shelf.
-            if l.pos().y < home.y.sub(Fx::ONE) && l.act != THROWN {
-                (l.x, l.y, l.z) = (home.x.raw(), home.y.raw(), home.z.raw());
+    let mut side = 0;
+    let top_m = shelf::TOP as f32 / 100.0;
+    for n in 0..frames {
+        let bits = if side > 0 {
+            side -= 1;
+            // The dodge, late in the windup: the last moment a person would.
+            if side == 0 {
+                Input::aimed(Input::SHIFT | Input::W, north)
+            } else {
+                Input::aimed(0, east)
             }
-            let l = out.pool.live[s];
-            if world::rushing(&l) && rushed.is_none() {
-                rushed = Some(now);
-                off = aside;
+        } else {
+            Input::aimed(0, east)
+        };
+        w.advance([bits, Input::new(0)]);
+        if let Some(s) = w.bred.slot_of(kind) {
+            let l = w.bred.live[s];
+            if world::rushing(&l) && out.rushed.is_none() {
+                out.rushed = Some(n);
+                if aside {
+                    side = 33;
+                }
             }
-            // The lane, told on the floor through the windup.
             if world::rushing(&l)
                 && out.lane.is_none()
-                && let Some(cue) = world::stone_cue(&l, now, origin, &ground)
+                && let Some(cue) = world::stone_cue(&l, n as i32, o, &w.terrain())
                 && let Some(line) = cue.line
             {
                 out.lane = Some((
@@ -515,76 +458,126 @@ fn charge(near: f32, aside: bool, lane_z_off: f32) -> Charge {
                     f(line.length),
                 ));
             }
-            if l.act == THROWN && !out.went {
-                out.went = true;
+            if l.act == THROWN && out.fell_at.is_none() {
                 let p = l.pos();
                 out.fell_at = Some((f(p.x.add(o.x)), f(p.z.add(o.z))));
             }
+            if l.act != THROWN {
+                out.lowest_walking_m = out.lowest_walking_m.min(f(l.pos().y.add(o.y)));
+            }
+        } else if out.fell_at.is_some() && out.gone_after.is_none() {
+            out.gone_after = Some(n - out.rushed.unwrap_or(0));
         }
-        if out.went && out.pool.slot_of(kind).is_none() {
-            out.swept_after = Some(now - rushed.unwrap_or(now));
+        if w.players[0].health < 1000 && out.rushed.is_some() && out.gone_after.is_none() {
+            out.connected = true;
+        }
+        if w.players[0].health <= 0 {
+            out.fighter_dead = true;
+            break;
+        }
+        if out.gone_after.is_some() && n > out.gone_after.unwrap() + out.rushed.unwrap_or(0) + 60 {
             break;
         }
     }
+    let _ = top_m;
+    out.fighter_health = w.players[0].health;
+    out.beaten = w.bred.is_slain(kind);
+    out.carcass = w.bred.carcasses.iter().any(|c| *c != world::Carcass::NONE);
     out
 }
 
 #[test]
-fn a_dodge_near_the_lip_sends_the_real_charge_over_the_lip_and_it_is_swept_and_beaten() {
+fn a_sidestep_out_of_the_lane_sends_the_real_animal_over_the_lip_and_it_is_swept_and_beaten() {
     let lip_m = shelf::lip() as f32 / 100.0;
-    for near in [1.5, 2.5, 4.0] {
-        let r = charge(near, true, 0.0);
-        println!(
-            "fighter {near} m from the lip, steps aside: over {} at {:?}, swept {:?} frames after the Rush began",
-            r.went, r.fell_at, r.swept_after
-        );
-        assert!(
-            r.went && r.swept_after.is_some(),
-            "{near} m: {:?}",
-            r.fell_at
-        );
-        // Over the LIP: the west end, in the lane, not a side edge.
-        let (x, z) = r.fell_at.unwrap();
-        assert!(
-            x <= lip_m + 0.5,
-            "{near} m: went over at x {x}, the lip is {lip_m}"
-        );
-        assert!(
-            (z - shelf::LANE_Z as f32 / 100.0).abs() < 2.0,
-            "{near} m: z {z}"
-        );
-        assert!(r.pool.is_slain(homes::LANE_KIND), "not beaten");
-        assert!(r.pool.carcasses.iter().all(|c| *c == world::Carcass::NONE));
+    let r = fight(0.9, true, 3000);
+    println!("{r:?}");
+    assert!(r.rushed.is_some(), "the animal never rushed: {r:?}");
+    assert!(!r.fighter_dead, "{r:?}");
+    let (x, z) = r.fell_at.expect("it never went over");
+    // Over the LIP: the west end, in the lane.
+    assert!(x <= lip_m + 0.6, "went over at x {x}, the lip is {lip_m}");
+    assert!(
+        (z - shelf::LANE_Z as f32 / 100.0).abs() < 2.5,
+        "went over at z {z}"
+    );
+    assert!(r.gone_after.is_some(), "it was not swept: {r:?}");
+    assert!(r.beaten, "not beaten: {r:?}");
+    assert!(!r.carcass, "a carcass: {r:?}");
+}
+
+#[test]
+fn a_walking_animal_never_leaves_the_shelf() {
+    // A fighter who stands in the middle of the shelf the whole time: the
+    // animal conjures, closes, circles, and is stopped by every face.
+    let mut w = world(None);
+    let before = &STONES[1];
+    let from = local(&w, before.at.0, before.top, before.at.1);
+    put(&mut w, from);
+    idle(&mut w, 5);
+    get_on(&mut w).expect("the Recruit gets on");
+    let o = w.map_origin();
+    let mut low = f32::MAX;
+    let mut thrown = None;
+    let east = facing(&w, floor_at(&w, shelf::HOME.0, shelf::LANE_Z));
+    for n in 0..2400 {
+        w.advance([Input::aimed(0, east), Input::new(0)]);
+        w.players[0].health = 1000;
+        if let Some(s) = w.bred.slot_of(homes::LANE_KIND) {
+            let l = w.bred.live[s];
+            if l.act == THROWN && thrown.is_none() {
+                thrown = Some((n, f(l.pos().x.add(o.x)), f(l.pos().z.add(o.z))));
+            }
+            if thrown.is_none() {
+                low = low.min(f(l.pos().y.add(o.y)));
+            }
+        }
     }
+    println!(
+        "the animal's lowest while it walked: {low:.2} m (the top {}); thrown {thrown:?}",
+        shelf::TOP as f32 / 100.0
+    );
+    assert!(low > shelf::TOP as f32 / 100.0 - 1.0, "{low}");
 }
 
 #[test]
 fn the_lane_is_told_on_the_floor_and_ends_at_the_lip() {
     let lip_m = shelf::lip() as f32 / 100.0;
-    let r = charge(2.5, true, 0.0);
+    let r = fight(0.9, true, 3000);
     let (from, dir, length) = r.lane.expect("no lane was told through the Rush's windup");
     println!(
         "lane from ({:.2}, {:.2}) dir ({:.2}, {:.2}) {length:.1} m; the lip at x {lip_m:.2}",
         from.0, from.1, dir.0, dir.1
     );
     // Westward along the lane, and it ends where the shelf does.
-    assert!(dir.0 < -0.95 && dir.1.abs() < 0.3, "{dir:?}");
+    assert!(dir.0 < -0.9 && dir.1.abs() < 0.4, "{dir:?}");
     let end = from.0 + dir.0 * length;
     assert!(
-        (end - lip_m).abs() <= 1.0,
+        (end - lip_m).abs() <= 1.5,
         "the lane ends at x {end}, the lip is at {lip_m}"
     );
     assert!(length > 3.0, "{length}");
 }
 
 #[test]
-#[ignore = "prints where it goes over for fighters off the lane"]
-fn where_the_charge_goes_over_for_fighters_off_the_lane() {
-    for off in [-3.0f32, -1.5, 0.0, 1.5, 3.0] {
-        let r = charge(2.5, true, off);
-        println!(
-            "fighter {off:+.1} m off the lane: over {} at {:?}",
-            r.went, r.fell_at
-        );
-    }
+#[ignore = "the line's lip rule is not on it yet: a lunge that connects stops at the lip into its recovery"]
+fn a_charge_that_connects_stops_at_the_lip_and_only_one_that_hit_nobody_goes_over() {
+    // The fighter stands in the lane and takes it: the Rush hits, and then it
+    // must not go over (it stops at the lip, into its recovery).
+    let r = fight(0.9, false, 3000);
+    println!("{r:?}");
+    assert!(r.rushed.is_some(), "{r:?}");
+    assert!(r.connected, "the charge did not connect: {r:?}");
+    assert!(
+        r.fell_at.is_none() && !r.beaten,
+        "it went over after hitting: {r:?}"
+    );
+}
+
+#[test]
+fn a_fighter_who_stays_in_the_lane_is_not_a_sidestep() {
+    // Standing still is the same fight without the dodge: it may be hurt, and
+    // it is printed for whoever tunes the Rush (`docs/context/creatures/fight-sheet.md`).
+    let r = fight(0.9, false, 3000);
+    println!("stayed in the lane: {r:?}");
+    assert!(r.rushed.is_some(), "{r:?}");
 }

@@ -122,6 +122,12 @@ fn the_bank_is_walked_out_on_everywhere() {
     let most = sim::tuning::terrain_steepest();
     let mut worst = Fx::ZERO;
     for (x, z) in ground() {
+        // The lookout's shelf is rock with walls for faces (`underfall::shelf`,
+        // its faces are meant to be too steep to climb): the bank is
+        // everywhere else, and a swimmer's is the pool's.
+        if sim::underfall::shelf::near((x * 50, z * 50), 300) {
+            continue;
+        }
         worst = worst.max(l.steepness(half(x), half(z)));
         assert!(
             l.steepness(half(x), half(z)).raw() < most.raw(),

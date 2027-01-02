@@ -210,6 +210,7 @@ pub fn land() -> Land {
         rim: None,
         door: (cm(LEVEL.0), cm(LEVEL.1)),
         ledge: false,
+        bank: crate::valley::land::BANK,
     };
     Land::raised(
         &[

@@ -364,7 +364,7 @@ pub fn land_with(mounds: &[Mound]) -> Land {
                 None,
             ),
         ],
-        Vec::new(),
+        super::shelf::pads(),
         mounds,
     )
 }

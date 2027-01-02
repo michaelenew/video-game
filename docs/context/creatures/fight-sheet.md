@@ -52,7 +52,24 @@ Read against it: our hits to die are in the Gundyr/Taurus range, our hits to kil
 
 The Recruit rows above (scripts) were fought **bare-handed**: `bredfight --novice` never gave the Recruit the spear (a poke of 5 and 1.9 m reach against the spear's 10 and 3.4 m). Now armed (the wreck's spear; `HUNT_BARE=1` for the old behaviour), against the committed values (433 HP, windows 64-118 frames), 8 seeds: the scripts win **expert 8/8 in 62 s, normal 5/8 in 75 s, the plan pilot 8/8 in 64 s taking no damage**; easy and beginner 0/8 (dies at 51-53 s). **The window pilot** (`--window`: thrust only while the animal is in its recovery; between, keep 3 m off and wait): **8/8 in 76 s taking no damage, longest stretch with nothing to answer 3.2 s**; with a 2 m room 126 s; by the normal and expert lapses it often stalls (waits for an opening it did not see), 1 and 5 of 8. A flawless window player is therefore a lower bound of about 76 s at 433 HP; a person with mistakes is slower. **The spear splinters after 45 landed blows** (`SalvageSpearBlows`): the hunt needs 29 in windows and up to 51 outside them, so a player who wastes thrusts loses the spear mid-fight (the maul lasts 26 blows of 16; bare hands do 5): a real constraint the sheet row should carry.
 
-## Row: kind 23 on the Underfall's lookout shelf (2027-01-02; the body is the far shore's, the shelf has no animal yet)
+## Row: kind 29 on the Underfall's lookout shelf (2027-01-02, later; the animal is kind 29, asleep on the shelf; kind 23 keeps the far shore)
+
+The animal: 109 health (4.51 m long, 2.76 m tall, a stone creature); the Recruit's spear thrust is worth 10, so **11 hits** (no opening bonus or mitigation: only the first hunt's animal has them). Frames at 60 per second, reaction 15, dodge 26 of which 12 invulnerable (`world::moves_of(29)`). Fought in the real World (`tests/underfall_ledge.rs`); the Rush is move 8 of its kit.
+
+| Move | Warning, after reaction | Its recovery (safe window) | Thrusts that fit | Damage, of 1000 | Floors |
+| --- | ---: | ---: | ---: | ---: | :---: |
+| Conjure (stone, 6.8 m) | 38 - 15 = 23 f | 57 f | 2 | 94 (11 hits) | no |
+| Gore (1.1 m) | 28 - 15 = 13 f | 42 f | 1 | 113 (9) | no |
+| Tail trip (1.8 m) | 20 - 15 = 5 f | 30 f | 1 | 47 | no |
+| Back kick (1.6 m) | 23 - 15 = 8 f | 34 f | 1 | 132 (8) | no |
+| Rear slam (2.3 m) | 57 - 15 = 42 f | 85 f | 2 | 208 (5) | yes |
+| Inflate (2.3 m) | 38 - 15 = 23 f | 57 f | 2 | 37 | no |
+| **Rush (13.5 m)** | **41 - 15 = 26 f** | 61 f | 2 | 104 (10) | yes, and it runs the lane to the lip |
+
+1. **Dodges needed**: 1 to 2 (the Rush, and the Rear slam up close). **2. Window** for the Rush: 26 frames of warning after a human reaction (0.43 s); its 13 active frames are covered by a dodge begun in the 12 invulnerable frames only if begun at the last 0 to 12 frames of the windup: a timed dodge, and **the lane is drawn on the floor** (violet, then red) ending at the lip. 3. **Hits to kill** 11 (10 in its recoveries, 2 thrusts a window, so 5 to 6 windows). 4. **Safe windows**: 57 to 85 frames, 1 to 2 thrusts. 5. **Hits you can take**: **10 Rushes** (104 of 1000), 5 Rear slams, 11 Conjures, 9 Gores: the scripted Recruit who stood in the lane lost 290 (Rush and stone) before the animal went over; the asked 5 to 8 is met by the Rear slam and the Gore, not the Rush; no per-kind damage knob exists (`UnderfallHealthShare` scales health of all 33), so nothing was tuned. The danger is the lip and the water, not the count.
+6. **Length**: one Rush at a fighter in the lane ends it (it goes over the west lip, swept, beaten about 80 frames after it leaves the floor; about 6 s from the Rush's start), dodged or not; a fighter who does not stand in the lane fights 11 hits in 5 to 6 windows: about 25 to 40 s. Scripted runs: a Recruit walked on, the animal woke, rushed and went over in all of them. **The lip rule** (a lunge that connects stops at the lip) would make the dodge the only way over; not on the line yet.
+
+## Row: kind 23 on the Underfall's lookout shelf (2027-01-02, first attempt; the animal is no longer this one: the far shore's, for reference)
 
 The animal: 86 health; the Recruit's spear thrust is worth 10, so **9 hits** (no opening bonus or mitigation: only the first hunt's animal has them). Frames at 60 per second, reaction 15, dodge 26 of which 12 invulnerable (`hunt --example sheet`, `world::moves_of(23)`).
 

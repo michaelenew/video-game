@@ -1182,11 +1182,28 @@ impl Actor {
                 && self.age > 1
                 && feet.sub(place.floor(V3::new(x, feet, z))) > crate::tuning::step_up()
         };
+        // **A face of land too steep to climb is a wall to a land body that
+        // walks** (2027-01-02, the lookout's shelf, which is land with steep
+        // faces): as it is to a fighter (`Terrain::too_steep_to_climb`). Asked
+        // only where the floor is not where its feet are, and never of a body
+        // carried by its own lunge (that is the fall, `off`).
+        let steep = |x: Fx, z: Fx| {
+            let at = V3::new(x, feet, z);
+            wades.is_some()
+                && !self.caps.swims
+                && !self.caps.clings
+                && place.floor(at).sub(feet).abs() > fx(1, 200)
+                && {
+                    let (gx, gz) = place.slope(at);
+                    gx.abs().max(gz.abs()) > crate::tuning::terrain_steepest()
+                }
+        };
         let there = |x: Fx, z: Fx| {
             if off(x, z) {
                 (Fx::ZERO, false)
             } else {
-                read(place.water_column(V3::new(x, feet, z)))
+                let (d, walled) = read(place.water_column(V3::new(x, feet, z)));
+                (d, walled || steep(x, z))
             }
         };
         // Whether a point will do with nothing asked about where it stands:

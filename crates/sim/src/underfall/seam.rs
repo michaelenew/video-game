@@ -28,9 +28,10 @@ pub struct Rest {
 
 /// The rests, from the bottom up.
 pub const RESTS: [Rest; 7] = [
-    // R0 is the shelf (`super::shelf`): its crystal stands on its south side,
-    // where it is seen from the apron, off the lane the beast charges along.
-    rest((220, 55810), 545, 380, (-200, -250)),    // R0
+    // R0 is the shelf (`super::shelf`), land since 2027-01-02 round its own
+    // stone: its crystal stands on its north side, off the lane the beast
+    // charges along.
+    rest((220, 55810), 545, 380, (-420, 290)),     // R0
     rest((-465, 57400), 4600, 350, (-50, 265)),    // R1
     rest((580, 54620), 5060, 580, (-171, -368)),   // R2
     rest((2360, 55340), 10200, 550, (460, -196)),  // R3
@@ -108,7 +109,7 @@ const fn long(at: (i32, i32), top: i32, shape: (i32, i32, i32), deep: i32) -> St
 
 /// Every stone, in the order of the way up (the rests among them; the slabs
 /// are [`SLABS`]).
-pub const STONES: [Stone; 24] = [
+pub const STONES: [Stone; 21] = [
     // Straight on at the falling water, which is where everybody who arrives
     // looks and goes: two steps, the first rest and the first slab in one line,
     // no turn over 15 degrees. The slab is what turns.
@@ -135,17 +136,11 @@ pub const STONES: [Stone; 24] = [
     long((-1300, 53630), 15420, (420, 280, 280), 90), // D2
     disc((-2150, 54120), 15550, 280, 220),            // D3
     disc((-2150, 55030), 15710, 470, 140),            // R6
-    // **The shelf** (`super::shelf`, 2027-01-02): R0 widened west and east
-    // into one broken ledge of rock, 12 m by 8, its west end the lip. Last,
-    // not beside R0, so every index above is what it was: they are parts of
-    // the first rest, not steps, and are never "the next stone".
-    long((-100, 55780), 545, (300, 290, 35), 140), // R0 (its west piece)
-    disc((-330, 55990), 545, 160, 140),            // R0 (its north-west lump)
-    disc((540, 55780), 545, 200, 140),             // R0 (its east lump)
 ];
 
-/// How many of [`STONES`] are steps of the way: the rest are pieces of the
-/// first rest's shelf (`super::shelf`), stones the way does not hop to.
+/// How many of [`STONES`] are steps of the way: all of them (the first rest's
+/// shelf is land now, `super::shelf`, with R0's own disc buried in its top, and
+/// the three stones that once widened it are gone).
 pub const STEPS: usize = 21;
 
 /// **The foot of the first step**, part of the same boulder: low lips that
@@ -345,8 +340,15 @@ impl Rest {
 
     /// Is a body with its feet here (map metres) standing on it?
     pub fn holds(&self, feet: V3) -> bool {
-        // A quarter of a metre either way of its top is on it.
-        let level = feet.y.sub(cm(self.top)).abs().raw() < Fx::ONE.raw() >> 2;
+        // A quarter of a metre either way of its top is on it; the first
+        // rest is the shelf's land, whose top rolls with the ground
+        // ([`super::shelf::SLACK`]).
+        let slack = if self.top == super::shelf::TOP {
+            cm(super::shelf::SLACK).raw()
+        } else {
+            Fx::ONE.raw() >> 2
+        };
+        let level = feet.y.sub(cm(self.top)).abs().raw() < slack;
         level && feet.sub(self.middle()).flat_len().raw() <= cm(self.reach).raw()
     }
 
@@ -355,7 +357,13 @@ impl Rest {
         Solid::round(
             cm(x),
             cm(z),
-            cm(self.top - CRYSTAL.0),
+            cm(self.top
+                - CRYSTAL.0
+                - if self.top == super::shelf::TOP {
+                    super::shelf::SINK
+                } else {
+                    0
+                }),
             cm(self.top + CRYSTAL.1),
             cm(CRYSTAL.2),
             cm(CRYSTAL.3),

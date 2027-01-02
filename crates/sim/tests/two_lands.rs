@@ -35,6 +35,7 @@ fn level(y: i32) -> Pad {
         rim: None,
         door: (m(100), m(0)),
         ledge: false,
+        bank: sim::valley::land::BANK,
     }
 }
 

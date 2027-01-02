@@ -387,6 +387,7 @@ fn pads() -> Vec<Pad> {
         rim: None,
         door: (Fx::ZERO, Fx::ZERO),
         ledge: false,
+        bank: crate::valley::land::BANK,
     });
     // The Deep's pit: its floor 140 m under the road, over the pit alone --
     // the lid round it is the Deep's place but the land's crater.
@@ -399,6 +400,7 @@ fn pads() -> Vec<Pad> {
         rim: None,
         door: (at.x, at.z),
         ledge: false,
+        bank: crate::valley::land::BANK,
     });
     // The High Plane: 300 m up, its rim holding the land up to its edge.
     let at = v3(heights::PLANE_AT);
@@ -410,6 +412,7 @@ fn pads() -> Vec<Pad> {
         rim: heights::PLANE.rim.map(|rim| (rim, (at.x, at.z))),
         door: (at.x, at.z),
         ledge: false,
+        bank: crate::valley::land::BANK,
     });
     // The halls: a floor inside a rim, and nothing cut through it.
     for (k, t) in crate::tutorial::ALL.iter().enumerate() {
@@ -423,6 +426,7 @@ fn pads() -> Vec<Pad> {
             rim: hall.rim.map(|rim| (rim, (at.x, at.z))),
             door: (at.x, at.z),
             ledge: false,
+            bank: crate::valley::land::BANK,
         });
     }
     for r in &ROOMS {
@@ -436,6 +440,7 @@ fn pads() -> Vec<Pad> {
             rim: rim_of(r).map(|rim| (rim, (at.x, at.z))),
             door: (edge.x, edge.z),
             ledge: r.station,
+            bank: crate::valley::land::BANK,
         });
     }
     out

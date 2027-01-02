@@ -288,7 +288,7 @@ fn toward(goal: (f32, f32)) -> impl Fn(i32, (f32, f32)) -> Option<(f32, f32)> {
 
 /// The first deep water off the apron's west end, where a fighter who steps
 /// off the edge swims from (map metres).
-const WAY_SWIM: (i32, i32) = (-4, 556);
+const WAY_SWIM: (i32, i32) = (-7, 556);
 
 /// **Seen once, plainly, before the first deep water** a player can reach:
 /// from the apron's edge, in the first ten seconds and throughout the first
@@ -799,6 +799,9 @@ fn it_does_not_follow_into_the_shallows_or_onto_land() {
             // Out into the lake first, so that it arrives, then home.
             if frame < 240 {
                 (-4.0, 590.0)
+            } else if pz > 553.0 {
+                // Round the lookout's shelf (a cliff over the lake), not into it.
+                (-9.0, 551.0)
             } else {
                 APRON_EDGE
             }
@@ -1041,8 +1044,8 @@ fn it_never_moves_more_than_a_metre_in_a_frame_and_only_its_pace_out_of_a_strike
     let mut strikes = 0;
     // A chase from far, and a lunge at a floating swimmer with it near.
     for (start, s) in [
-        ((-4, 556), Some(places((-4, 556))[0].1)),
-        ((-4, 556), Some(places((-4, 556))[2].1)),
+        ((-7, 556), Some(places((-7, 556))[0].1)),
+        ((-7, 556), Some(places((-7, 556))[2].1)),
         ((-24, 574), None),
     ] {
         let mut w = world();
@@ -1097,7 +1100,7 @@ fn it_never_moves_more_than_a_metre_in_a_frame_and_only_its_pace_out_of_a_strike
 /// did it strike again after 2 s).
 fn for_the_shallows(centre: f32) -> (i32, Option<i32>, f32, f32, bool) {
     let mut w = world();
-    let start = (-4, 556);
+    let start = (-7, 556);
     swim_at(&mut w, start, 0);
     let goal = APRON_EDGE;
     let (dx, dz) = (goal.0 - start.0 as f32, goal.1 - start.1 as f32);
@@ -1176,14 +1179,14 @@ fn a_swimmer_who_reaches_the_shallows_with_it_a_body_behind_is_not_bitten() {
 #[test]
 fn two_bites_are_at_least_a_second_apart() {
     let mut w = world();
-    swim_at(&mut w, (-4, 556), 0);
+    swim_at(&mut w, (-7, 556), 0);
     let mut seen = 0;
     let mut bites: Vec<i32> = Vec::new();
     let mut health = 1000;
     for frame in 0..3000 {
         w.advance([Input::looking_at(0, 0, 0), Input::new(0)]);
         if frame == 0 {
-            put_beast(&mut w, places((-4, 556))[0].1);
+            put_beast(&mut w, places((-7, 556))[0].1);
             w.players[0].health = 30000;
             health = 30000;
         }
@@ -1345,7 +1348,8 @@ fn footing_by_the_loop(bridge: bool) -> ((i32, i32), (i32, i32)) {
         for dx in -18..=18 {
             for dz in -18..=18 {
                 let (x, z) = (lx + dx, lz + dz);
-                if !dry(x, z) {
+                // (Not the lookout's shelf: 5 m up, a cliff, its own fight.)
+                if !dry(x, z) || sim::underfall::shelf::near((x * 100, z * 100), 200) {
                     continue;
                 }
                 let both = [(5, 0), (0, 5)]

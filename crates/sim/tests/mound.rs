@@ -181,6 +181,7 @@ fn rimmed() -> sim::valley::land::Pad {
         )),
         door: (fx(0.0), fx(-20.0)),
         ledge: false,
+        bank: sim::valley::land::BANK,
     }
 }
 

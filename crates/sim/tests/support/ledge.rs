@@ -26,6 +26,16 @@ pub const CHARGER: usize = 23;
 /// The Rush, in its kit.
 pub const RUSH: u8 = 5;
 
+/// **Where a kind's Rush is in its kit**, found rather than assumed (kind 23's
+/// is [`RUSH`]; kind 29's, the lookout shelf's animal, is another).
+pub fn rush_of(kind: usize) -> u8 {
+    let (moves, n) = sim::breed::world::moves_of(kind);
+    moves[..n]
+        .iter()
+        .position(|m| m.is_some_and(|m| m.kind == sim::breed::build::MoveKind::Rush))
+        .expect("a kind with a Rush") as u8
+}
+
 pub fn m(n: i32) -> Fx {
     Fx::from_int(n)
 }
@@ -215,7 +225,7 @@ impl Fight {
             && let Some(s) = self.pool.slot_of(self.kind)
         {
             let l = self.pool.live[s];
-            if l.act == 3 && l.index == RUSH {
+            if l.act == 3 && l.index == rush_of(self.kind) {
                 self.aside = true;
             }
         }
@@ -269,7 +279,7 @@ pub fn run_ledge(case: &LedgeCase) -> LedgeOutcome {
     for _ in 0..900 {
         f.step();
         if let Some(l) = f.live() {
-            out.charged |= l.act == 3 && l.index == RUSH;
+            out.charged |= l.act == 3 && l.index == rush_of(case.kind);
             if l.act == THROWN {
                 out.fell = true;
                 // Nobody by when it lands: the fighter has gone.

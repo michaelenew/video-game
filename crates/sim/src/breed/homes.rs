@@ -432,13 +432,13 @@ impl PackRow {
 /// and one's middle is at least seventy metres from the next's, down the walk:
 /// the mites (0 with 12), the west hunters (19 with 27, 13), the
 /// scavengers (8 with 6, 18, 10, 16, the loosest, 50 m), the lake (5 with 15,
-/// 4: 15 is the beast and lies elsewhere, see below), the east grazers (9, 29) and the meadow giants (14, 28).
+/// 4: 15 is the beast and lies elsewhere, see below), and the meadow giants (14, 28). (29, the east grazers' other, left them on 2027-01-02 for the lookout's shelf: [`SETTLED`].)
 /// **Lone**, not a knot: the islands' four (20, 7, 21, 25, [`SETTLED`], about
 /// 55 m across), the west giants (24, 31, 32, huge dens kept 45 m apart by the
 /// den rule), the teacher (30) and the lairs on the way (1, 11, 17, 22, 23), the wall's two
 /// clingers (2, 3, which a perch holds to [`WALL`]), and 26.
 /// Placement only: a kind's body, mind and count are the generator's.
-pub const KNOTS: [&[usize]; 6] = [
+pub const KNOTS: [&[usize]; 5] = [
     &[0, 12],
     &[19, 27, 13],
     &[8, 6, 18, 10, 16],
@@ -446,7 +446,6 @@ pub const KNOTS: [&[usize]; 6] = [
     // from this knot; it stays in the list so the knot's middle, and the
     // seventy metres to the next, are as the tests measured them.
     &[5, 15, 4],
-    &[9, 29],
     &[14, 28],
 ];
 
@@ -457,7 +456,7 @@ pub const KNOTS: [&[usize]; 6] = [
 /// forty-five from another huge; the hurler 26 on a flat seven-metre square,
 /// which `tests/stone.rs` stages its blows on). Level data, like [`SETTLED`], which wins
 /// where a kind is in both.
-pub const KNOT_HOMES: [(usize, (i32, i32)); 16] = [
+pub const KNOT_HOMES: [(usize, (i32, i32)); 15] = [
     (12, (42, 121)),
     (10, (-66, 198)),
     (13, (-66, 138)),
@@ -471,8 +470,6 @@ pub const KNOT_HOMES: [(usize, (i32, i32)); 16] = [
     // The six-legged ambusher waits just in the water, facing the ford.
     (4, (54, 182)),
     (9, (102, 150)),
-    // Leave the crossing open between the lake hunters and the east grazers.
-    (29, (110, 160)),
     // The root bay flooded their old bank. A dry meadow west of the lake
     // has room for the pair well clear of the crossing and the den uphill.
     (14, (-78, 282)),
@@ -519,7 +516,7 @@ pub fn den(kind: usize) -> (i32, i32) {
 /// empty ground to the fall. Keep the fleeing and foraging animals:
 /// their behaviour makes the hunters legible. Separate the challenges on
 /// foot, with clear water and the pod route as ways around them.
-pub const SETTLED: [(usize, (i32, i32)); 17] = [
+pub const SETTLED: [(usize, (i32, i32)); 18] = [
     (TEACHER, TEACHER_HOME),
     // Keep the clingers on their own perches across ecology bakes.
     (2, WALL[0]),
@@ -545,6 +542,9 @@ pub const SETTLED: [(usize, (i32, i32)); 17] = [
     // The armoured roller, in the last shallows before the fall.
     (22, (58, 420)), // Pass the east lip and it can rush the exposed bank.
     (23, (8, 470)),  // One last challenger before the rest at the apron.
+    // The lookout's shelf, the climb's first rest (`underfall::shelf`): the
+    // ledge fight's animal, a charge from the lip over the lake.
+    (29, (4, 558)),
     // The builder, beside its ring on the hill.
     (24, BUILDER_HOME),
 ];
@@ -575,9 +575,9 @@ pub fn teaches(g: &super::Genome) -> bool {
 }
 
 /// **The kind whose Rush is told on the floor** (2027-01-02, the lookout's
-/// shelf, `underfall::shelf`): kind 23, whose drive runs the lane off an edge
+/// shelf, `underfall::shelf`): kind 29, whose drive runs the lane off an edge
 /// for a fighter to dodge at.
-pub const LANE_KIND: usize = 23;
+pub const LANE_KIND: usize = 29;
 
 /// Whether this is the body whose Rush is told on the floor ([`LANE_KIND`]).
 pub fn tells_its_lane(g: &super::Genome) -> bool {

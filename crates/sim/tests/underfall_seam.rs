@@ -38,14 +38,21 @@ fn world(class: Option<Class>, seats: u8) -> World {
             w.recruited(i);
         }
     }
+    // The climb's own tests: the animal on the first rest (`underfall::shelf`,
+    // tested in `underfall_ledge.rs`) sleeps.
+    w.bred.on = false;
     w
 }
 
 fn local(w: &World, p: V3) -> V3 {
     p.sub(w.map_origin())
 }
+/// A rest's middle, on the floor there: a stone's top, and for the first rest
+/// (the shelf, land round its buried stone, `underfall::shelf`) the land's.
 fn rest(w: &World, k: usize) -> V3 {
-    local(w, RESTS[k].middle())
+    let m = local(w, RESTS[k].middle());
+    let at = V3::new(m.x, m.y.add(Fx::from_int(2)), m.z);
+    V3::new(m.x, w.terrain().ground_under(at).max(m.y), m.z)
 }
 fn slab_box(w: &World, k: usize) -> Solid {
     w.drift_box(&seam::slabs()[k].moved(V3::ZERO.sub(w.map_origin())))
@@ -1308,7 +1315,7 @@ fn nothing_stands_between_an_arrival_and_the_first_step() {
                 let c = seam::crystal_at(k);
                 at((f(c.x) * 100.0) as i32, (f(c.z) * 100.0) as i32, 0.3)
             })
-            || sim::underfall::shelf::WALL.iter().any(|w| at(w.0, w.1, 0.1))
+            || sim::underfall::shelf::WALL.iter().chain(sim::underfall::shelf::ROCKS.iter()).any(|w| at(w.0, w.1, 0.1))
     };
     let tall: Vec<_> = ground
         .around(at, Fx::from_int(20))
@@ -1505,7 +1512,7 @@ fn nothing_to_go_to_but_the_next_step() {
             })
             || seam::STONES.iter().any(|t| at(t.at, 0.1))
             // The first rest's back wall (`underfall::shelf`) is its rock.
-            || sim::underfall::shelf::WALL.iter().any(|w| at((w.0, w.1), 0.1))
+            || sim::underfall::shelf::WALL.iter().chain(sim::underfall::shelf::ROCKS.iter()).any(|w| at((w.0, w.1), 0.1))
             || (0..RESTS.len()).any(|k| {
                 let c = seam::crystal_at(k);
                 (x - f(c.x)).abs() < 2.5 && (z - f(c.z)).abs() < 2.5
@@ -1722,6 +1729,7 @@ fn from_the_first_stands_nothing_else_is_ahead() {
             let shelf = seam::STONES[seam::STEPS..].iter().any(|s| at(s.at, 10))
                 || sim::underfall::shelf::WALL
                     .iter()
+                    .chain(sim::underfall::shelf::ROCKS.iter())
                     .any(|w| at((w.0, w.1), 10));
             let piece = (next.0 == "A2" && at(seam::STONES[2].at, 10)) || shelf;
             if at(here.1, 30) || at(next.1, 30) || crystal || piece {
