@@ -46,6 +46,100 @@ const fn thing(
     }
 }
 
+/// **One of the five hunters of the camp**, whom a Recruit holding the plate
+/// walks up to and hands it to: that is the choice of class (the owner,
+/// 2027-01-02: "the first hunt being how you earn the first class"). Not
+/// fighters and not solids: pictures, drawn by `game::camp`.
+#[derive(Clone, Copy, Debug)]
+pub struct Hunter {
+    pub class: crate::class::Class,
+    /// Where to stand to hand over the plate: map centimetres, the way the
+    /// hunter faces (toward the fire) and the radius of the mark (2.4 m: the marks are about 6 m apart, so
+    /// one stands inside one only).
+    pub mark: super::Spot,
+    /// Where the person is, map centimetres `(x, z)`: 1.5 m to the side of
+    /// the mark, so a Recruit at the mark has them beside, never behind.
+    pub body: (i32, i32),
+}
+
+const fn hunter(
+    class: crate::class::Class,
+    (x, z): (i32, i32),
+    facing: i32,
+    body: (i32, i32),
+) -> Hunter {
+    Hunter {
+        class,
+        mark: super::Spot {
+            x,
+            z,
+            facing,
+            radius: 240,
+        },
+        body,
+    }
+}
+
+/// **The five, in `class::MOVERS` order**, in an arc on the camp's west side
+/// (where the road from the hunt comes in), 9 to 15 m from the fire, each on
+/// level bare ground, about 6 m from the next, facing the fire. The marks are
+/// found clear by `tests/harrow_proof.rs`.
+pub const HUNTERS: [Hunter; 5] = [
+    hunter(
+        crate::class::Class::Champion,
+        (-5750, 1200),
+        -46,
+        (-5858, 1096),
+    ),
+    hunter(
+        crate::class::Class::ShadowReaver,
+        (-5700, 600),
+        -29,
+        (-5773, 469),
+    ),
+    hunter(
+        crate::class::Class::Elementalist,
+        (-5550, 0),
+        0,
+        (-5550, -150),
+    ),
+    hunter(
+        crate::class::Class::BloodMage,
+        (-5700, -600),
+        29,
+        (-5627, -731),
+    ),
+    hunter(
+        crate::class::Class::DualMage,
+        (-5850, -1200),
+        44,
+        (-5746, -1308),
+    ),
+];
+
+/// The hunter of a class.
+pub fn hunter_of(class: crate::class::Class) -> Option<&'static Hunter> {
+    HUNTERS.iter().find(|h| h.class == class)
+}
+
+/// **Whose mark is this** (map metres, a body's feet): the nearest hunter
+/// whose radius it is within, on the flat.
+pub fn hunter_at(feet: V3) -> Option<crate::class::Class> {
+    let gap = |h: &Hunter| {
+        V3::new(
+            feet.x.sub(crate::arena::cm(h.mark.x)),
+            Fx::ZERO,
+            feet.z.sub(crate::arena::cm(h.mark.z)),
+        )
+        .len()
+    };
+    HUNTERS
+        .iter()
+        .filter(|h| gap(h) <= crate::arena::cm(h.mark.radius))
+        .min_by_key(|h| gap(h).raw())
+        .map(|h| h.class)
+}
+
 /// A tent: its middle, half its ridge's length, half its width, its ridge's
 /// height, and the way its ridge points -- at the fire.
 #[derive(Clone, Copy, Debug)]

@@ -14,6 +14,7 @@
 //! dummy, and a Recruit's waking (`World::woken`) are starts and developer
 //! tools, not progression.
 
+use crate::breed::world::FirstHunt;
 use crate::class::{Class, MOVERS};
 use crate::salvage::Carry;
 use crate::state::World;
@@ -21,10 +22,11 @@ use crate::state::World;
 /// Where a seat must stand for a row to hold.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Where {
-    /// Before the hunter of the class it goes to, at the relief party's camp
-    /// at the top of the Underfall's climb (`underfall::camp::HUNTERS`: the
-    /// mark's radius, [`World::at_hunter`]). Only that class's hunter.
-    Hunter,
+    /// Before the hunter of the class it goes to, at Harrowgate's camp
+    /// (`harrow::camp::HUNTERS`: the mark's radius, [`World::at_camp_hunter`]),
+    /// **holding the first hunt's plate**: handing it over is the choice, and
+    /// it is the notch too. Only that class's hunter.
+    Camp,
 }
 
 /// What the body keeps across a row.
@@ -49,13 +51,13 @@ const fn first(to: Class) -> Advance {
     Advance {
         from: Class::Recruit,
         to,
-        at: Where::Hunter,
+        at: Where::Camp,
         keeps: Keeps::BodyAndMorph,
     }
 }
 
 /// **Every advancement there is.** The Recruit's first class, to each of the
-/// movers, at the top of the climb.
+/// movers, at Harrowgate's camp with the plate of the first hunt.
 pub const ADVANCES: [Advance; MOVERS.len()] = [
     first(MOVERS[0]),
     first(MOVERS[1]),
@@ -74,32 +76,37 @@ impl World {
     /// through the advancement table. A practice start is still freely cast.
     pub fn progression_class(&self, seat: usize) -> bool {
         self.players.get(seat).is_some_and(|p| {
-            p.kit.is_graduated() || (p.class == Class::Recruit && crate::underfall::is(self.arena))
+            p.kit.is_graduated()
+                || (p.class == Class::Recruit
+                    && (crate::underfall::is(self.arena) || crate::harrow::is(self.arena)))
         })
     }
 
-    /// **Whose hunter seat `i` stands before** at the camp: on its feet and
-    /// alive, within the radius of that hunter's mark -- and only for a seat
-    /// that has a way on from a hunter (a row of the table), so a hunter has
-    /// nothing to say to a seat that has stepped up already.
-    pub fn at_hunter(&self, i: usize) -> Option<Class> {
+    /// **Whose hunter seat `i` stands before** at Harrowgate's camp: on its
+    /// feet and alive, within the radius of that hunter's mark, **holding
+    /// the plate** ([`FirstHunt::HarrowPlate`]) -- and only for a seat that has
+    /// a way on from a hunter (a row of the table), so a hunter has nothing to
+    /// say to a seat that has stepped up already, or to one with no plate.
+    pub fn at_camp_hunter(&self, i: usize) -> Option<Class> {
         let p = self.players.get(i)?;
         if p.health <= 0
             || !p.grounded
             || !ADVANCES
                 .iter()
-                .any(|a| a.from == p.class && a.at == Where::Hunter)
-            || !crate::underfall::is(self.arena)
+                .any(|a| a.from == p.class && a.at == Where::Camp)
+            || !crate::harrow::is(self.arena)
+            || self.standing_course().is_some()
+            || self.bred.first_hunt != FirstHunt::HarrowPlate
         {
             return None;
         }
-        crate::underfall::camp::hunter_at(p.pos.add(self.map_origin()))
+        crate::harrow::camp::hunter_at(p.pos.add(self.map_origin()))
     }
 
     /// Is seat `i` where a row's `at` holds, for `to`?
     fn is_at(&self, i: usize, at: Where, to: Class) -> bool {
         match at {
-            Where::Hunter => self.at_hunter(i) == Some(to),
+            Where::Camp => self.at_camp_hunter(i) == Some(to),
         }
     }
 
@@ -123,7 +130,8 @@ impl World {
             .any(|a| a.from == p.class && self.may_advance(i, a.to))
     }
 
-    /// **Seat `i` advances to `to`** (`Destination::Become`), or nothing
+    /// **Seat `i` advances to `to`** (`Destination::Become`, or X at a camp
+    /// hunter: `World::taken`), or nothing
     /// happens: no row allows it from here. The only place the game changes a
     /// class by progression. What was carried stays behind
     /// ([`Carry::GRADUATED`]); the rest is the row's `keeps`.
@@ -138,6 +146,36 @@ impl World {
             Keeps::BodyAndMorph => self.recast_in_place(i, to),
         }
         self.players[i].kit = Carry::GRADUATED;
+        // The plate handed over is the notch: the same act (`harrow::proof`).
+        if a.at == Where::Camp {
+            self.bred.first_hunt = FirstHunt::HarrowNotched;
+        }
+        // The moment itself: a flash the whole class list shares, set here
+        // and nowhere else (`tuning::becoming_length`).
+        self.players[i].becoming = crate::tuning::becoming_length();
         true
+    }
+
+    /// **Is seat `i` becoming**, and how far along: `(elapsed, length)` in
+    /// frames, for the renderer's flash and the sound. `None` when it is not
+    /// (which is always, but for the length of an advancement). The class it
+    /// became is `players[i].class`. Used for nothing else.
+    pub fn becoming(&self, i: usize) -> Option<(u16, u16)> {
+        let left = self.players.get(i)?.becoming as u16;
+        let length = crate::tuning::becoming_length() as u16;
+        (left > 0).then(|| (length.saturating_sub(left), length))
+    }
+
+    /// **The one-frame cue**: the class seat `i` has just become, on the frame
+    /// `advance_class` said so and on no other (what `sound::cue` reads).
+    pub fn became(&self, i: usize) -> Option<Class> {
+        let p = self.players.get(i)?;
+        (p.becoming != 0 && p.becoming == crate::tuning::becoming_length()).then_some(p.class)
+    }
+
+    /// Has seat `i` no hands yet: the first `tuning::becoming_lock` frames.
+    pub(crate) fn hands_full(&self, i: usize) -> bool {
+        self.becoming(i)
+            .is_some_and(|(elapsed, _)| elapsed < crate::tuning::becoming_lock() as u16)
     }
 }

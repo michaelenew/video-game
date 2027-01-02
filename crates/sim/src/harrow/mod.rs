@@ -23,6 +23,7 @@ pub mod camp;
 pub mod fence;
 pub mod land;
 pub mod proof;
+pub mod start;
 pub mod trees;
 pub mod wall;
 

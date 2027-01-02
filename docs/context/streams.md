@@ -34,7 +34,7 @@ own checks below pass. A request to see footage does not close either stream.
 | [First hunt](creatures/first-hunt.md) | The road, lookout, feeding herd, flank responses, plate and notch | [Fresh visits](creatures/crossing-review.md) found the hunt, including a ranged win. Revisit repeated kicks, the closed gate and practice feedback. |
 | [Engine](engine.md) | Whole animal bodies at close range, eight live slots and the first pack records | Measure the view cost. Pack records alone do not make a group fight together. |
 | [Underfall](places.md) | Six groups, low pods and [crossing fights](places/underfall-exchange.md) | The west bank heaves twice and splits. Check what a player sees and hears on a normal climb that may miss the second event. |
-| [Progression](first-hour.md) | Summit choice leads to Harrowgate. X at the teacher starts training. Shift+X on the first course returns to camp. | After victory, X by the loose plate and X at the class hunter earn a notch. All five job journeys matched after reload at each stage. Check the next destination after hand-in. |
+| [Progression](first-hour.md) | X at the captain leads the Recruit to Harrowgate; the class is earned there. X at the teacher starts training. Shift+X on the first course returns to camp. | After victory, X by the loose plate and X at a camp hunter earn the class and the notch. All five job journeys matched after reload at each stage. Check the next destination after hand-in. |
 | [Morph](../world/systems/morph-in-play.md) | The standalone rig fed six meals. Story now starts alone, with an optional unformed companion at the wreck. | Check unaided discovery, walking past, first feeding, camera return and solo reload. |
 | [Rig](operations.md) | Narrated walks, course diagnosis, the rating sheet, and timestamped visual review with `scripts/contact-sheet.py` | Use `tell journey champion` for wake to notch and `tell first-hour` for a staged summit to first warning. Compare with blind play. |
 
@@ -44,6 +44,8 @@ own checks below pass. A request to see footage does not close either stream.
 sound and visible physical consequences that persist. Camera corrections alone leave
 these obligations open.
 
+- Advancement, step A (order changes) sim half built 2027-01-02 on `claude/camp-advancement`: the Recruit hunts alone, the plate handed to a Harrowgate camp hunter is the class; game drawing/prompts, tell, play and rig still read the old summit choice. Detail: [first hour](first-hour.md), [classes](classes.md).
+- Advancement moment, step D: simulation half built 2027-01-02 (`Player::becoming`, `World::becoming`/`became`); the renderer's shared flash and the sound cue read it next. Detail: [classes](classes.md).
 - [First-hour gameplay](first-hour.md) includes the wreck, [Recruit advancement](classes.md),
   companion, world continuity, underground activity, training, class core, hunt and saves.
   Check the guest path and a named hunter, preserve an optional companion and verify
