@@ -153,6 +153,15 @@ impl Run {
     /// never attacking or dodging. Says which creatures began a move against the
     /// walker, what it cost, and whether the road's last point was reached.
     fn pass(&mut self) {
+        // `PASS_WAIT=n`: stand n frames first, so the walk meets the road at
+        // another moment (eight of them are the tables' eight seeds).
+        for _ in 0..std::env::var("PASS_WAIT")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0)
+        {
+            self.press(Input::default());
+        }
         let start = self.w.frame;
         let hp = self.w.players[0].health;
         let mut seen = [false; 64];
@@ -171,7 +180,17 @@ impl Run {
                     reached = i + 1;
                     break;
                 }
+                let before = std::env::var("PASS_MOVES").is_ok().then(|| self.w.clone());
                 self.walk(to);
+                if let Some(b) = before
+                    && b.players[0].impact_recovery() == sim::state::ImpactRecovery::None
+                    && matches!(
+                        self.w.players[0].impact_recovery(),
+                        sim::state::ImpactRecovery::Airborne { .. }
+                    )
+                {
+                    println!("  +{} FLOORED", self.w.frame - start);
+                }
                 for k in [4usize, 7, 17, 22, 23] {
                     if let Some(l) = self.live(k).filter(|l| l.alive() && l.act == 3)
                         && !seen[k]
@@ -185,13 +204,52 @@ impl Run {
                         let _ = l;
                     }
                 }
+                if std::env::var("PASS_TRACE").is_ok() && (self.w.frame - start) % 60 == 0 {
+                    for k in [4usize, 7, 17, 22, 23] {
+                        if let Some(l) = self.live(k).filter(|l| l.alive()) {
+                            let d = world::stands(&l).sub(self.w.players[0].pos).flat_len();
+                            if d < Fx::from_int(40) {
+                                println!(
+                                    "  +{} wp{i} kind {k} {d:?} m act {} chase {} hunter {:?} walker {:?} ",
+                                    self.w.frame - start,
+                                    l.act,
+                                    l.brain.pursuit.chase,
+                                    world::stands(&l),
+                                    self.w.players[0].pos
+                                );
+                            }
+                        }
+                    }
+                }
+                if std::env::var("PASS_MOVES").is_ok() {
+                    for k in [4usize, 7, 17, 22, 23] {
+                        if let Some(l) = self
+                            .live(k)
+                            .filter(|l| l.alive() && l.act == 3 && l.act_a == 1)
+                        {
+                            let sp = world::moves_of(k).0[usize::from(l.index)].unwrap();
+                            println!(
+                                "  +{} kind {k} begins {:?} at {:?} m, walker's hp {}",
+                                self.w.frame - start,
+                                sp.kind,
+                                world::stands(&l).sub(self.w.players[0].pos).flat_len(),
+                                self.w.players[0].health
+                            );
+                        }
+                    }
+                }
                 let now = self.w.players[0].health;
                 if now < last_hp {
                     println!(
-                        "frame {} (+{}): took {} at waypoint {i}",
+                        "frame {} (+{}): took {} at waypoint {i}{}",
                         self.w.frame,
                         self.w.frame - start,
-                        last_hp - now
+                        last_hp - now,
+                        if std::env::var("PASS_MOVES").is_ok() {
+                            format!(" ({:?})", self.w.players[0].action)
+                        } else {
+                            String::new()
+                        }
                     );
                     last_hp = now;
                 }
@@ -234,7 +292,14 @@ impl Run {
             let Some(l) = self.live(k).filter(Live::alive) else {
                 break;
             };
-            if p.health <= 0 || mode == "back" && tick >= 240 {
+            if p.health <= 0
+                || mode == "back"
+                    && tick
+                        >= std::env::var("BACK")
+                            .ok()
+                            .and_then(|v| v.parse().ok())
+                            .unwrap_or(240)
+            {
                 break;
             }
             let d = world::stands(&l).sub(p.pos);
@@ -319,6 +384,14 @@ fn main() {
         "rush" | "step" | "once" | "roll" | "back" | "clear" | "pass"
     ));
     let mut r = Run::armed();
+    // `SLAIN=4,17`: kinds already dead, so each fight is measured alone (the
+    // crossing's hunters chase a walker, so the road to a later fight is not
+    // free of the earlier ones).
+    if let Ok(list) = std::env::var("SLAIN") {
+        for k in list.split(',').filter_map(|k| k.parse::<u32>().ok()) {
+            r.w.bred.slain |= 1u64 << k;
+        }
+    }
     if mode == "pass" {
         r.pass();
         return;

@@ -6273,6 +6273,34 @@ pub fn bred_lane_forward() -> Fx {
     Fx::ratio(oven::scalar(Scalar::BredLaneForward).clamp(0, 100), 100)
 }
 
+/// How much faster than its own pace a crossing hunter (4, 7, 22, 23) runs
+/// while it chases: what makes a walker who ignores it still a walker it
+/// catches.
+pub fn route_pace() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::RoutePace))
+}
+
+/// How far from its post a crossing hunter's chase goes, metres.
+pub fn route_leash() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::RouteLeash))
+}
+
+/// How much of a shot's windup and flight the spitter leads a walker by.
+pub fn route_lead() -> Fx {
+    Fx::ratio(oven::scalar(Scalar::RouteLead).clamp(0, 200), 100)
+}
+
+/// How far inside its reach a crossing hunter wants a walker's lead point
+/// before it rushes, metres.
+pub fn route_slack() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::RouteSlack))
+}
+
+/// How long a crossing hunter keeps a quarry it cannot sense, frames.
+pub fn route_memory() -> i32 {
+    oven::scalar(Scalar::RouteMemory).max(1)
+}
+
 /// Frames a flinch holds a bred creature, at least.
 pub fn bred_flinch_base() -> i32 {
     oven::scalar(Scalar::BredFlinchBase).max(0)

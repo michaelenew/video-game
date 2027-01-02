@@ -85,3 +85,39 @@ The animal: 86 health; the Recruit's spear thrust is worth 10, so **9 hits** (no
 2. **Window** for the Rush: 15 frames of warning after a human reaction, 0.25 s, tight: against 12 invulnerable dodge frames it is a timed dodge, and the **lane is drawn on the floor** (violet, then red) so the position can be planned, ending at the lip.
 3. **Hits to kill** 9. 4. **Safe windows**: 45 to 69 frames, 1 to 2 thrusts. 5. **Hits you can take**: 13 Rushes or 15 Conjures of 1000: **more than the 5 to 8 asked for**; no per-kind damage knob exists (`UnderfallHealthShare` scales health of all 33), so it was not tuned. Being floored at the lip is the danger (the shove runs west).
 6. **Length**: one Rush dodged ends it (67 frames from the Rush's start, any time it rushes); otherwise 9 hits in 1 to 2 windows each, about 15 to 25 s if every window is used. Not walked with a Recruit on the shelf.
+
+
+## Rows: the crossing's five fights, after the threat change (2027-01-02)
+
+The owner: "a few dodges and hits, the windows fairly tight ... short early on,
+but punishing on each mistake." Armed Recruit (spear: 10 a thrust, 27 frames a
+thrust); reaction 15 f; dodge 26 f of which 12 invulnerable. Measured in
+[the exchange](../places/underfall-threat.md)
+(the hunters now chase a walker at 2.5 times their pace, so the way out is a
+dodge or a win, not distance). Per move: warning after reaction, the
+invulnerable-dodge window (none when active > 12: leave the marked ground),
+recovery and thrusts that fit, damage of 1000. Floors: 4, 7, 23 by their shove;
+17 and 22 cannot (under 1.8 m).
+
+| Kind | Move (start/active/recovery) | Warning | Dodge window | Safe window, thrusts | Damage (hits you take) | Floors |
+| --- | --- | ---: | ---: | ---: | ---: | :---: |
+| 4 ford | Rush 37/12/55 | 22 f | 1 f, lane marked | 55 f, 2 | 90 (11) | yes |
+| | Stomp 33/11/49 | 18 f | 2 f, disc marked | 49 f, 1 | 122 (8) | yes |
+| | Rear slam 53/17/79 | 38 f | none, disc marked | 79 f, 2 | 180 (5) | yes |
+| | Bite 21/7/31 | 6 f | 6 f | 31 f, 1 | 73 (13) | no |
+| 7 den | Rush 33/11/49 | 18 f | 2 f, lane marked | 49 f, 1 | 94 (10) | yes |
+| | Belly flop 52/17/78 | 37 f | none, disc marked | 78 f, 2 | 206 (4) | yes |
+| | Bite 19/6/28, Leg stab 21/7/31 | 4 to 6 f | 6 to 7 f | 28 to 31 f, 1 | 77 / 85 | no |
+| 17 spitter | Spit 16/5/24 (now led) | 1 f | 8 f | 24 f, 0 | 20 (50) | no |
+| | Tail trip 20/6/30 | 5 f | 7 f | 30 f, 1 | 17 | no |
+| 22 swimmer | Conjure 46/15/69 | 31 f | none | 69 f, 2 | 44 (22) | no |
+| | Rush 29/9/43 | 14 f | 4 f | 43 f, 1 | 49 (20) | no |
+| 23 far shore | Conjure 46/15/69 | 31 f | none | 69 f, 2 | 66 (15) | no |
+| | Rush 30/9?/45 | 15 f | 4 f, lane marked | 45 f, 1 | 73 (13) | yes |
+
+Dodges needed (plan pilot, 8 seeds): ford 2 to 3 (Rush, Stomp, Rear slam), den 2
+(Rush, flop), spitter 2 to 3 spits, swimmer 2, far shore 2. **Hits to kill**:
+ford 10, den 11, spitter 5, swimmer 6, far shore 9. **Length** (win time): plan
+pilot 8 to 9 s at the ford and den, 7 to 8 s spitter and swimmer, 18 s far
+shore; normal 7 to 19 s; beginner 22 to 59 s, and the ford beginner wins 3 of 8.
+Walking on without a dodge costs 899 of 1000 over the crossing.

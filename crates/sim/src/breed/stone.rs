@@ -315,11 +315,13 @@ fn charge_cue(a: &Actor, place: &dyn Place) -> Option<Cue> {
     // shelf** (`homes::tells_its_lane`, 2027-01-02): the same lane on the floor,
     // which for the Rush ends where the shelf does (the lip it runs off).
     let quarry = super::homes::is_first_quarry(&a.genome);
-    let rusher = super::homes::tells_its_lane(&a.genome);
+    let (spec, frame, m) = a.striking()?;
+    // **And the Rush of the crossing's hunters** (`homes::ROUTE`).
+    let rusher = super::homes::tells_its_lane(&a.genome)
+        || (spec.kind == MoveKind::Rush && super::homes::is_route_body(&a.genome));
     if !(quarry || rusher) || !matches!(a.surface, Surface::Floor) {
         return None;
     }
-    let (spec, frame, m) = a.striking()?;
     let kind = if quarry {
         MoveKind::Charge
     } else {
@@ -396,10 +398,16 @@ fn floor_runs(a: &Actor, from: V3, dir: V3, length: Fx, place: &dyn Place) -> Fx
 /// and the back kick behind it. One language for every heavy move of the
 /// animal; the bite is a reach of the jaw and is not marked.
 fn blow_cue(a: &Actor) -> Option<Cue> {
-    if !super::homes::is_first_quarry(&a.genome) || !matches!(a.surface, Surface::Floor) {
+    if !matches!(a.surface, Surface::Floor) {
         return None;
     }
     let (spec, frame, m) = a.striking()?;
+    // The first hunt's animal, and the crossing's hunters' heavy blows.
+    if !super::homes::is_first_quarry(&a.genome)
+        && !super::homes::tells_on_the_floor(&a.genome, spec.kind)
+    {
+        return None;
+    }
     if frame >= spec.startup + spec.active {
         return None;
     }
@@ -408,7 +416,7 @@ fn blow_cue(a: &Actor) -> Option<Cue> {
     // the slam and the stamp land ahead, turned as the move is aimed; the tail
     // sweeps round from its root, and the kick lands behind.
     let (along, wide) = match spec.kind {
-        MoveKind::RearSlam | MoveKind::Stomp => (p.front, spec.reach),
+        MoveKind::RearSlam | MoveKind::Stomp | MoveKind::BellyFlop => (p.front, spec.reach),
         MoveKind::TailSweep => (p.front.neg(), spec.reach.add(spec.reach)),
         MoveKind::BackKick => (p.front.neg(), spec.reach),
         _ => return None,

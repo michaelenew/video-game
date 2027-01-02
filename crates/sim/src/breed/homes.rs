@@ -498,6 +498,38 @@ pub const BEAST_HOME: (i32, i32) = (-38, 552);
 /// The guard of the second ford in the Underfall.
 pub const FORD_GUARD: usize = 7;
 
+/// **The crossing's hunters** (2027-01-02, the owner: the first fight should
+/// force a fight or some skill to evade it): the ford's six-legged hunter, the
+/// den's guard, the armoured swimmer and the far shore's. They chase a fighter
+/// who walks on ([`tuning::route_pace`], [`tuning::route_leash`]) and tell
+/// their heavy moves on the floor as the first hunt's animal does.
+pub const ROUTE: [usize; 4] = [4, FORD_GUARD, 22, 23];
+
+/// Whether this is the body of one of the crossing's hunters ([`ROUTE`]),
+/// whose heavy moves are told on the floor as the first hunt's animal's are
+/// ([`tells_on_the_floor`]).
+pub fn is_route_body(g: &super::Genome) -> bool {
+    ROUTE.iter().any(|&k| *g == super::bred::TABLE[k].genome)
+}
+
+/// **Which moves of the crossing's hunters are told on the floor** (2027-01-02,
+/// the owner: one language for a heavy move): the Rush's lane for all four, the
+/// ford hunter's Stomp and Rear slam, the guard's Belly flop. The same violet
+/// through the windup and red while it is out as the first hunt's animal's
+/// (`stone::cue`).
+pub fn tells_on_the_floor(g: &super::Genome, kind: super::build::MoveKind) -> bool {
+    use super::build::MoveKind::{BellyFlop, RearSlam, Rush, Stomp};
+    is_route_body(g) && matches!(kind, Rush | Stomp | RearSlam | BellyFlop)
+}
+
+/// The spitter of the den's edge, which leads its shot ([`tuning::route_lead`]).
+pub const SPITTER: usize = 17;
+
+/// Is this row one of the crossing's hunters ([`ROUTE`])?
+pub fn on_route(kind: usize) -> bool {
+    ROUTE.contains(&kind)
+}
+
 /// A den is usually dug where the animal wakes. The guard of the second
 /// ford waits on the lip of the crossing and keeps its den on dry ground
 /// between the two paths. Its wake point and leash stay at [`home`].

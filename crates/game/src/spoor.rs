@@ -103,7 +103,9 @@ fn draw(
             // The first hunt's heavy moves, and the Rush of the animal that
             // tells its lane (the lookout's shelf, `underfall::shelf`).
             let lane = l.kind as usize == homes::LANE_KIND && world::rushing(l);
-            if (l.kind as usize != homes::FIRST_HUNT && !lane) || l.act != 3 {
+            // ... and the crossing's hunters' heavy moves (`homes::ROUTE`).
+            let told = world::told_on_the_floor(l);
+            if (l.kind as usize != homes::FIRST_HUNT && !lane && !told) || l.act != 3 {
                 continue;
             }
             let floor = w.terrain();

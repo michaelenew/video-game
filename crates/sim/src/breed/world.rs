@@ -1181,7 +1181,11 @@ impl Kind {
         if kind == homes::BEAST {
             beast_lunge(&mut actor);
         }
+        if homes::on_route(kind) {
+            actor.pace = tuning::route_pace();
+        }
         let mut brain = Brain::new(&actor, 0x62_7265_6400 + kind as u64).lean();
+        brain.route(homes::on_route(kind), kind == homes::SPITTER);
         if kind == homes::FIRST_HUNT {
             brain.rests_after(tuning::first_hunt_rest());
         }
@@ -2037,6 +2041,7 @@ fn load(k: &mut Kind, l: &Live, now: i32, origin: V3) {
     let a = &mut k.actor;
     // Before anything reads the gait.
     a.beast = is_beast(l);
+    a.hurrying = l.alive() && l.brain.pursuit.chase > 0;
     a.at = l.pos();
     a.facing = l.facing();
     a.surface = match l.surface & 3 {
@@ -3972,6 +3977,24 @@ pub fn rushing(l: &Live) -> bool {
         })
 }
 
+/// **Is this one of the crossing's hunters playing a move told on the floor**
+/// (`homes::tells_on_the_floor`): what the game asks before it draws the
+/// lane or the disc of a heavy move of the ford's hunter, the den's guard,
+/// the swimmer or the far shore's.
+pub fn told_on_the_floor(l: &Live) -> bool {
+    l.alive()
+        && l.act == 3
+        && homes::on_route(l.kind as usize)
+        && with_kind(l.kind as usize, |k| {
+            k.actor
+                .kit
+                .get(l.index as usize)
+                .copied()
+                .flatten()
+                .is_some_and(|(s, _)| homes::tells_on_the_floor(&k.actor.genome, s.kind))
+        })
+}
+
 /// **What a stone creature's move is showing**, for the picture (and the
 /// tests): the floor marks, the slab, how far into the windup. `None` for a
 /// creature that is not playing a stone move.
@@ -3984,6 +4007,7 @@ pub fn stone_cue(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Optio
         if k.actor.genome.organ.magic != super::Magic::Stone
             && !homes::is_first_quarry(&k.actor.genome)
             && !homes::tells_its_lane(&k.actor.genome)
+            && !homes::is_route_body(&k.actor.genome)
         {
             return None;
         }
@@ -3992,7 +4016,7 @@ pub fn stone_cue(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Optio
     })?;
     // **The overlay draws what the hit test uses**: the first hunt's heavy
     // moves are told on the ground that their own spheres can reach.
-    if l.kind as usize == homes::FIRST_HUNT
+    if (l.kind as usize == homes::FIRST_HUNT || homes::on_route(l.kind as usize))
         && cue.line.is_none()
         && cue.field.is_some()
         && let Some(area) = blow_area(l, now, map_origin, place)

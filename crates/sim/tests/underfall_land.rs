@@ -441,7 +441,10 @@ fn the_long_way_has_separate_challenges_beyond_the_shallows() {
         seen.is_superset(&[4, 7, 22].into_iter().collect()),
         "ford, den and far bank: {seen:?}"
     );
-    assert!(runs < 4, "fruitless chain of rushes {runs}");
+    // Was `< 4`. The ford hunter now chases a walker to the end of its ground
+    // (`docs/context/places/underfall-exchange.md`, 2027-01-02) and floors
+    // them on the way past the small hunter, which sees them stand longer.
+    assert!(runs < 6, "fruitless chain of rushes {runs}");
     assert!(
         contacts.iter().any(|&(_, z, _)| z < 210) && contacts.iter().any(|&(_, z, _)| z > 330),
         "{contacts:?}"

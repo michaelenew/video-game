@@ -135,6 +135,12 @@ pub struct Actor {
     /// built, and never changed. It swims at a swimmer's pace, cruises with
     /// its back showing, and **never leaves the water** as an amphibian does.
     pub beast: bool,
+    /// **How much faster it runs while it chases**, for a crossing hunter
+    /// ([`super::homes::ROUTE`]): set once as it is built; `hurrying` is the
+    /// scratch that says a chase is on, set from the record before the gait.
+    pub pace: Fx,
+    /// A chase is on, so [`Actor::pace`] applies.
+    pub hurrying: bool,
     /// What it is about, for how deep it swims. **Scratch**: set from the
     /// brain's stored state each frame ([`Actor::attend`]), never state.
     pub about: About,
@@ -243,6 +249,8 @@ impl Actor {
             surface: Surface::Floor,
             in_water: false,
             beast: false,
+            pace: Fx::ONE,
+            hurrying: false,
             about: About::default(),
             roll: V3::ZERO,
             age: 0,
@@ -421,7 +429,11 @@ impl Actor {
         };
         // On a wall or a roof it goes at its own pace.
         if self.surface == Surface::Floor {
-            gait
+            if self.hurrying && self.pace > Fx::ONE {
+                gait.slowed(self.pace)
+            } else {
+                gait
+            }
         } else {
             gait.slowed(crate::tuning::breed_cling_speed())
         }

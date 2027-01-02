@@ -138,6 +138,8 @@ line. It cannot track a dodge once the tell begins.
 
 **BUILT**. [Compare fights along the crossing](underfall-exchange.md) with
 the same Recruit, companion and salvaged spear. Save each attempt as a replay.
+The crossing's hunters chase a walker and mark heavy moves on the floor
+(2027-01-02, [threat](underfall-threat.md)): walking past costs 899 of 1000.
 
 Use `--test underfall_land the_long_way -- --nocapture` on the simulation.
 Read the warning, active frames and contacts on the same forward walk.

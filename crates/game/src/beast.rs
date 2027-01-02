@@ -950,7 +950,9 @@ pub fn signs(
         // hit is drawn from.
         if (BRED_FIRST..BRED_FIRST + 2 * world::LIVE).contains(&slot) {
             let (live, which) = ((slot - BRED_FIRST) / 2, (slot - BRED_FIRST) % 2);
-            if sim.cur.bred.live[live].kind as usize == sim::breed::homes::FIRST_HUNT {
+            if sim.cur.bred.live[live].kind as usize == sim::breed::homes::FIRST_HUNT
+                || world::told_on_the_floor(&sim.cur.bred.live[live])
+            {
                 // Spoor follows the real turf, behind the hunter and horns.
                 return None;
             }

@@ -2153,6 +2153,13 @@ scalars! {
     FirstSag, "Bred creatures", "Frames to lower the frill after attacking", Frames, 1, 24;
     FirstGather, "Bred creatures", "Frames to rise at the end of recovery", Frames, 5, 18;
     BredLaneForward, "Bred creatures", "A charge or rush throws a fighter mostly aside from its lane, with this share of the throw along its run (%)", Percent, 0, 100;
+    // **The crossing's threat** (the owner, 2027-01-02: the first fight should force a fight or a
+    // skill to evade it). Appended; `tuned.rs` is keyed by name.
+    RoutePace, "Bred creatures", "The crossing's hunters (ford 4, den guard 7, swimmer 22, far shore 23) run at this times their own pace while they chase", Fixed, fx(1,1), fx(4,1);
+    RouteLeash, "Bred creatures", "The crossing's hunters (4, 7, 22, 23) chase a fighter this far from their post before they give up (m)", Fixed, fx(10,1), fx(300,1);
+    RouteLead, "Bred creatures", "The spitter (17) aims its shot at where a walking target will be: this share of the windup and the flight led (%)", Percent, 0, 200;
+    RouteSlack, "Bred creatures", "The crossing's hunters (4, 7, 22, 23) wait to rush a fighter who walks on until the lunge's end is this far inside its reach (m): a rush that would fall short is a chase", Fixed, 0, fx(10,1);
+    RouteMemory, "Bred creatures", "The crossing's hunters (4, 7, 22, 23) keep a quarry that is out of their senses this long (frames)", Frames, 1, 3600;
     CartTowTransfer, "Cart", "Distance over which the cable shifts from the bank to the prow (m)", Fixed, fx(1,2), fx(20,1);
     HeaveBowlLead, "Heave", "Distance left in the run when the bowl starts rising (m)", Fixed, 0, fx(300,1);
     HeaveFaultHalf, "Heave", "Width of the immediate break on each side of the fault (m)", Fixed, 0, fx(20,1);

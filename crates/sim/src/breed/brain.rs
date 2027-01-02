@@ -123,6 +123,13 @@ pub struct Brain {
     /// the first hunt's animal, standing spent for its hunter. Nought for every
     /// other, and part of what was built, not of the state.
     spent: i32,
+    /// **A crossing hunter** ([`super::homes::ROUTE`]): its chase goes as far
+    /// as [`tuning::route_leash`] and it keeps a quarry it cannot sense for
+    /// [`tuning::route_memory`]. Part of what was built.
+    presses: bool,
+    /// **The spitter**: its shot is aimed where a walker will be
+    /// ([`tuning::route_lead`]). Part of what was built.
+    leads: bool,
     /// [`Lean::base`].
     base: u8,
     /// Which moves it has thrown, by kit index: its variety.
@@ -239,6 +246,8 @@ impl Brain {
             last: None,
             rest_until: 0,
             spent: 0,
+            presses: false,
+            leads: false,
             base: 0,
             thrown: [0; build::MAX_MOVES],
         }
@@ -365,7 +374,7 @@ impl Brain {
             // **A fight is not dropped for a meal**: roused, and with the
             // one who did it still in mind, it takes no notice of the dead,
             // so it turns to look for him.
-            let fresh = HUMAN_REACTION_FRAMES as i32 + tuning::breed_memory();
+            let fresh = HUMAN_REACTION_FRAMES as i32 + self.memory();
             if look.fallen
                 && self.roused
                 && self.mind.leaves_off_to_eat()
@@ -410,6 +419,34 @@ impl Brain {
         Some(me.to_own(g.at.add(g.velocity.scale(Fx::from_int(ahead)))))
     }
 
+    /// Where a shot of [`tuning::route_lead`] is aimed for a target that
+    /// walks: its remembered glance carried on to the frame the bolt reaches
+    /// it. `None` for anybody else's move.
+    fn led(
+        &self,
+        me: &Actor,
+        now: i32,
+        spec: &build::MoveSpec,
+        motion: &super::strike::Motion,
+        rel: V3,
+    ) -> Option<V3> {
+        if !self.leads
+            || spec.damage <= 0
+            || !matches!(motion.delivery, Delivery::Thrown)
+            || spec.reach <= Fx::ZERO
+        {
+            return None;
+        }
+        let g = self.reacted(now)?;
+        let flat = V3::new(rel.x, Fx::ZERO, rel.z).len();
+        let reached = Fx::from_int(spec.active).mul(flat.div(spec.reach).min(Fx::ONE));
+        let led = Fx::from_int(spec.startup)
+            .add(reached)
+            .mul(tuning::route_lead());
+        let ahead = Fx::from_int(now - g.frame).add(led);
+        Some(me.to_own(g.at.add(g.velocity.scale(ahead))))
+    }
+
     fn reacted(&self, now: i32) -> Option<&Glance> {
         self.glances
             .iter()
@@ -424,7 +461,7 @@ impl Brain {
     fn believed(&self, now: i32) -> Option<(V3, Look)> {
         let old = HUMAN_REACTION_FRAMES as i32;
         let seen = self.reacted(now)?;
-        if self.mind.senses.any() && now - seen.frame > old + tuning::breed_memory() {
+        if self.mind.senses.any() && now - seen.frame > old + self.memory() {
             return None;
         }
         Some((
@@ -534,7 +571,7 @@ impl Brain {
             if self.believed(now).is_none() {
                 // Calm again once it has forgotten who did it; a glance too
                 // young to act on is not forgotten.
-                let old = HUMAN_REACTION_FRAMES as i32 + tuning::breed_memory();
+                let old = HUMAN_REACTION_FRAMES as i32 + self.memory();
                 self.roused &=
                     self.struck || self.glances.iter().flatten().any(|g| now - g.frame <= old);
                 return Choice::Stand;
@@ -568,6 +605,12 @@ impl Brain {
         let mut t = tuning::bred_pursuit();
         if super::homes::is_first_quarry(&me.genome) {
             t.leash = t.leash.min(tuning::first_hunt_leash());
+        }
+        // **A crossing hunter chases to the end of its ground**: a walker who
+        // ignores it is followed, not left behind.
+        if self.presses {
+            t.leash = t.leash.max(tuning::route_leash());
+            t.memory = t.memory.max(tuning::route_memory());
         }
         // **The lake's beast never tires of a swimmer** (the owner: "tracking
         // you any time you are in deep water"): no leash, no stamina, no
@@ -804,6 +847,32 @@ impl Brain {
             share: Fx::ZERO,
             turn: round(off),
         })
+    }
+
+    /// How long it keeps a quarry it cannot sense: the Oven's, and a crossing
+    /// hunter's own when that is longer.
+    fn memory(&self) -> i32 {
+        if self.presses {
+            tuning::breed_memory().max(tuning::route_memory())
+        } else {
+            tuning::breed_memory()
+        }
+    }
+
+    /// How far inside its reach it wants a walker's lead point to be before
+    /// it rushes: nought for all but a crossing hunter.
+    fn slack(&self) -> Fx {
+        if self.presses {
+            tuning::route_slack()
+        } else {
+            Fx::ZERO
+        }
+    }
+
+    /// Say what the crossing makes of it, as it is built.
+    pub fn route(&mut self, presses: bool, leads: bool) {
+        self.presses = presses;
+        self.leads = leads;
     }
 
     /// Stand spent for this many frames more after every move.
@@ -1167,7 +1236,8 @@ impl Brain {
             // of prey that will already be clear. Close the gap instead.
             if spec.kind == MoveKind::Rush
                 && let Some(line) = self.rush_line(me, now, spec)
-                && (self.outside(line) > far || atan2_turns(line.z, line.x).abs() > MOST_TURN)
+                && (self.outside(line) > far.sub(self.slack())
+                    || atan2_turns(line.z, line.x).abs() > MOST_TURN)
             {
                 continue;
             }
@@ -1299,7 +1369,10 @@ impl Brain {
         // B4, the den: it holds a home, chases out to its leash, and goes
         // back. Near home it fights hardest.
         if m.den > Fx::ZERO {
-            let leash = self.len.mul(m.den);
+            let mut leash = self.len.mul(m.den);
+            if self.presses {
+                leash = leash.max(tuning::route_leash());
+            }
             let home = *self.home.get_or_insert(me.at);
             let away = crate::math::wide_flat_dist(me.at, home);
             let at_home = away <= tuning::breed_home_reach();
@@ -1647,8 +1720,15 @@ impl Brain {
     }
 
     fn commit(&mut self, me: &Actor, k: usize, rel: V3, bearing: Fx, now: i32) -> Choice {
-        let Some((spec, _)) = me.kit[k] else {
+        let Some((spec, motion)) = me.kit[k] else {
             return Choice::Hold;
+        };
+        // **The spitter leads a walker**: its shot sweeps out along a line for
+        // its active frames, so it is aimed where the target will be when the
+        // bolt reaches them, not where they were.
+        let (rel, bearing) = match self.led(me, now, &spec, &motion, rel) {
+            Some(rel) => (rel, atan2_turns(rel.z, rel.x)),
+            None => (rel, bearing),
         };
         let lane = self.readings[k].map(|r| r.lane).unwrap_or(Lane::Front);
         let bearing = if spec.kind == MoveKind::Rush {
