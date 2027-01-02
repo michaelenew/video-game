@@ -3,7 +3,8 @@
 //! The way to the first hunt is not said: it is a run of lights along the
 //! road's own line, out to the saddle's crest (`World::harrow_hunt_way`), in
 //! one of two looks chosen by `WAY_LOOK` (the owner is choosing): lit stakes
-//! with lanterns and a crest banner, or amber lozenges with a crest diamond.
+//! with lanterns and a crest banner, or amber lozenges with a crest diamond;
+//! a third, `None`, draws no way at all.
 //! With the plate held the same lights lead back the other way, to the camp's
 //! hunters, ending there in the same banner or diamond.
 use bevy::{
@@ -25,10 +26,15 @@ pub(crate) enum WayLook {
     Stakes,
     /// Amber lozenges along the way, and a hollow diamond on the crest.
     Lozenges,
+    /// No way at all: nothing is spawned and nothing is drawn, out or back
+    /// (the owner: no markers if blind players find the hunt without them).
+    /// The opening look still faces the road.
+    None,
 }
 
-/// **The one switch between the two looks** (default: stakes). Development
-/// can try the other without a build: `--way lozenges`, or `?way=lozenges`.
+/// **The one switch between the looks** (default: stakes). Development
+/// can try another without a build: `--way lozenges`, `--way none`, or
+/// `?way=none`.
 pub(crate) const WAY_LOOK: WayLook = WayLook::Stakes;
 
 /// The look in force: the constant, unless a run asked for the other.
@@ -36,6 +42,7 @@ pub(crate) fn look() -> WayLook {
     match crate::platform::value("--way") {
         Some(v) if v.eq_ignore_ascii_case("lozenges") => WayLook::Lozenges,
         Some(v) if v.eq_ignore_ascii_case("stakes") => WayLook::Stakes,
+        Some(v) if v.eq_ignore_ascii_case("none") => WayLook::None,
         _ => WAY_LOOK,
     }
 }
@@ -205,6 +212,7 @@ pub(super) fn spawn(
         })
         .id();
     let way = match look() {
+        WayLook::None => [None; SLOTS],
         WayLook::Stakes => spawn_stakes(commands, meshes, materials, &amber, &gold),
         WayLook::Lozenges => {
             // One pooled lozenge of light, stood on the ground.
@@ -440,8 +448,10 @@ fn way_in(look: WayLook, w: &World, me: usize) -> [Option<Transform>; SLOTS] {
     if !field(w, me) || fighting(w, me) {
         return out;
     }
-    if look == WayLook::Lozenges {
-        return lozenges(w, me, out);
+    match look {
+        WayLook::None => return out,
+        WayLook::Lozenges => return lozenges(w, me, out),
+        WayLook::Stakes => {}
     }
     let player = crate::fx3(w.players[me].pos);
     for (i, (slot, at)) in out.iter_mut().zip(w.harrow_hunt_way(me)).enumerate() {
@@ -582,7 +592,7 @@ mod tests {
         w.players[0].pos = sim::V3::new(p.x, w.terrain().ground_under(p), p.z);
     }
 
-    const LOOKS: [WayLook; 2] = [WayLook::Stakes, WayLook::Lozenges];
+    const LOOKS: [WayLook; 3] = [WayLook::Stakes, WayLook::Lozenges, WayLook::None];
 
     /// Lights drawn, over both looks: zero only if neither draws any.
     fn lit(w: &World) -> usize {
@@ -601,6 +611,12 @@ mod tests {
             for spot in [sim::harrow::ARRIVAL, sim::harrow::BY_FIRE] {
                 stand(&mut w, spot);
                 let lights = way_in(look, &w, 0);
+                if look == WayLook::None {
+                    assert!(lights.iter().all(Option::is_none), "none draws no way");
+                    assert_eq!(signals_in(look, &w, 0)[1], None);
+                    assert!(signals_in(look, &w, 0)[0].is_some());
+                    continue;
+                }
                 let lit = lights.iter().flatten().count();
                 assert!(lit >= 12, "{look:?} {spot:?}: {lit}");
                 assert!(lights.iter().flatten().all(|t| t.scale.is_finite()));
@@ -625,6 +641,7 @@ mod tests {
                         );
                         assert!(signals_in(look, &w, 0)[1].is_none());
                     }
+                    WayLook::None => unreachable!(),
                     WayLook::Lozenges => {
                         // The one hunt marker stands at the crest.
                         assert!(lights[LIGHTS].is_none());
@@ -691,6 +708,8 @@ mod tests {
         assert!(lozenges[LIGHTS].is_none());
         let mark = signals_in(WayLook::Lozenges, &w, 0)[1].expect("the diamond");
         assert!((mark.translation.xz() - hunters).length() < 0.01);
+        assert!(way_in(WayLook::None, &w, 0).iter().all(Option::is_none));
+        assert!(signals_in(WayLook::None, &w, 0)[1].is_none());
         // Gone at the hunters: the prompt and their crafts take over.
         w.players[0].pos = w.harrow_camp_hunters();
         assert!(way_in(WayLook::Stakes, &w, 0)[LIGHTS].is_none());
