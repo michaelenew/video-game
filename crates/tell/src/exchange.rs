@@ -191,7 +191,12 @@ impl Exchange {
     pub fn line(&self) -> String {
         let mut s = String::new();
         let t = self.warn_frame as f32 / 60.0;
-        write!(s, "{t:6.1}s  {} {}: ", self.name, self.mv).unwrap();
+        write!(
+            s,
+            "{t:6.1}s (frame {})  {} {}: ",
+            self.warn_frame, self.name, self.mv
+        )
+        .unwrap();
         // 1. the warning.
         let look = if self.bearing.abs() < 3.0 {
             "dead ahead".to_string()

@@ -14,6 +14,7 @@ pub mod narrate;
 pub mod observed;
 pub mod opening;
 pub mod reader;
+pub mod resets;
 pub mod safety;
 pub mod screen;
 pub mod screentext;
