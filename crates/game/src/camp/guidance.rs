@@ -194,7 +194,8 @@ pub(crate) fn prompt(w: &World, me: usize) -> Option<&'static str> {
     if !field(w, me) {
         return None;
     }
-    // Only a class with lessons is offered them: a Recruit has none yet.
+    // Every class with a course is offered it, the Recruit's `first_cuts`
+    // included: the captain's line is the way in, nothing is chosen from a menu.
     if sim::targets::near_teacher(w, me) && sim::targets::has_lesson(w, me) {
         return Some("X  Train with the captain");
     }
@@ -352,8 +353,8 @@ fn signals_in(look: WayLook, w: &World, me: usize) -> [Option<Transform>; 2] {
     let engaged = fighting(w, me);
     let yard = (!engaged
         && matches!(phase, Hunt::HarrowLaid | Hunt::HarrowNotched)
-        // The blue marker leads to the lessons, so only to a class that has
-        // them: the new class after the notch, never a Recruit.
+        // The blue marker leads to the lessons: a Recruit's own course from
+        // the road in, and the new class's after the notch.
         && sim::targets::has_lesson(w, me)
         && !sim::targets::near_teacher(w, me))
     .then(|| {
@@ -770,16 +771,18 @@ mod tests {
     }
 
     #[test]
-    fn a_recruit_is_not_offered_a_lesson_or_sent_to_the_teacher() {
+    fn a_recruit_is_offered_first_cuts_and_sent_to_the_teacher() {
         let mut w = arrival(Hunt::HarrowLaid);
         w.players[0].class = Class::Recruit;
+        assert!(signals(&w, 0)[0].is_some(), "the yard's marker leads a Recruit");
         let t = sim::harrow::TEACHER;
         w.players[0].pos = sim::V3::new(sim::arena::cm(t.x), sim::Fx::ZERO, sim::arena::cm(t.z))
             .sub(w.map_origin());
         assert!(sim::targets::near_teacher(&w, 0));
-        assert_eq!(prompt(&w, 0), None);
+        assert_eq!(prompt(&w, 0), Some("X  Train with the captain"));
+        assert!(signals(&w, 0)[0].is_none(), "gone at the captain");
         stand(&mut w, sim::harrow::ROAD);
-        assert!(signals(&w, 0)[0].is_none(), "no blue marker to no lesson");
+        assert!(signals(&w, 0)[0].is_some(), "the marker stands until he is reached");
     }
 
     #[test]

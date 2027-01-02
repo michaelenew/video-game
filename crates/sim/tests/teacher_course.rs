@@ -126,7 +126,7 @@ fn teacher_starts_first_course_and_previous_returns_to_harrowgate() {
 }
 
 #[test]
-fn a_recruit_is_given_no_lesson_by_the_teacher() {
+fn the_teacher_starts_a_recruit_on_first_cuts_and_previous_returns_it_still_a_recruit() {
     let mut w = Start {
         classes: [Class::Champion; MAX_PLAYERS],
         hunt: None,
@@ -143,15 +143,42 @@ fn a_recruit_is_given_no_lesson_by_the_teacher() {
         Input::default().travelling(Travel::NOVICE),
         Input::default(),
     ]);
+    // The wreck's spear, as the Recruit reaches the camp.
+    w.players[0].kit.take(Piece::Weapon(Weapon::Spear)).unwrap();
     w.advance([
         Input::default().travelling(Travel::arena(ArenaId::YARD)),
         Input::default(),
     ]);
     assert_eq!(w.players[0].class, Class::Recruit);
-    w.players[0].pos = at_teacher(&w);
+    assert!(
+        sim::targets::has_lesson(&w, 0),
+        "the teacher has the Recruit's"
+    );
+    let kit = w.players[0].kit;
+
+    // Away from the teacher's mark, X does nothing.
     w.advance([Input::default().travelling(Travel::course(CourseWord::Next))]);
     assert!(w.standing_course().is_none());
-    assert!(w.bred.on, "the hunt goes on");
+
+    w.players[0].pos = at_teacher(&w);
+    w.advance([Input::default().travelling(Travel::course(CourseWord::Next))]);
+    let now = w
+        .standing_course()
+        .expect("X at the teacher starts a course");
+    assert_eq!(now.course.slug, "first_cuts");
+    assert_eq!(now.course.class, Class::Recruit);
+    assert_eq!(w.players[0].class, Class::Recruit, "still a Recruit");
+    assert_eq!(w.players[0].kit, kit, "the spear is kept");
+    assert!(!w.bred.on, "the first hunt pauses during a lesson");
+    assert_eq!(sim::targets::steps_to_camp(&w), Some(1));
+
+    // Shift+X, from the first course, goes home.
+    w.advance([Input::default().travelling(Travel::course(CourseWord::Previous))]);
+    assert!(w.standing_course().is_none());
+    assert_eq!(w.players[0].class, Class::Recruit);
+    assert_eq!(w.players[0].kit, kit);
+    assert!(w.bred.on, "the first hunt resumes in the camp");
+    assert!(w.harrow_hunt_laid());
 }
 
 #[test]
