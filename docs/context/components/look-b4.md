@@ -1,0 +1,113 @@
+# Look components: the Bevy program and the presentation logic (slice 2B, part 4)
+
+Format and rules: [README](README.md). The drawn side decides nothing; each piece draws the simulation's own numbers.
+
+### class-motion-poses
+- is: the body's own motion on top of a clip: the grounded dodge roll each class does, lean into starts stops and turns, hands on the edge when hanging, and the free swim and the wade with the change between them
+- aka: dodge.rs, lean.rs, ledge.rs, swim.rs, wade.rs, hang_on, head-up crawl, treading water
+- kind: look
+- state: BUILT (last touched 2026-12-31)
+- lives: `crates/view/src/dodge.rs`; `crates/view/src/lean.rs`; `crates/view/src/ledge.rs`; `crates/view/src/swim.rs`; `crates/view/src/wade.rs`
+- needs: defence-guard-dodge, skeleton-and-ik
+- used by: class-models-drawn
+- try: `cargo test -p view`
+
+### wader-poses
+- is: how a Lakestilt stands, steps, drinks, notices and bolts, posed from nothing but the herd's snapshot; the Brackenmaw's simulation pose is in the same family
+- aka: view::waders, view::brackenmaw, wader_poses, brackenmaw_poses
+- kind: look
+- state: BUILT (last touched 2026-12-31)
+- lives: `crates/view/src/waders.rs`; `crates/view/src/brackenmaw.rs`
+- needs: lakestilts, brackenmaw, skeleton-and-ik
+- used by: lakestilts, brackenmaw
+- try: `cargo run -p view --example wader_poses`, `--example brackenmaw_poses`
+
+### camera-rig
+- is: the third-person follow camera (`CameraRig`: update, update_around, shift; zones, collision bubble, eye held under a cave vault) and the camera check that walks a route with the fight's own camera and says where it misbehaves
+- aka: view::camera, CameraRig, camcheck, unobstructed_fraction, inside_geometry, eye_under
+- kind: look
+- state: BUILT (last touched 2027-01-02 for camera; camcheck 2026-12-31); squeezes in across the broken-ground slot is OWED (engine/camera.md)
+- lives: `crates/view/src/camera.rs`; `crates/view/src/camcheck.rs`; [camera history](../engine/camera.md)
+- needs: aiming, terrain-queries, world-shift-rule
+- used by: see-through-window, morph-meal-seen, place-standards-rule
+- try: `cargo run -p view --example camcheck`
+
+### fight-hud
+- is: what is on the screen in a fight: health, rounds, action frame readout, class meters (Champion momentum and tempo), online and hill text, seat rows, the tiles of buttons bottom centre, and the engine-free decisions of what the tiles and the hint line say (`view::hud`)
+- aka: hud.rs, tiles.rs, view::hud, button tiles, hint line, meters, vitals
+- kind: look
+- state: BUILT (last touched 2026-12-31); see health-bars for creature bars and numbers
+- lives: `crates/game/src/hud.rs`; `crates/game/src/tiles.rs`; `crates/view/src/hud.rs`; [screen code map](../code/game/screen.md)
+- needs: move-tables, world-snapshot, reading-face
+- used by: first-hunt, class-courses
+- try: any fight
+
+### crosshair-drawn
+- is: the crosshair, fixed at the screen centre while the camera moves (the frame of reference the whole aiming model stands on)
+- aka: crosshair.rs, reticle
+- kind: look
+- state: BUILT (last touched 2026-12-31)
+- lives: `crates/game/src/crosshair.rs`
+- needs: aiming
+- used by: first-hunt
+- try: any fight
+
+### reading-face
+- is: the typeface for words a person reads (Alegreya): what is said, the kit's line, the rock's offer, the place's name, the round's banner, with the sizes and colours
+- aka: typeface.rs, Alegreya, the reading face
+- kind: look
+- state: BUILT (last touched 2026-12-31)
+- lives: `crates/game/src/typeface.rs`; `crates/game/assets/fonts/`
+- needs: 
+- used by: fight-hud, voice-on-screen, front-door-screens
+- try: any screen with words
+
+### voice-on-screen
+- is: a voice shown as words over a black fade: the dying hunter's orders and the camp's at the top of the climb; hides the `Hushed` HUD
+- aka: voice.rs, the hunter's orders, Hushed, captions
+- kind: look
+- state: BUILT (last touched 2027-01-02)
+- lives: `crates/game/src/voice.rs`
+- needs: underfall-wake-ledge, reading-face
+- used by: intro-cutscene
+- try: `./scripts/cargo.sh run --release -p game -- --novice`
+
+### tutorial-panel
+- is: the class halls' screen: the room you are in, what it is for and a checklist of what to do in it
+- aka: tutorial.rs, tutorial halls, class halls checklist
+- kind: look
+- state: BUILT (last touched 2026-12-31)
+- lives: `crates/game/src/tutorial.rs`; [tutorials design](../../design/tutorials.md)
+- needs: tutorial-halls, reading-face
+- used by: 
+- try: the class halls from the front door (not verified)
+
+### course-hud-and-targets
+- is: the challenge courses on screen: the clock (high and large, top right), best time, the moves a part needs shown before they are needed, the bar over a timed target, the targets drawn from the course table, and the player's best times kept in a file
+- aka: course_hud, course_hint, course_signs, targets.rs, records.rs, best times
+- kind: look
+- state: BUILT (last touched 2026-12-31)
+- lives: `crates/game/src/course_hud.rs`; `crates/game/src/course_hint.rs`; `crates/game/src/course_signs.rs`; `crates/game/src/targets.rs`; `crates/game/src/records.rs`
+- needs: challenge-course-tables, reading-face, one-platform-rule
+- used by: class-courses, jump-courses
+- try: a class course from the front door
+
+### front-door-screens
+- is: the landing screen and the screens under it (Courses, Hunts, Versus, More, Settings, Friends, Travel, Paused) as a stack with Back going up one, plus the Esc menu of everything that is not the fight and the arena picker (which creature, in which arena, at which temper)
+- aka: front.rs, menu.rs, picker.rs, Screen, landing screen, Esc menu, arena picker, fast travel
+- kind: look
+- state: BUILT (last touched 2027-01-02 for front; menu and picker 2026-12-31). A choice is written as settings; nothing here builds a world
+- lives: `crates/game/src/front.rs`; `crates/game/src/menu.rs`; `crates/game/src/picker.rs`; [front door](../../world/front-door/README.md)
+- needs: reading-face, player-settings, trophies-and-cairns, online-play
+- used by: camp-before-the-hunt, class-courses, versus-stages
+- try: launch the game with no flag
+
+### trophies-and-cairns
+- is: which creatures this player has beaten (at which temper) and which cairns they have touched for fast travel, kept outside the fight in a file
+- aka: trophies.rs, cairns.rs, trophy list, fast travel cairns
+- kind: look
+- state: BUILT (last touched 2026-12-31)
+- lives: `crates/game/src/trophies.rs`; `crates/game/src/cairns.rs`; [world design](../../design/world.md)
+- needs: one-platform-rule
+- used by: front-door-screens
+- try: not verified
