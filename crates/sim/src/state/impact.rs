@@ -55,6 +55,64 @@ pub(super) fn compress(v: Fx, knee: Fx) -> Fx {
     }
 }
 
+/// **How hard a blow floors a body of `weight`**, in eighths of an octave over
+/// its threshold, or `None` below it: `impulse` (metres a second) held for
+/// `hitstun` frames against `ImpactThreshold` x `weight` held for half a
+/// second. One rule for a fighter (`Fall::from_hit`) and for a small bred
+/// animal (`thrown_strength`), so a tuning of the threshold moves both.
+fn strength_of(impulse: Fx, hitstun: u16, weight: Fx) -> Option<u8> {
+    let threshold = Fx::from_raw(oven::scalar(Scalar::ImpactThreshold))
+        .mul(weight)
+        .max(Fx::ONE);
+    // Compare speed x ticks in one division. Rounding the frame share
+    // first makes an exact threshold depend on how it was factored.
+    let delivered = u64::from(impulse.raw() as u32) * u64::from(hitstun);
+    let required = u64::from(threshold.raw() as u32) * u64::from(crate::TICK_HZ / 2);
+    if delivered < required {
+        return None;
+    }
+    // Each doubling adds one octave. Interpolate within it so two
+    // neighbours do not jump a whole grade at a power of two.
+    let raw = ((delivered << crate::fixed::FRAC_BITS) / required).min(i32::MAX as u64) as u32;
+    let octave = raw.ilog2() - crate::fixed::FRAC_BITS;
+    let base = 1 << raw.ilog2();
+    let eighths = (u64::from(raw - base) * 8 / u64::from(base)) as u32;
+    Some((octave * 8 + eighths) as u8)
+}
+
+/// **A small bred animal's fall** (`breed::world::Pool::throw`): the strength a
+/// blow of `impulse` held `hitstun` frames has against a body of `weight`
+/// (its height over a fighter's), or `None` if it does not throw it.
+pub(crate) fn thrown_strength(impulse: Fx, hitstun: u16, weight: Fx) -> Option<u8> {
+    strength_of(impulse, hitstun, weight)
+}
+
+/// The velocity a thrown animal leaves at, flat and up: a fighter's launch.
+pub(crate) fn thrown_launch(strength: u8, shove: Fx, lift: Fx) -> (Fx, Fx) {
+    Fall {
+        phase: Phase::Air,
+        strength,
+        shift_held: false,
+        wary: false,
+    }
+    .launch(shove, lift)
+}
+
+/// How long a thrown animal lies (frames), and then takes to stand: the
+/// fighter's `land_impact` window and `ImpactRise`.
+pub(crate) fn thrown_lying(strength: u8) -> (u16, u16) {
+    let fall = Fall {
+        phase: Phase::Floor,
+        strength,
+        shift_held: false,
+        wary: false,
+    };
+    (
+        Fall::prone_window().saturating_add(fall.air_lock() / 2),
+        oven::scalar(Scalar::ImpactRise).max(1) as u16,
+    )
+}
+
 impl Fall {
     /// Off a fall, not yet back on their feet.
     pub(super) fn wary() -> Self {
@@ -94,25 +152,10 @@ impl Fall {
         }
         let impulse = hit.knockback.max(hit.launch).mul(armour);
         let weight = t::weight_of(p.class);
-        let threshold = Fx::from_raw(oven::scalar(Scalar::ImpactThreshold))
-            .mul(weight)
-            .max(Fx::ONE);
-        // Compare speed × ticks in one division. Rounding the frame share
-        // first makes an exact threshold depend on how it was factored.
-        let delivered = u64::from(impulse.raw() as u32) * u64::from(hit.hitstun);
-        let required = u64::from(threshold.raw() as u32) * u64::from(crate::TICK_HZ / 2);
-        if delivered < required {
-            return None;
-        }
-        // Each doubling adds one octave. Interpolate within it so two
-        // neighbours do not jump a whole grade at a power of two.
-        let raw = ((delivered << crate::fixed::FRAC_BITS) / required).min(i32::MAX as u64) as u32;
-        let octave = raw.ilog2() - crate::fixed::FRAC_BITS;
-        let base = 1 << raw.ilog2();
-        let eighths = (u64::from(raw - base) * 8 / u64::from(base)) as u32;
+        let strength = strength_of(impulse, hit.hitstun, weight)?;
         Some(Self {
             phase: Phase::Air,
-            strength: (octave * 8 + eighths) as u8,
+            strength,
             shift_held: true,
             wary: false,
         })

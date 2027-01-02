@@ -63,6 +63,77 @@ pub fn recoil(l: &sim::breed::world::Live, age: f32) -> f32 {
     }
 }
 
+/// **The recoil**: out in `OUT` frames and back over the rest of `ROCK`, about
+/// its feet; the least turn, radians, and what a blow of a third of its health
+/// or more adds. The clock is the blow's age in simulated frames (`Blow::ago`
+/// plus the picture's share of a frame), which the snapshot history gives, so
+/// a rollback cannot pop it.
+pub const OUT: f32 = 2.0;
+pub const ROCK: f32 = 14.0;
+pub const ROCKS: [f32; 2] = [0.09, 0.2];
+
+/// How far out the recoil is, 0 to 1, `ago` frames after the blow: fast out,
+/// slow back, and exactly zero from `ROCK` on.
+pub fn gone(ago: f32) -> f32 {
+    gone_over(ago, ROCK)
+}
+
+/// The same recoil over `long` frames instead of `ROCK`.
+pub fn gone_over(ago: f32, long: f32) -> f32 {
+    if ago < OUT {
+        (ago + 1.0) / (OUT + 1.0)
+    } else {
+        let back = (1.0 - (ago - OUT) / (long - OUT)).max(0.0);
+        back * back
+    }
+}
+
+/// **The first hunt's animal in its opening rocks harder** (2027-01-02: the
+/// film at play size could not show the ordinary recoil, which is about the
+/// blow's own line and so turns the animal away from a camera behind the
+/// striker, a few degrees of foreshortening). Here the turn is `OPEN_SCALE`
+/// times the ordinary, capped at `OPEN_TURN` radians (15 degrees), it lasts
+/// `OPEN_ROCK` frames, there is a sideways lean about the blow's own line as
+/// much again, and the shove is `OPEN_SHOVE` times the ordinary.
+pub const OPEN_SCALE: f32 = 2.0;
+pub const OPEN_TURN: f32 = 0.26;
+pub const OPEN_ROCK: f32 = 22.0;
+pub const OPEN_SHOVE: f32 = 3.0;
+
+/// The turn, radians, away along the blow, and the lean sideways, of the
+/// opening's rock for a blow of this weight `ago` frames on.
+pub fn opening_turn(heavy: f32, ago: f32) -> f32 {
+    if ago >= OPEN_ROCK {
+        return 0.0;
+    }
+    ((ROCKS[0] + ROCKS[1] * heavy) * OPEN_SCALE).min(OPEN_TURN) * gone_over(ago, OPEN_ROCK)
+}
+
+/// The turn, radians, of a blow of this weight (0.1 to 1) `ago` frames on.
+pub fn rock_angle(heavy: f32, ago: f32) -> f32 {
+    if ago >= ROCK {
+        return 0.0;
+    }
+    (ROCKS[0] + ROCKS[1] * heavy) * gone(ago)
+}
+
+/// **Does the first hunt's animal rock in its own opening?** Its recovery
+/// after a move, in which a blow is neither a flinch nor a fall: it pays the
+/// damage and, until now, showed nothing (`docs/context/creatures/first-hunt.md`).
+pub fn opens_to_rock(l: &sim::breed::world::Live) -> bool {
+    l.kind as usize == sim::breed::homes::FIRST_HUNT && sim::breed::world::open(l)
+}
+
+/// The whole body's turn, radians, for the first hunt's animal struck `ago`
+/// frames ago by a blow of weight `heavy`: zero anywhere but its opening, and
+/// zero for a blow that landed before the opening began (`recoil`).
+pub fn opening_rock(l: &sim::breed::world::Live, ago: f32, heavy: f32) -> f32 {
+    if !opens_to_rock(l) {
+        return 0.0;
+    }
+    rock_angle(heavy, ago) * recoil(l, ago)
+}
+
 /// Where the fighters' slots start, a seat each, after every creature's.
 pub const FIGHTERS_AT: usize = bars::SLOTS;
 /// A slot for every body that can be struck.

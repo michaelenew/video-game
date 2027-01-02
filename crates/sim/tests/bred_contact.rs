@@ -925,3 +925,54 @@ fn the_tail_sweeps_a_wedge_and_the_wedge_is_the_ground_it_reaches() {
     );
     assert!(inside_struck > 0);
 }
+
+/// **One rule for every floor mark** (the fights lead, 2027-01-02, the
+/// coordinator's ask): a mark is violet through the windup and red from the
+/// move's first live frame to its last, and red is exactly when the blow is
+/// out: the same for the charge's lane, the discs and the tail's wedge. Red
+/// means *the blow is live: anywhere in the mark you can be struck at any
+/// frame of it* -- the tail's fan goes red at frame 1769 and the blow reaches
+/// a fighter who stands at its end at 1781; a dodge begun inside it, or the
+/// step out, is what answers. It never shows before the live frames, and it
+/// is gone when they are.
+#[test]
+fn every_floor_mark_is_violet_until_the_blow_is_out_and_red_exactly_while_it_is() {
+    let (moves, n) = world::moves_of(FIRST_HUNT);
+    let floor = World::versus_in([Class::Champion], sim::arena::ArenaId::YARD).terrain();
+    let mut seen = 0;
+    for kind in [
+        MoveKind::Charge,
+        MoveKind::Stomp,
+        MoveKind::RearSlam,
+        MoveKind::TailSweep,
+        MoveKind::BackKick,
+    ] {
+        let (index, m) = moves[..n]
+            .iter()
+            .enumerate()
+            .find_map(|(i, m)| m.filter(|s| s.kind == kind).map(|s| (i, s)))
+            .unwrap();
+        let out = m.startup..m.startup + m.active;
+        for f in 1..m.startup + m.active + 4 {
+            let l = striking(FIRST_HUNT, index, f, m.reach);
+            let struck = world::blow_out(&l, f, V3::ZERO, &floor).count > 0;
+            assert!(
+                out.contains(&f) || !struck,
+                "{kind:?}: a blow is out at frame {f}, outside its live frames"
+            );
+            if let Some(cue) = world::stone_cue(&l, f, V3::ZERO, &floor) {
+                seen += 1;
+                assert_eq!(
+                    cue.live,
+                    out.contains(&f),
+                    "{kind:?}: at frame {f} of startup {} active {} the mark is {} but the blow is {}",
+                    m.startup,
+                    m.active,
+                    if cue.live { "red" } else { "violet" },
+                    if out.contains(&f) { "out" } else { "not out" }
+                );
+            }
+        }
+    }
+    assert!(seen > 0, "no mark was told at all");
+}

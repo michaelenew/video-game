@@ -525,12 +525,15 @@ impl Reader {
     ) {
         let (me_b, me_a) = (&before.players[0], &after.players[0]);
         let lost = (me_b.health - me_a.health).max(0);
-        let felled = me_a.health <= 0 || hunt::bred::stood_up(me_b, me_a);
+        // Made whole somewhere else by a road or a lesson is no fall.
+        let elsewhere = before.arena != after.arena
+            || before.standing_course().is_some() != after.standing_course().is_some();
+        let felled = me_a.health <= 0 || !elsewhere && hunt::bred::stood_up(me_b, me_a);
         // What the armour took, and only that: a coat lost with the fighter
         // at the gate took nothing.
         let back = match (me_b.kit.armour(), me_a.kit.armour()) {
             (Some(_), Some(_)) => (me_a.kit.turned() - me_b.kit.turned()).max(0),
-            (Some(_), None) if !felled => me_b.kit.left().1.unwrap_or(0),
+            (Some(_), None) if !felled => me_b.kit.armour_left().unwrap_or(0),
             _ => 0,
         };
         let thrown = self.falls.observe(before, inputs[0], after, felled);

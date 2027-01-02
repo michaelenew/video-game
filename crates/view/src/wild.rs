@@ -491,6 +491,11 @@ fn fall_of(tall: f32) -> f32 {
     (16.0 + 18.0 * tall.max(0.1).sqrt()) * 2.0 / 3.0
 }
 
+/// How far on to its side a body lies at most, radians (50 degrees, not 90).
+const LIES_AT: f32 = 0.87;
+/// The steps it is tried in, from `LIES_AT` down.
+const LIE_STEPS: usize = 13;
+
 /// How much of the way the trunk is gone, the head with it, by the end of the
 /// blow itself: the knees give at once, and then the weight goes.
 const BUCKLE: f32 = 0.24;
@@ -501,14 +506,22 @@ const BUCKLE: f32 = 0.24;
 /// where they would go under it, so that nothing holds the body up. A body
 /// too wide to go on to its side without rising lists as far as it can and
 /// lies on its belly. Nothing is squashed.
-fn lay_down(boxes: &mut [world::PartBox], t: f32, buckled: f32, floor: f32, along: P, side: f32) {
+fn lay_down(
+    boxes: &mut [world::PartBox],
+    t: f32,
+    buckled: f32,
+    floor: f32,
+    along: P,
+    side: f32,
+    rebound: bool,
+) {
     let n = boxes.len().min(MAX_PARTS);
     let (low, high) = span(boxes);
     let whole = fall_of(high - low);
     let x = t / whole;
     // Down faster and faster, but moving from the first frame.
     let mut down = BUCKLE * buckled + (1.0 - BUCKLE) * (0.35 * x + 0.65 * x * x).min(1.0);
-    if x > 1.0 {
+    if x > 1.0 && rebound {
         // A short bounce as it lands.
         let after = ((x - 1.0) * 3.0 * 1.2).max(0.0);
         let rebound = (after * std::f32::consts::PI).sin().abs() * (-2.5 * after).exp();
@@ -538,9 +551,16 @@ fn lay_down(boxes: &mut [world::PartBox], t: f32, buckled: f32, floor: f32, alon
         settle: 0.0,
     };
     // As far on to its side as it can go with no part of the trunk ending
-    // higher than it stood.
-    for step in (0..=18).rev() {
-        let angle = side * step as f32 * std::f32::consts::FRAC_PI_2 / 18.0;
+    // higher than it stood, and no further than `LIES_AT`: a body rolled the
+    // whole quarter turn shows the camera nothing but its edge (a thin
+    // sliver), so it lies tilted, flank and back both in view.
+    // A trunk too square to lie tilted without a corner rising goes the whole
+    // quarter turn, which is the same body on its side, and only then flat.
+    let tilts = (1..=LIE_STEPS)
+        .rev()
+        .map(|s| s as f32 * LIES_AT / LIE_STEPS as f32);
+    for angle in tilts.chain([std::f32::consts::FRAC_PI_2, 0.0]) {
+        let angle = side * angle;
         let mut bottom = f32::MAX;
         for b in boxes[..n].iter().filter(|b| trunk_box(b.name)) {
             let mut turned = *b;
@@ -764,6 +784,10 @@ pub fn slackness(s: world::Spent) -> (f32, f32) {
 /// is small or sinks to the bed if it is big. Nothing strikes a carcass, so
 /// the fall is the drawing's alone. A pure function of the record.
 pub fn fall(l: &world::Live, ground: &dyn Place, boxes: &mut [world::PartBox]) {
+    if let Some(phase) = l.tumble() {
+        thrown(l, phase, ground, boxes);
+        return;
+    }
     let Some(died) = l.died() else { return };
     if boxes.is_empty() {
         return;
@@ -782,7 +806,7 @@ pub fn fall(l: &world::Live, ground: &dyn Place, boxes: &mut [world::PartBox]) {
     let along = [face.cos(), 0.0, face.sin()];
     let side = if (way - face).sin() >= 0.0 { 1.0 } else { -1.0 };
     if let Some((surface, bed)) = water.filter(|&(s, _)| s > low + tall * 0.5) {
-        afloat(boxes, t, surface, bed.min(low), along, side);
+        afloat(boxes, t, surface, bed.min(low), along, side, false);
         return;
     }
     // Let go of a wall or a roof, it drops as it goes.
@@ -803,12 +827,140 @@ pub fn fall(l: &world::Live, ground: &dyn Place, boxes: &mut [world::PartBox]) {
         if aloft { floor } else { low },
         along,
         side,
+        true,
     );
+}
+
+/// Frames a thrown animal lies for: the fighter's prone window and half the
+/// air lock of the strength it was thrown with (`state::impact::thrown_lying`,
+/// which the view cannot call; `tests/thrown.rs` holds the two together).
+pub fn lying_frames(strength: u8) -> f32 {
+    use sim::oven::{self, Scalar};
+    let lock = (oven::scalar(Scalar::ImpactLock)
+        + i32::from(strength) * oven::scalar(Scalar::ImpactOctave) / 8)
+        .clamp(1, sim::TICK_HZ as i32);
+    (oven::scalar(Scalar::ImpactProne).max(1) + lock / 2) as f32
+}
+
+/// Frames a thrown animal takes to stand (`ImpactRise`).
+pub fn rising_frames() -> f32 {
+    use sim::oven::{self, Scalar};
+    oven::scalar(Scalar::ImpactRise).max(1) as f32
+}
+
+/// `v` turned about the unit `axis` by `angle` (Rodrigues).
+fn spun(v: P, axis: P, angle: f32) -> P {
+    let (s, c) = angle.sin_cos();
+    add(
+        add(times(v, c), times(cross(axis, v), s)),
+        times(axis, dot(axis, v) * (1.0 - c)),
+    )
+}
+
+/// **A small animal a blow has thrown** (`Live::tumble`), laid over the
+/// standing body the simulation gives: the fighter's fall, in three phases,
+/// and a pure function of the record, so a rollback cannot pop it. It is not
+/// the death pose: its eyes stay open, nothing fades or sinks, and it gets up.
+///
+/// - **Air**: the body pitches about its own across axis by its vertical
+///   speed (nose up rising, nose down falling) and turns over the more, the
+///   harder it was thrown, capped; the pitch is eased in over the body's own
+///   height off the floor, so it leaves the floor and lands level.
+/// - **Floor**: the death's lay-down, in the death's mass-scaled time, on to
+///   its side and lying there; afloat in water, on its side.
+/// - **Rise**: that lay-down run back over `ImpactRise`, to exactly standing.
+fn thrown(l: &world::Live, phase: world::Tumble, ground: &dyn Place, boxes: &mut [world::PartBox]) {
+    if boxes.is_empty() {
+        return;
+    }
+    let f = |x: Fx| x.raw() as f32 / 65536.0;
+    let (low, high) = span(boxes);
+    let tall = high - low;
+    let mass = f(world::genome_of(l.kind as usize).sliders.mass);
+    let per = 0.8 + 0.5 * mass;
+    let strength = l.tumble_strength();
+    let floor = f(ground.top(l.pos().x, l.pos().z, l.pos().y));
+    let face = f(l.facing()) * std::f32::consts::TAU;
+    let way = f(l.knocked()) * std::f32::consts::TAU;
+    let along = [face.cos(), 0.0, face.sin()];
+    let across = [-along[2], 0.0, along[0]];
+    let side = if (way - face).sin() >= 0.0 { 1.0 } else { -1.0 };
+    let water = ground
+        .water_column(l.pos())
+        .map(|(top, bed)| (f(top), f(bed)))
+        .filter(|&(s, _)| s > low + tall * 0.5);
+    let total_rise = rising_frames();
+    let total_lie = lying_frames(strength);
+    match phase {
+        world::Tumble::Air(frames) => {
+            let vy = (l.wall as i16) as f32 / 512.0;
+            // Level on the floor, whole by a little over its own height.
+            let off = (low - floor).max(0.0);
+            let ease = eased(off / (0.6 * tall + 0.2));
+            let hard = strength as f32 / 63.0;
+            let pitch = (vy * 0.14).clamp(-0.9, 0.9);
+            let over = (frames as f32 * (0.02 + 0.05 * hard)).min(0.3 + 0.9 * hard);
+            // Thrown along the way it faces, it dives; against it, it rears.
+            let with = if dot(along, [way.cos(), 0.0, way.sin()]) >= 0.0 {
+                -1.0
+            } else {
+                1.0
+            };
+            let angle = ease * (pitch + with * over * ease);
+            let mut on = [0.0f32; 3];
+            for b in boxes.iter() {
+                on = add(on, three(b.centre));
+            }
+            let on = times(on, 1.0 / boxes.len() as f32);
+            for b in boxes.iter_mut() {
+                b.centre = back(add(on, spun(sub(three(b.centre), on), across, angle)));
+                for a in b.axes.iter_mut() {
+                    *a = back(spun(three(*a), across, angle));
+                }
+            }
+            // Never into the floor.
+            let under = floor - span(boxes).0;
+            if under > 0.0 {
+                for b in boxes.iter_mut() {
+                    b.centre = back(add(three(b.centre), [0.0, under, 0.0]));
+                }
+            }
+        }
+        world::Tumble::Floor(left) => {
+            let since = (total_lie - left as f32).max(0.0);
+            let t = since / per;
+            if let Some((surface, bed)) = water {
+                afloat(boxes, t, surface, bed.min(low), along, side, true);
+            } else {
+                let buckled = eased(since / 8.0);
+                lay_down(boxes, t, buckled, low, along, side, true);
+            }
+        }
+        world::Tumble::Rise(left) => {
+            let s = (left as f32 / total_rise).clamp(0.0, 1.0);
+            if let Some((surface, bed)) = water {
+                let t = total_lie / per * s;
+                afloat(boxes, t, surface, bed.min(low), along, side, true);
+            } else {
+                // The lay-down run back, from where the floor left it.
+                let whole = fall_of(tall);
+                lay_down(boxes, 1.2 * whole * s, eased(s), low, along, side, false);
+            }
+        }
+    }
 }
 
 /// A swimmer's death: belly up, then up to the surface if it is small and
 /// down to the bed if it is big.
-fn afloat(boxes: &mut [world::PartBox], t: f32, surface: f32, bed: f32, along: P, side: f32) {
+fn afloat(
+    boxes: &mut [world::PartBox],
+    t: f32,
+    surface: f32,
+    bed: f32,
+    along: P,
+    side: f32,
+    thrown: bool,
+) {
     let (low, high) = span(boxes);
     let tall = high - low;
     let whole = fall_of(tall);
@@ -822,7 +974,8 @@ fn afloat(boxes: &mut [world::PartBox], t: f32, surface: f32, bed: f32, along: P
         on,
         along,
         across: [-along[2], 0.0, along[0]],
-        now: side * over * std::f32::consts::PI,
+        // Dead, it rolls belly up; thrown, only on to its side.
+        now: side * over * std::f32::consts::PI * if thrown { 0.5 } else { 1.0 },
         last: 0.0,
         down: 0.0,
         settle: 0.0,
@@ -835,7 +988,7 @@ fn afloat(boxes: &mut [world::PartBox], t: f32, surface: f32, bed: f32, along: P
     }
     let now = span(boxes);
     // A small one floats with its back out.
-    let to = if tall < 1.2 {
+    let to = if tall < 1.2 || thrown {
         surface - (now.1 - now.0) * 0.6
     } else {
         bed
@@ -929,7 +1082,15 @@ mod tests {
             for frame in 0..=60 {
                 let mut body = [base, sail];
                 let t = frame as f32;
-                lay_down(&mut body, t, eased(t / 8.0), 0.0, [1.0, 0.0, 0.0], side);
+                lay_down(
+                    &mut body,
+                    t,
+                    eased(t / 8.0),
+                    0.0,
+                    [1.0, 0.0, 0.0],
+                    side,
+                    true,
+                );
                 assert!(span(&body).0 >= -0.0001);
                 assert_eq!(body[0].centre.y, base.centre.y);
                 if frame == 60 {

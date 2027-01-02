@@ -10,12 +10,13 @@ Also `--start`, `--hands`, `--lure-log` (`src/main.rs`). The full command list i
 
 ## Playing through advancement
 
-In the Underfall, walk to a visible hunter's coordinates and `take` twice.
-The first press asks. The second records the class change and, only on
-acceptance, the next frame records the native Harrowgate travel word. Check the
-road arrival and the new class in [step_up.rs](../../../crates/play/tests/step_up.rs).
-A class change on the summit alone is an incomplete journey. After arrival,
-look for the teacher. The optional companion keeps its Story presentation.
+At the top of the Underfall, hear the relief captain out near him, then `take`:
+the Recruit goes to Harrowgate as a Recruit. After the hunt, `take` lifts the
+plate and `take` on a camp hunter's mark is the class and the notch in one.
+Tests: [step_up.rs](../../../crates/play/tests/step_up.rs) and
+[first_hunt_proof.rs](../../../crates/play/tests/first_hunt_proof.rs). The Recruit's
+placed starts are [listed here](../first-hour/evidence-order-dependencies.md#starts).
+With a class, look for the teacher. The optional companion keeps its Story presentation.
 
 ### Returning from practice
 

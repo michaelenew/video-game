@@ -82,7 +82,7 @@ The first quarry takes full damage during recovery from its own attacks.
 [The simulation](../../../crates/sim/src/breed/world.rs) gives damage,
 the breath out and [the lowered head and frill](../../../crates/sim/src/breed/world/contact.rs)
 one clock, `spent_cue`. The prose rig calls this “recovering … (open)”.
-Once its head comes back up the plates take 55% (`FirstGuardShare`).
+Once its head comes back up the plates take 55% (`FirstGuardShare`). A blow landing in that opening also rocks the whole body away and back for 14 frames (about 5 to 16 degrees, by the blow's weight; view only, 2027-01-02): the existing hit recoil (`view::hits::opening_rock`, `game::hitfx::Stricken::bred`), which used to be switched off for every creature mid-move. Clock: the blow's age from the hit history (`Blow::ago`), already snapshot-derived. Test `crates/view/tests/rock.rs`.
 From the first tell through the last active frame the animal braces.
 A blow then deals 30% (`FirstBraceShare`), at least one point for a
 positive hit. Marks already earned cash in at full value in every phase.

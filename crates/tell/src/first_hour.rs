@@ -1,8 +1,12 @@
-//! A live, staged walk from the summit choice to the first Harrowgate quarry.
+//! A live, staged walk from the summit's captain to the first Harrowgate quarry,
+//! as the Recruit, and the class the plate buys.
 //!
-//! The summit is deliberately staged at the hunter mark; this observer checks
-//! the real class-choice/travel transition, then drives the resulting world
-//! with ordinary movement inputs and reports observations from that world.
+//! The summit is deliberately staged at the captain's mark; this observer hears
+//! him out and sends the real leaving word (`wreck::Camp::leave`), then drives
+//! the resulting world with ordinary movement inputs and reports observations
+//! from that world. The hunt itself is not fought here (`tell journey` does): the
+//! last step is a second staged start, the Recruit on a camp hunter's mark with
+//! the plate (`harrow::start::recruit_with_plate_start`), and its one X.
 
 use std::fmt::Write;
 
@@ -14,6 +18,8 @@ use sim::math::{V3, atan2_turns};
 use sim::replay::Start;
 use sim::salvage::{Piece, Weapon};
 use sim::state::{MAX_PLAYERS, World};
+use sim::underfall::camp;
+use sim::wreck::Camp;
 
 fn ask(w: &mut World, travel: Travel) {
     w.advance([Input::default().travelling(travel), Input::default()]);
@@ -42,8 +48,7 @@ fn staged_summit() -> World {
         .take(Piece::Weapon(Weapon::Spear))
         .expect("staged spear");
     w.players[0].kit.take(Piece::Salve).expect("staged salve");
-    let mark = sim::underfall::camp::hunter(Class::ShadowReaver).expect("summit hunter");
-    let local = sim::underfall::camp::at(mark.mark.at).sub(w.map_origin());
+    let local = camp::at(camp::CAPTAIN.at).sub(w.map_origin());
     {
         let p = &mut w.players[0];
         p.pos = local.add(V3::new(sim::Fx::ZERO, sim::Fx::ZERO, sim::Fx::from_int(1)));
@@ -52,7 +57,6 @@ fn staged_summit() -> World {
     for _ in 0..30 {
         idle(&mut w);
     }
-    assert_eq!(w.at_hunter(0), Some(Class::ShadowReaver));
     w
 }
 
@@ -73,36 +77,47 @@ fn xyz(v: V3) -> String {
     )
 }
 
-/// Run the accepted summit choice, arrive with progression, then walk toward
-/// the live quarry until its opening warning has actually begun.
+/// Leave the summit as the Recruit, walk toward the live quarry until its
+/// opening warning has actually begun, then hand a staged plate to a hunter.
 pub fn run() -> Result<String, String> {
     let mut out = String::new();
     let mut w = staged_summit();
-    writeln!(out, "Staged start: already at the Shadow Reaver hunter on the Underfall summit; the climb and approach to camp are not part of this run.").unwrap();
+    writeln!(out, "Staged start: a Recruit with a spear and a salve, already before the relief captain on the Underfall summit; the climb and approach to camp are not part of this run.").unwrap();
 
     // Staged at the summit with an unformed companion already rescued.
     w.morphs[0] = sim::morph_seat::MorphSeat::unformed(0);
-    let before = w.clone();
-    let before_class = before.players[0].class;
-    ask(&mut w, Travel::step_up(Class::ShadowReaver));
-    let chosen_class = w.players[0].class;
-    let trip =
-        sim::underfall::camp::after_choice(&before, &w).ok_or("summit choice was not accepted")?;
-    if trip.destination() != Some(sim::input::Destination::Arena(ArenaId::YARD)) {
-        return Err("summit choice did not route to Harrowgate".into());
+    // Hear him out. The game asks the same rule for its prompt.
+    let mut talk = Camp::wake(&w);
+    talk.word();
+    let heard_from = w.frame;
+    let mut lines = 0;
+    while !talk.can_leave(&w) {
+        if w.frame - heard_from > camp::DONE + camp::BREATH + 60 {
+            return Err("the captain never let the Recruit go".into());
+        }
+        idle(&mut w);
+        lines += u32::from(talk.hear(&w).is_some());
     }
-    ask(&mut w, trip);
+    let prompt = talk.prompt(&w).ok_or("no prompt at the captain")?;
+    writeln!(
+        out,
+        "Observed summit: {lines} lines heard in {:.1} s, then the prompt \"{prompt}\".",
+        (w.frame - heard_from) as f32 / 60.0
+    )
+    .unwrap();
+    let kit = w.players[0].kit;
+    if !talk.leave(&w) {
+        return Err("the leaving word was refused".into());
+    }
+    ask(&mut w, talk.word());
     idle(&mut w);
     if w.arena != ArenaId::YARD || !w.harrow_hunt_laid() {
         return Err("Harrowgate arrival did not lay the first quarry".into());
     }
-    if w.players[0].class != Class::ShadowReaver
-        || w.players[0].kit != sim::salvage::Carry::GRADUATED
-        || !w.morphs[0].has
-    {
+    if w.players[0].class != Class::Recruit || w.players[0].kit != kit || !w.morphs[0].has {
         return Err(format!(
-            "progression check failed: before step-up {:?}, after choice {:?}, after arrival {:?}; kit {:?}, morph {}",
-            before_class, chosen_class, w.players[0].class, w.players[0].kit, w.morphs[0].has
+            "the Recruit did not come through: {:?}; kit {:?}, morph {}",
+            w.players[0].class, w.players[0].kit, w.morphs[0].has
         ));
     }
 
@@ -116,7 +131,7 @@ pub fn run() -> Result<String, String> {
     let approach = mark.add(V3::new(sim::Fx::ZERO, sim::Fx::ZERO, sim::Fx::from_int(14)));
     let start_gap = dist(map_pos(&w), approach);
     let awake_on_arrival = w.bred.slot_of(FIRST_HUNT).is_some();
-    writeln!(out, "Observed arrival: Harrowgate yard, Shadow Reaver with graduated kit and morph; the 14 m quarry approach point is {start_gap:.1} m away, and the quarry is {} on arrival.", if awake_on_arrival { "awake" } else { "not awake yet" }).unwrap();
+    writeln!(out, "Observed arrival: Harrowgate yard, still a Recruit, spear, salve and morph kept; the 14 m quarry approach point is {start_gap:.1} m away, and the quarry is {} on arrival.", if awake_on_arrival { "awake" } else { "not awake yet" }).unwrap();
     let mut nearest: Option<(f32, V3, V3)> = None;
     let mut final_state: Option<(u8, i16, V3)> = None;
     let mut contact = false;
@@ -224,7 +239,20 @@ pub fn run() -> Result<String, String> {
     }
     let lost = health_before - w.players[0].health;
     writeln!(out, "Verified quarry contact: within 18 m; the quarry entered its move state at frame {frame}, {gap:.1} m away (move slot {move_index}, warning phase {phase}). Player health change during the live approach: {}.", -lost).unwrap();
-    writeln!(out, "Result: the staged summit choice, Harrowgate arrival, live route, and quarry warning all completed.").unwrap();
+    let class = Class::ShadowReaver;
+    let mut w = sim::harrow::start::recruit_with_plate_start(class).world();
+    ask(&mut w, Travel::TAKE);
+    if w.became(0) != Some(class)
+        || w.bred.first_hunt != sim::breed::world::FirstHunt::HarrowNotched
+        || !w.players[0].kit.is_graduated()
+    {
+        return Err(format!(
+            "the plate did not buy the class: {:?}, {:?}",
+            w.players[0].class, w.bred.first_hunt
+        ));
+    }
+    writeln!(out, "Staged second start: the Recruit with the plate on the {}'s mark in camp. One X: I become the {}, and the notch is cut on the same frame.", class.name(), class.name()).unwrap();
+    writeln!(out, "Result: the leaving, Harrowgate arrival as a Recruit, live route, quarry warning and class all completed.").unwrap();
     Ok(out)
 }
 
@@ -235,6 +263,9 @@ mod tests {
         let text = super::run().expect("the staged summit route should reach the warning");
         assert!(text.contains("Staged start:"));
         assert!(text.contains("Observed arrival: Harrowgate yard"));
+        assert!(text.contains("still a Recruit"));
+        assert!(text.contains(sim::underfall::camp::LEAVE));
         assert!(text.contains("Verified quarry contact:"));
+        assert!(text.contains("I become the Shadow Reaver"));
     }
 }

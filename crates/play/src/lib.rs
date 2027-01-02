@@ -794,7 +794,7 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall: walk to the camp, `take` twice before a hunter\nstart underfall morph  = the Underfall with a morph at heel and parts in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = a Recruit at the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart harrowgate <class>  = arrive in camp after the first job\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_range <class>  = the Underfall, swimming in its lake, elsewhere\nstart underfall_deep <class>  = the Underfall, swimming further out in its lake\nstart underfall_climb <class>  = the Underfall, on dry land\nstart underfall_stones novice  = the Underfall, on a stone by the fall\nstart underfall_hill novice  = the Underfall, on a hillside\nstart underfall_root novice  = the Underfall, at the edge of its lake\nstart underfall_shore <class>  = the Underfall, on the open ground\nstart underfall_plain <class>  = the Underfall, on the open ground, elsewhere",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall: walk to the relief captain, hear him out, `take`\nstart underfall morph  = the Underfall with a morph at heel and parts in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = a Recruit at the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart harrowgate <class>  = arrive in camp with a class already taken\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_range <class>  = the Underfall, swimming in its lake, elsewhere\nstart underfall_deep <class>  = the Underfall, swimming further out in its lake\nstart underfall_climb <class>  = the Underfall, on dry land\nstart underfall_stones novice  = the Underfall, on a stone by the fall\nstart underfall_hill novice  = the Underfall, on a hillside\nstart underfall_root novice  = the Underfall, at the edge of its lake\nstart underfall_shore <class>  = the Underfall, on the open ground\nstart underfall_plain <class>  = the Underfall, on the open ground, elsewhere",
         );
         out
     }
@@ -864,6 +864,8 @@ impl Session {
         let recruit_word = |word: &str| {
             matches!(word, "novice" | "novice-c")
                 || (args.first() == Some(&"underfall") && matches!(word, "recruit" | "recruit-c"))
+                || (matches!(args.first(), Some(&("recruit_camp" | "recruit_hunt")))
+                    && word == "recruit")
         };
         let recruit = args.iter().any(|word| recruit_word(word));
         let morph_on = args.contains(&"morph") || args.contains(&"morph-y");
@@ -988,6 +990,38 @@ impl Session {
             };
             start = camp;
             "place harrowgate".to_string()
+        } else if matches!(scn, "recruit_camp" | "recruit_hunt" | "recruit_hunter") {
+            // The Recruit in Harrowgate as the summit leaves it, or on a camp
+            // hunter's mark with the plate (`sim::harrow::start`). The wreck
+            // loot is not in a start, so the hands are bare.
+            let hunter = scn == "recruit_hunter";
+            if top || morph_on || args.len() > 1 + usize::from(hunter) {
+                return err("usage", "a Recruit's camp start takes no more", usage);
+            }
+            class = Class::Recruit;
+            start = if hunter {
+                match class_at(1) {
+                    Ok(c) if args.len() == 2 && sim::harrow::camp::hunter_of(c).is_some() => {
+                        sim::harrow::start::recruit_with_plate_start(c)
+                    }
+                    Ok(_) => {
+                        return err(
+                            "no_class",
+                            "choose whose mark the Recruit stands on",
+                            "start recruit_hunter champion",
+                        );
+                    }
+                    Err(e) => return e,
+                }
+            } else {
+                sim::harrow::start::recruit_camp_start()
+            };
+            match scn {
+                "recruit_hunter" => "the Recruit at the hunter with the plate",
+                "recruit_hunt" => "the Recruit at the roadside hunter",
+                _ => "the Recruit in camp",
+            }
+            .to_string()
         } else if scn == "underfall_walk" {
             // The Underfall as a second visit: the same place and spawn, the
             // Brackenmaw's first take already over (`after_the_take`).
@@ -1082,7 +1116,11 @@ impl Session {
         if top && !start.arena.is_some_and(sim::underfall::is) {
             return err("usage", "only the Underfall has a `top` start", usage);
         }
-        start.classes = [class; MAX_PLAYERS];
+        let in_camp = start.scene.is_some();
+        let recruit = recruit || in_camp && class == Class::Recruit;
+        if !in_camp {
+            start.classes = [class; MAX_PLAYERS];
+        }
         // Match Story even in the frame before the Novice word lays the gear.
         if recruit && start.arena == Some(sim::arena::ArenaId::UNDERFALL) {
             start.classes[0] = Class::Recruit;
@@ -1090,7 +1128,7 @@ impl Session {
         let start = start.tidied();
         self.w = start.world();
         self.tape = Tape::begin(&self.w, BUILD);
-        if scn == "harrowgate" || scn == "harrowgate_hunt" {
+        if in_camp {
             // A Yard alone reopens a lesson. Keep the actual camp arrival
             // (class, companion and hunt) for both replay and region books.
             self.tape.start = start;
@@ -1106,7 +1144,7 @@ impl Session {
                 "`start underfall` is the place with the hunt under way",
             );
         }
-        if scn == "harrowgate_hunt" {
+        if matches!(scn, "harrowgate_hunt" | "recruit_hunt") {
             // A placed start: the camp's world untouched, the fighter beside
             // the roadside hunter (2 m east of the witness, so the marker
             // and the line are in range), facing west over the rise.
@@ -1164,9 +1202,16 @@ impl Session {
             self.stand_facing_in(ROOT_AT, 8.0, [-65536, 0]);
         }
         self.class = self.w.players[0].class;
-        self.camp = recruit.then(|| loot_c::Camp::wake(&self.w));
-        self.morph = (morph_on || scn == "harrowgate" || scn == "harrowgate_hunt").then(|| {
-            if scn == "harrowgate" || scn == "harrowgate_hunt" {
+        self.camp = recruit.then(|| {
+            let mut camp = loot_c::Camp::wake(&self.w);
+            if in_camp {
+                // Awake already, and the wreck is two days behind.
+                camp.word();
+            }
+            camp
+        });
+        self.morph = (morph_on || in_camp && self.w.morphs[0].has).then(|| {
+            if in_camp {
                 morph::Play::at_camp(&self.w)
             } else if recruit {
                 morph::Play::waiting(&self.w, true)
@@ -1206,6 +1251,12 @@ impl Session {
         // (`Look::default` in the game's main.rs turns to nothing -- not to the
         // creature, which may be behind a rock or off to a side).
         self.face_arrival();
+        if matches!(scn, "harrowgate_hunt" | "recruit_hunt") {
+            // West over the rise, as it was stood: `face_arrival` turns an
+            // arrival to the teacher, whose back this start is to.
+            self.aim = 0x8000;
+            self.want = (self.aim, 0);
+        }
         self.max_hp = self
             .w
             .monsters
@@ -1239,11 +1290,14 @@ impl Session {
                 format!("\n{}: \"{}\"", said.who, said.says)
             });
         let opening = format!(
-            "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.{}{}{}{scene}",
-            if recruit {
-                Class::Recruit.name()
+            "started {label}{} (frame 0). Time is stopped until step/raw/do/watch.{}{}{}{scene}",
+            if in_camp && recruit {
+                // The label says who it is.
+                String::new()
+            } else if recruit {
+                format!(" {}", Class::Recruit.name())
             } else {
-                class.name()
+                format!(" {}", class.name())
             },
             // Walkers took the blue figure in front of the camera for a pillar,
             // a creature, or whatever stood behind it (2026-12-23).
@@ -1519,7 +1573,8 @@ impl Session {
         let mut input = self.gov[0].step(&self.w.players[0], want);
         input.travel = if let Some(word) = word {
             word
-        } else if (want.travel == sim::input::Travel::TAKE && self.w.near_proof(0))
+        } else if (want.travel == sim::input::Travel::TAKE
+            && (self.w.near_proof(0) || self.w.at_camp_hunter(0).is_some()))
             || (want.travel == sim::input::Travel::BEFRIEND && self.w.can_befriend(0))
         {
             want.travel
@@ -1884,8 +1939,14 @@ impl Session {
 
     fn at_teacher(&self) -> bool {
         sim::targets::near_teacher(&self.w, 0)
+            && !self.is_recruit()
             && self.w.players[0].health > 0
             && self.w.standing_course().is_none()
+    }
+
+    /// The loose plate lies within reach.
+    fn at_plate(&self) -> bool {
+        self.w.harrow_plate().is_some() && self.w.near_proof(0)
     }
 
     fn in_yard(&self) -> bool {
@@ -2013,7 +2074,7 @@ impl Session {
             let (label, height) = match light {
                 ReturnLight::Plate => ("A loose plate", 1.35),
                 ReturnLight::Rise => ("The rise on the road back", 2.65),
-                ReturnLight::Hunter => ("Your hunter", 2.65),
+                ReturnLight::Hunter => ("The hunters in camp", 2.65),
             };
             let distance = at.sub(self.w.players[0].pos).flat_len().to_f32_for_render();
             let lift = height + 0.1 * (distance - 8.).clamp(0., 45.);
@@ -2030,12 +2091,8 @@ impl Session {
                 ));
             }
         }
-        if self.started && (self.chain.need_obs || asked) && self.w.near_proof(0) {
-            out.push(if self.w.harrow_plate().is_some() {
-                "A loose plate lies at your feet. Use `take`.".into()
-            } else {
-                "Your hunter holds out a hand. Use `take` to show the plate.".into()
-            });
+        if self.started && (self.chain.need_obs || asked) && self.at_plate() {
+            out.push("A loose plate lies at your feet. Use `take`.".into());
         }
         if pic {
             // Not the `eye` command's picture: a player's, with no name tags.
@@ -2175,7 +2232,8 @@ impl Session {
                     "It stays by the wagon.".into()
                 }
             }
-            "take" | "use" if args.is_empty() && self.w.near_proof(0) => {
+            "take" | "use" if self.at_the_offer(args) => self.take_class(args),
+            "take" | "use" if args.is_empty() && self.at_plate() => {
                 if let Err(e) = self.can_run() {
                     return e;
                 }
@@ -2186,12 +2244,8 @@ impl Session {
                 self.settle("time", 1, evs.first(), None);
                 match self.w.bred.first_hunt {
                     sim::breed::world::FirstHunt::HarrowPlate => {
-                        "You lift the quarry plate. Take it to your hunter by the road.".into()
+                        "You lift the quarry plate. Take it to one of the hunters in camp.".into()
                     }
-                    sim::breed::world::FirstHunt::HarrowNotched => format!(
-                        "Your hunter cuts a notch in your token. “{}”",
-                        sim::harrow::proof::RELEASE
-                    ),
                     _ => "The plate stays where it is.".into(),
                 }
             }
@@ -2226,7 +2280,7 @@ impl Session {
                 self.settle("time", 1, events.first(), None);
                 self.timed(1, &events)
             }
-            "take" if self.at_the_offer(args) => self.take_class(args),
+            "take" | "use" if self.may_leave(args) => self.leave_summit(),
             "take" if self.camp.is_none() && self.morph.is_some() => self.morph_take(args),
             "take" if self.morph.is_some() => self.take_any(args),
             "take" => self.camp_take(args),
