@@ -8,6 +8,5 @@ Entries of kind `creature` that a design document describes and no other entry h
 - kind: creature
 - state: PROPOSED (page: "final page, body and life only", names placeholders; no species folder; the only trace in code is a comment in `underfall/layout.rs` about its head height)
 - lives: [strider page](../../world/creatures/strider.md); [decision 0107](../../world/decisions/0107_the_strider.md); `crates/sim/src/underfall/layout.rs`
-- needs: drifts (conceptual: designed as a function of the frame number like a drift, not built as one)
-- used by: (nothing)
+- needs: drifts (design: the strider is to be a function of the frame number, moving ground like a drift; docs/world/decisions/0107_the_strider.md)
 - try: (nothing yet)
