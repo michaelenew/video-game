@@ -6257,6 +6257,12 @@ pub fn bred_knock() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredKnock))
 }
 
+/// How much of a running creature's throw goes along its run, rather than
+/// aside out of its lane (`1` is all of it).
+pub fn bred_lane_forward() -> Fx {
+    Fx::ratio(oven::scalar(Scalar::BredLaneForward).clamp(0, 100), 100)
+}
+
 /// Frames a flinch holds a bred creature, at least.
 pub fn bred_flinch_base() -> i32 {
     oven::scalar(Scalar::BredFlinchBase).max(0)

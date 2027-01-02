@@ -21,7 +21,7 @@
 //! the animal to the fighter for a stomp or a slam.
 //!
 //! Usage: first_hunt_throw [--step-m 1.0] [--angles 8]
-use hunt::bred::harrowgate;
+use hunt::bred::harrow_world;
 use sim::{
     Fx, Input, V3, World,
     beast::MAX_PARTS,
@@ -90,9 +90,13 @@ struct Throw {
     doing: (u8, i16),
     /// Damaging moves whose reach is at least `edge_end`.
     in_reach: u32,
+    /// Distance to the body edge on the frame the animal's recovery starts
+    /// (the blow's active frames are over), if that is after contact and the
+    /// fighter is still there; and whether a damaging move reaches it.
+    edge_rec: Option<(f32, bool)>,
 }
 
-fn med(v: &mut Vec<f32>) -> (f32, f32, f32) {
+fn med(v: &mut [f32]) -> (f32, f32, f32) {
     v.sort_by(|a, b| a.partial_cmp(b).unwrap());
     (v[0], v[v.len() / 2], v[v.len() - 1])
 }
@@ -101,10 +105,19 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let mut step = 1.0_f32;
     let mut angles = 8;
+    let mut class = sim::Class::Champion;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--step-m" => step = args.next().unwrap().parse().unwrap(),
             "--angles" => angles = args.next().unwrap().parse().unwrap(),
+            "--class" => {
+                let name = args.next().unwrap().to_lowercase();
+                class = sim::class::KITTED
+                    .iter()
+                    .copied()
+                    .find(|c| format!("{c:?}").to_lowercase() == name)
+                    .expect("a class");
+            }
             _ => {}
         }
     }
@@ -114,9 +127,8 @@ fn main() {
         .enumerate()
         .filter_map(|(i, m)| m.as_ref().filter(|m| m.damage > 0).map(|m| (i, f(m.reach))))
         .collect();
-    let class = sim::Class::Champion;
-    let start = harrowgate(class).expect("camp arrival");
-    let mut base = start.world();
+    println!("defender: {class:?}");
+    let mut base = harrow_world(class).expect("camp arrival");
     for goal in [base.harrow_witness(), base.harrow_saddle()] {
         for _ in 0..2400 {
             let to = goal.sub(base.players[0].pos);
@@ -129,6 +141,12 @@ fn main() {
     }
     let slot = base.bred.slot_of(FIRST_HUNT).expect("quarry awake");
     let full = base.players[0].health;
+    println!(
+        "player class {:?} health {} weight {:?}",
+        base.players[0].class,
+        base.players[0].health,
+        sim::tuning::weight_of(base.players[0].class)
+    );
     println!("reaches of the damaging moves: {reaches:?}");
     for (mi, spec) in moves.iter().enumerate() {
         let Some(spec) = spec else { continue };
@@ -209,11 +227,17 @@ fn main() {
                     };
                     let (mut t, mut landed) = (0u32, None);
                     let mut row = None;
+                    let mut rec = None;
+                    let opens = spec.startup + spec.active;
                     for _ in 0..400 {
                         run(&mut w, Input::looking_at(0, aim, 0));
                         t += 1;
                         let p = &w.players[0];
                         let l = w.bred.live[slot];
+                        if rec.is_none() && l.act == 3 && i32::from(l.act_a) >= opens {
+                            let e = edge(&w, &l, p.pos);
+                            rec = Some((e, reaches.iter().any(|r| r.1 >= e)));
+                        }
                         if landed.is_none() && p.grounded {
                             let (dx, dz) = (f(p.pos.x) - f(contact.x), f(p.pos.z) - f(contact.z));
                             landed = Some((
@@ -236,6 +260,7 @@ fn main() {
                                     busy: l.act == 3,
                                     doing: (l.index, l.act_a),
                                     in_reach: reaches.iter().filter(|r| r.1 >= e).count() as u32,
+                                    edge_rec: rec,
                                 });
                             }
                             break;
@@ -247,7 +272,7 @@ fn main() {
             }
         }
         println!(
-            "MOVE {mi} {:?}: {hits} hits from the grid, {floored} floor the Champion, {} played out",
+            "MOVE {mi} {:?}: {hits} hits from the grid, {floored} floor the defender, {} played out",
             spec.kind,
             rows.len()
         );
@@ -264,6 +289,10 @@ fn main() {
         );
         pr("across the blow m", rows.iter().map(|r| r.across).collect());
         pr(
+            "|across| the blow m",
+            rows.iter().map(|r| r.across.abs()).collect(),
+        );
+        pr(
             "landing to body edge m",
             rows.iter().map(|r| r.edge_land).collect(),
         );
@@ -279,6 +308,17 @@ fn main() {
             "frames contact to fall's end",
             rows.iter().map(|r| r.t_end as f32).collect(),
         );
+        let recs: Vec<(f32, bool)> = rows.iter().filter_map(|r| r.edge_rec).collect();
+        if !recs.is_empty() {
+            let mut e: Vec<f32> = recs.iter().map(|r| r.0).collect();
+            let (lo, m, hi) = med(&mut e);
+            println!(
+                "  at the animal's recovery start ({} of {} rows): body edge min {lo:.1} median {m:.1} max {hi:.1}; in some move's reach {:.0}%",
+                recs.len(),
+                rows.len(),
+                100.0 * recs.iter().filter(|r| r.1).count() as f32 / recs.len() as f32
+            );
+        }
         let n = rows.len() as f32;
         let pc = |k: usize| 100.0 * k as f32 / n;
         println!(
