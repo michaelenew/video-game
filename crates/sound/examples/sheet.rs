@@ -17,8 +17,8 @@
 
 use look::sheet::{text, write};
 use sound::patch::{
-    Crackle, FIGHTER, Growl, Gust, Hauls, Material, Patch, Plough, Ring, Roar, Rumble, Scrape,
-    Splash, SplashKind, Step, Strain, Strike, Tumble, Wet, Whoosh,
+    Ascend, Crackle, FIGHTER, Growl, Gust, Hauls, Material, Patch, Plough, Ring, Roar, Rumble,
+    Scrape, Splash, SplashKind, Step, Strain, Strike, Tumble, Wet, Whoosh,
 };
 use sound::{spectrum, wav};
 
@@ -285,6 +285,10 @@ fn rows() -> Vec<(&'static str, Vec<Patch>)> {
                     weight: 0.7,
                 }),
             ],
+        ),
+        (
+            "a class taken (the advancement chime, once for every class)",
+            vec![Patch::Ascend(Ascend)],
         ),
         (
             "the quarry's tail: warnings (roll, slam, sweep); crossing, landing, tearing loose",

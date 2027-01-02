@@ -299,6 +299,16 @@ pub struct Ring {
     pub pitch: f32,
 }
 
+/// **A class taken** (`sim::World::became`, the owner 2027-01-02: "some kind
+/// of flash thing a bit like MS level up"): a soft low thump, then a rising
+/// run of bright bell notes that settles into a shimmer, about 1.2 s. The
+/// same for every class, and used for nothing else.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ascend;
+
+/// How long the advancement chime sounds, seconds (its tail is on top).
+pub const ASCEND_SECONDS: f32 = 1.2;
+
 /// Stone coming out of the ground.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rumble {
@@ -434,6 +444,7 @@ pub enum Patch {
     Growl(Growl),
     Ring(Ring),
     Rumble(Rumble),
+    Ascend(Ascend),
     Crackle(Crackle),
     Wet(Wet),
     Gust(Gust),
@@ -481,6 +492,7 @@ impl Patch {
             Patch::Growl(g) => growl(g),
             Patch::Ring(r) => ring(r),
             Patch::Rumble(r) => rumble(r),
+            Patch::Ascend(_) => ascend(),
             Patch::Crackle(c) => crackle(c),
             Patch::Wet(w) => wet(w),
             Patch::Gust(g) => gust(g),
@@ -514,6 +526,7 @@ impl Patch {
             Patch::Growl(g) => format!("growl {}f {:.1}m", g.frames, g.size),
             Patch::Ring(r) => format!("ring {:.0}Hz", r.pitch),
             Patch::Rumble(r) => format!("rumble {}f {:.1}m", r.frames, r.size),
+            Patch::Ascend(_) => "ascend".to_string(),
             Patch::Crackle(c) => format!("crackle {:.1}s", c.seconds),
             Patch::Wet(w) => format!("wet w{:.1}", w.weight),
             Patch::Splash(s) => format!("{:?} {:.0}m down", s.kind, s.depth).to_lowercase(),
@@ -795,6 +808,61 @@ fn ring(r: &Ring) -> Vec<f32> {
             + click.tick(x) * 2.0;
     }
     synth::finish(&mut out, 0.8);
+    out
+}
+
+/// The advancement chime: a thump under a rising run of bells (a major
+/// pentatonic, each a little after the last) and a shimmer that holds the top
+/// of it and thins away.
+fn ascend() -> Vec<f32> {
+    let n = samples(ASCEND_SECONDS + 0.35);
+    let mut out = vec![0.0f32; n];
+    let mut thump = Sine::default();
+    let mut air = Noise::new(0x5EED_00A5);
+    let mut hiss = HighPass::new(5000.0);
+    // C5 E5 G5 C6 E6 G6, from a hair's breadth after the thump.
+    let notes = [523.25f32, 659.25, 783.99, 1046.5, 1318.5, 1568.0];
+    let step = 0.085;
+    let mut bells: Vec<[Sine; 3]> = notes.iter().map(|_| [Sine::default(); 3]).collect();
+    let mut shimmer = [Sine::default(); 4];
+    let shimmer_at = [2093.0f32, 2637.0, 3136.0, 4186.0];
+    let mut wobble = Sine::default();
+    for (i, out) in out.iter_mut().enumerate() {
+        let t = i as f32 / synth::RATE as f32;
+        // The thump: a soft low sine falling a little, gone in a quarter second.
+        let drop = glide(t, 0.2, 70.0, 42.0);
+        let mut y = thump.tick(drop) * decay(t, 0.09) * rise(t, 0.004).max(0.0).sqrt() * 1.1;
+        // The run of bells.
+        for (k, (f, b)) in notes.iter().zip(bells.iter_mut()).enumerate() {
+            let at = 0.05 + k as f32 * step;
+            if t < at {
+                b.iter_mut().for_each(|s| {
+                    s.tick(0.0);
+                });
+                continue;
+            }
+            let u = t - at;
+            let soft = 1.0 - decay(u, 0.004);
+            y += (b[0].tick(*f) * 0.55 + b[1].tick(*f * 2.0) * 0.18 + b[2].tick(*f * 2.76) * 0.08)
+                * decay(u, 0.42)
+                * soft
+                * (0.6 + 0.08 * k as f32);
+        }
+        // The shimmer: four high partials breathing against one another,
+        // swelling as the run tops out and thinning to nothing at 1.2 s.
+        let w = 0.75 + 0.25 * wobble.tick(7.0);
+        let swell = rise(t - 0.3, 0.3) * lerp(t, ASCEND_SECONDS, 1.0, 0.0).powi(2);
+        let mut sh = 0.0;
+        for (s, f) in shimmer.iter_mut().zip(shimmer_at) {
+            sh += s.tick(f * (1.0 + 0.002 * w));
+        }
+        y += sh * 0.09 * w * swell;
+        // A breath of air on the top, with the swell.
+        y += hiss.tick(air.sample()) * 0.06 * swell;
+        // Everything let go of by the end, so no bell is cut off.
+        *out = y * lerp(t - 1.0, 0.5, 1.0, 0.0);
+    }
+    synth::finish(&mut out, 0.7);
     out
 }
 
@@ -1574,6 +1642,7 @@ mod tests {
                 frames: 12,
                 size: 2.0,
             }),
+            Patch::Ascend(Ascend),
             Patch::Crackle(Crackle { seconds: 0.4 }),
             Patch::Wet(Wet { weight: 0.5 }),
             Patch::Gust(Gust {
@@ -1599,6 +1668,19 @@ mod tests {
             assert!(v.iter().all(|s| s.is_finite()), "{}", p.name());
             assert!(peak(&v) > 0.1, "{} is silent", p.name());
         }
+    }
+
+    #[test]
+    fn the_advancement_chime_is_about_a_second_and_a_half_bright_and_gone_at_the_end() {
+        let v = ascend();
+        let seconds = v.len() as f32 / synth::RATE as f32;
+        assert!((1.4..1.7).contains(&seconds), "{seconds}");
+        assert!(v.iter().all(|s| s.is_finite()));
+        assert!((0.6..=0.71).contains(&peak(&v)), "{}", peak(&v));
+        // It has gone by the end, and its top is bright.
+        let n = samples(0.1);
+        assert!(peak(&v[v.len() - n..]) < 0.02);
+        assert!(centroid(&v) > 400.0, "{}", centroid(&v));
     }
 
     #[test]
