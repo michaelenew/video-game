@@ -1,0 +1,64 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Ran `help`, then `start underfall novice` (the slot only accepted that form). I woke among wreck boards. A long-coated man lay hurt beside me, and Maren said "Recruit! Arm yourself." A brackenmaw was 90 m away and a lakestilt herd was further off.
+   frame 0-60: `take` said nothing was in reach. `obs` showed no loot line until time had passed. After `step 1s` it listed the wreck 17 m away.
+   frame 324-392: Walked to the wagon with `go`. It listed a boiled jerkin, a maul, a spear and a mail coat. The `take` command only reports "on the next frame", so I had to `step` before `gear` showed the item. I took the jerkin and then the spear.
+   frame 466-471: Took the mail coat, which set the jerkin down. I found no salves; the display stayed at salves 0/2.
+   frame 724-948: `go waterfall` stopped twice on "unseen" (ground I had not looked at). I used `look round` and it carried on. It also led me back toward the wagon for a while.
+   frame 1307-1352: Saw the brackenmaw dragging a kill about 40 m away, and a dead lakestilt. I watched the herd bolt. It did not attack me.
+   frame 1620-2041: Met a small crawler (b2, 41 hp) and killed it with the spear in 5 hits. The spear went to 40 blows left.
+   frame 2076-7262: Set `wake new=off` and walked 5186 frames to the waterfall base. Many creatures passed on the way and none attacked.
+   frame 7911-8093: `climb waterfall` stopped at the first stone ("steps end here", water around). `go waterfall swim` ran me off the edge of a slab into water. I got out by hopping onto the glowing slab (hop at frame 8388).
+   frame 8388-13458: Found that the glowing slabs are lifts. I rode six of them, about 190 m up in total. Each time I stepped until "the ground under you has stopped", then used `climb`, or hopped or walked to the next slab. Hop 2, 3 and 4 were at frames 11130, 11370 and 11645. The top was reached at frame 13458.
+   frame 13458-13716: At the top I found Shadow Reaver, Elementalist, Blood mage, Dual mage, Champion and Relief captain. Their lines were at frames 13849, 13806 and 14316.
+   frame 14316-14830: `fight` against a 59 hp crawler (b15) did nothing for about 1000 frames. It sat at 0.4 m and the bot reported "stuck: no damage". I dodged away and left it.
+   frame 15121-15183: Walked to the Champion. `take` asked me to confirm, and a second `take` made me the Champion. The Novice's gear was left behind and I was moved to a training camp at (-62, 24).
+   frame 15610-18234: Ran the training teacher's sword course. The targets are floating boxes. The bot's `fight` hit ground targets but often stood below the high ones, so I used `raw jump+lmb` for those. Course complete at frame 18234.
+   frame 18235-18960: The hammer course needs `mmb`, and the bot uses `lmb`. I got lost on it, then used `take previous` to return to camp.
+   frame 20475-25534: Wandered the camp and the green slopes. I got wedged in a gully near (107, -53), then tried `rmb` (spear), crouch and dodge there.
+   frame 26270-28279: Fought four-legged creatures west of camp. Killed b68, which had 86 hp, in 6 blows. Then fought b65, which had 379 hp, for about 1800 frames using dodges. I took hits of -158, -147, -147 and -158, and won at hp 243/1000.
+   frame 28280: `take` picked up a "quarry plate" and told me to take it to my hunter by the road. I never found where to hand it in. I tried `use` at camp and walked around (frames 29786-36649).
+   frame 36649: Session time 10:10. I had sent well over 100 commands. I stopped.
+
+2. The moments
+   Arrival: (frame 0) I expected a quiet start. Instead there was a wrecked wagon, a wounded NPC and a huge waterfall far ahead. The brackenmaw at 90 m was listed at once, which made me nervous, but it never came for me.
+   First sight: (frame 0) A blue glowing crystal and the waterfall stood in the distance. The ground ended in a drop 4 m to my right. The view text said the grey mass was 255 m tall or more.
+   First fight: (frame 1906-2041) I expected a tiny crawler to be trivial. It wound up a "drop" attack at 1 m (45 frames of warning). I killed it with the spear in 5 hits and took no damage.
+   First death: did not die. My lowest health was 243/1000 at frame 27901, against b65.
+
+3. Where I was lost, bored or stuck
+   frame 0-60: `take` said "nothing within reach". Loot only appeared in `obs` after time had passed, and I was unsure what to do.
+   frame 724: `go waterfall` sent me back past the wagon, and then "unseen: look round first".
+   frame 7911-8388: `climb` stopped with "steps end here". I tried swimming, and ended up in the water. Working out that the glowing slab was a lift took several tries.
+   frame 9411-10211: I waited about 1200 frames on lifts, with only the time cap and no feedback about when they would stop.
+   frame 14316-14830: The crawler b15 would not take damage and `fight` reported "stuck". I did not understand why.
+   frame 16211-18234: Targets on the training course are high up. The bot `fight` cycled for 8-10 s at a time without hitting them. I fixed it with jump+lmb.
+   frame 18235-18958: On the hammer course the bot kept swinging the sword while the targets wanted the middle button. I gave up and went back to camp.
+   frame 28280-36649: I had the plate and no idea where the hunter by the road was. I walked east, west and back for about 8000 frames without finding them. The `go` command also refused several places ("not on your screen", "a face 25 m high").
+
+3b. Where I was when I stopped, and why
+   frame 36649: walking up a green slope east of camp, at about (85, -12), hp 243/1000. Stopped because I had passed the 10 minute and 100 command minimums and nothing was pulling me on. It was "nothing left I wanted to do" in the sense of having nothing concrete to aim at. It was not death and not the game ending.
+   I still wanted to find the hunter by the road and hand in the plate. I also wanted to finish the hammer course and try the spear course. What stopped me was that I could not find the hunter or the road, and I had no marker to follow.
+
+4. I wish I could ...
+   - See the loot list as soon as the game starts, without stepping time first (frame 0, trying to `take`).
+   - Have `take` confirm the pickup in the same reply (frame 362: "step one frame, then gear").
+   - Have `climb` tell me about rising slabs, or mark them as lifts (frame 7911).
+   - Know how long a lift would ride and when it would stop (frame 9411).
+   - Have `fight` use the weapon button that matches a target's lit button, and jump for high targets (frames 16211 and 18819).
+   - Be told where the "hunter by the road" is (frame 28280).
+   - See the whole training-course layout at once (frame 15611).
+   - Get a line saying why b15 could not be hurt (frame 14770).
+
+5. It would be cool if ...
+   - The creature's `WINDUP` lines had a single "dodge now" cue. Dodging at about 8 frames before a stomp landed worked every time I tried it, and I only worked that out by repeating it.
+   - The lift slabs had a visible beam or arrow, and a voiced line like "stand on the slab".
+   - The NPC mages did more than deliver one speech each.
+   - I could feed a kill's plate to a visible hunter.
+
+6. Would I go on?
+   Yes, for the waterfall ride and the big dodge fight at frames 26270-28279. Getting up the lifts felt like a real discovery, and the dodge-and-punish rhythm was satisfying once I saw it. I would be less willing on the scripted bot for high targets and the missing guidance on where to take the plate.
+
+7. Answers at pauses
+   The game did not ask any question at a pause.

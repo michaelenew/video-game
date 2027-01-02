@@ -16,4 +16,6 @@ people; completion is not enjoyment; prose cannot judge a picture; the testers' 
 
 ## Results
 
-Filled in as each piece lands; see below (baseline walks, measures, the text count, the ten worst moments).
+- **Baseline walks (done):** [three audited blind walks](evidence-baseline.md).
+
+Still to land: see below (baseline walks, measures, the text count, the ten worst moments).
