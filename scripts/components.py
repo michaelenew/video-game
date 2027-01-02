@@ -121,8 +121,9 @@ def check(hard_modules=False, quiet=False):
         kind = e.get("kind")
         if kind not in KINDS:
             bad.append(f"{where}: kind {kind!r} is not one of {', '.join(KINDS)}")
-        if kind and e["file"] != "README.md" and kind in KINDS and os.path.splitext(e["file"])[0] != kind:
-            bad.append(f"{where}: kind {kind} belongs in components/{kind}.md, not {e['file']}")
+        stem = os.path.splitext(e["file"])[0]
+        if kind in KINDS and stem != kind and not re.fullmatch(re.escape(kind) + r"-\d+", stem):
+            bad.append(f"{where}: kind {kind} belongs in components/{kind}.md (or {kind}-2.md ...), not {e['file']}")
         state = e.get("state", "")
         if not any(state.startswith(s) for s in STATES):
             bad.append(f"{where}: state must start with one of {', '.join(STATES)}: {state[:40]!r}")
