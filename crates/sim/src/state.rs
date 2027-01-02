@@ -123,6 +123,8 @@ pub use crate::tuning::max_health;
 mod bleeds;
 mod bred;
 mod fields;
+mod impact;
+pub use impact::{Fall, ImpactRecovery};
 mod lasting;
 mod strikes;
 mod thorns;
@@ -859,6 +861,8 @@ pub struct Player {
     /// to: those get different animations, and picking between them halfway
     /// through would visibly switch clips mid-flinch.
     pub stun_total: u16,
+    /// Landing, righting and getting up from a heavy physical hit.
+    pub impact: Fall,
     /// Frames left of the impact freeze: this body holds exactly still,
     /// action and clocks and position, until it runs out.
     ///
@@ -1386,6 +1390,7 @@ impl Player {
     /// `bound` is how many of those frames are spent standing still before the
     /// haul begins -- zero for a grab that already has you at arm's length.
     pub fn seized(&mut self, by: u8, frames: u16, bound: u16) {
+        self.impact = Fall::default();
         self.stun_total = frames;
         self.action = Action::Held { left: frames };
         self.held_by = by;
@@ -1562,6 +1567,10 @@ impl Player {
         // at a standing body goes over her.
         if self.swimming() {
             t::swim_height()
+        } else if self.impact.active()
+            && let Some(height) = self.fallen_height()
+        {
+            height
         } else if self.crouching {
             t::body_height().mul(t::crouch_height_scale())
         } else {
@@ -1793,6 +1802,7 @@ impl Default for Player {
             spent_clicks: 0,
             crouched_for: 0,
             stun_total: 0,
+            impact: impact::Fall::default(),
             frozen: 0,
             frozen_bits: 0,
             aloft: Fx::ZERO,
@@ -6588,7 +6598,7 @@ fn resolve_hit(attacker: &Player, defender: &Player, by: u8) -> Option<Hit> {
     // Overheads miss a crouching defender. Expressed as a property of the move
     // rather than as hitbox geometry, because that is what players read and
     // what a frame table can state.
-    if defender.crouching && !box_out.hits_crouching {
+    if !box_out.hits_crouching && defender.below_high_attack() {
         return None;
     }
 
@@ -6688,7 +6698,7 @@ fn resolve_hit(attacker: &Player, defender: &Player, by: u8) -> Option<Hit> {
             attacker.pos.z.sub(defender.pos.z),
         )
         .normalized();
-        (toward, shove.neg())
+        (toward.scale(Fx::ONE.neg()), shove)
     } else {
         (attacker.facing, shove)
     };
@@ -6946,6 +6956,11 @@ fn thaw(p: &mut Player, input: Input) -> Input {
 }
 
 pub(crate) fn apply_hit(defender: &mut Player, hit: Hit) {
+    // A scripted stagger or grab may have replaced the knockdown between
+    // blows in this tick. Its old recovery must not attach to the new hit.
+    if defender.impact.active() && defender.impact_recovery() == ImpactRecovery::None {
+        defender.impact = Fall::default();
+    }
     // **The Clash** (exploration 0015, C7): a blow that meets a Champion's
     // heavy one takes nothing from him. Here, where every blow in the game
     // lands on a fighter, so every attack there is -- a species' own, a
@@ -6989,15 +7004,21 @@ pub(crate) fn apply_hit(defender: &mut Player, hit: Hit) {
         // And a heavy *class* moves less, between fighters: the same weight
         // that divides a hit divides a blocked one. Blocked pushback never
         // swells -- the swell is about damage taken, and a block takes none.
-        let knockback = hit.knockback.mul(bulwark::pushback(defender));
+        let knockback = hit
+            .knockback
+            .mul(bulwark::pushback(defender))
+            .mul(impact::armour(defender));
         let knockback = if duel {
             knockback.div(t::weight_of(defender.class))
         } else {
             knockback
         };
+        // A shield keeps the fighter standing even under a charging animal.
+        let knockback = impact::compress(knockback, t::dodge_speed());
         defender.vel.x = hit.dir.x.mul(knockback);
         defender.vel.z = hit.dir.z.mul(knockback);
     } else {
+        let armour = impact::armour(defender);
         defender.wound(hit.damage);
         if hit.damage > 0 {
             hurt_the_momentum(defender);
@@ -7021,8 +7042,21 @@ pub(crate) fn apply_hit(defender: &mut Player, hit: Hit) {
         } else {
             (Fx::ONE, Fx::ONE)
         };
-        let shove = hit.knockback.mul(carry);
-        let lift = hit.launch.mul(lift_carry);
+        // The follow-up can wound the exposed fighter, but cannot buy the
+        // same knockdown over again or move the landing out from under them.
+        if defender.impact_recovery() != ImpactRecovery::None && hit.grabs == 0 {
+            // A deliberate spike cashes in the flight: its downward velocity
+            // and ordinary landing damage replace the unfinished knockdown.
+            if !defender.grounded && hit.interrupts && hit.launch < Fx::ZERO {
+                defender.impact = Fall::default();
+            } else {
+                return;
+            }
+        }
+        let shove = hit.knockback.mul(carry).mul(armour);
+        let lift = hit.launch.mul(lift_carry).mul(armour);
+        let fall = impact::Fall::from_hit(defender, &hit, armour);
+        let (shove, lift) = fall.map_or((shove, lift), |f| f.launch(shove, lift));
         defender.vel.x = hit.dir.x.mul(shove);
         defender.vel.z = hit.dir.z.mul(shove);
         if hit.grabs > 0 {
@@ -7054,6 +7088,9 @@ pub(crate) fn apply_hit(defender: &mut Player, hit: Hit) {
             if !staggered_longer {
                 defender.stun_total = stun;
                 defender.action = Action::HitStun { left: stun };
+                if let Some(fall) = fall {
+                    fall.begin(defender, lift);
+                }
             }
         }
         // Anything that is not itself a spike clears one that was banked: being
@@ -7516,7 +7553,7 @@ impl World {
                 || effect.already_hit(crate::vise::RIDGE, i)
                 || effect.vise_holds_at(q.pos, q.hurt_height(), t::body_radius())
                 || !self.on_the_line(i, from, to, half)
-                || (q.crouching && !m.hits_crouching)
+                || (!m.hits_crouching && q.below_high_attack())
             {
                 continue;
             }
@@ -8804,6 +8841,15 @@ fn countdown(p: &mut Player, want_guard: bool, input: Input) -> Option<Action> {
     })
 }
 
+fn ground_roll(p: &mut Player, dir: V3, footing: Fx) -> Action {
+    let speed = t::dodge_speed().mul(footing);
+    p.vel.x = dir.x.mul(speed);
+    p.vel.z = dir.z.mul(speed);
+    Action::Dodge {
+        left: t::dodge_frames(),
+    }
+}
+
 fn step_player(
     p: &mut Player,
     who: usize,
@@ -8814,6 +8860,13 @@ fn step_player(
     lashed: bool,
 ) {
     let field = scene.stones;
+    if p.impact.active() {
+        if p.impact_recovery() == ImpactRecovery::None {
+            p.impact = impact::Fall::default();
+        } else if water::afloat(p, scene.arena) || p.aboard() {
+            p.finish_impact();
+        }
+    }
     // The repeat lockouts run down first, and above the rider branch so they
     // run exactly once a frame on either tick. Before the input is read rather
     // than after, so a lockout of `n` costs `n` frames and not `n + 1`.
@@ -8960,6 +9013,11 @@ fn step_player(
     // jumps; a held button lands, and stays landed until it is pressed again.
     // See [`jump_pressed`].
     let pressed_space = input.has(Input::SPACE) && !p.space_held;
+    let recovering = p.impact_recovery();
+    // This press rights the body. It cannot also bank a wall jump, lift a
+    // wing or bounce from the floor the moment the flight ends.
+    let impact_step = p.step_impact(input, pressed_space, foot);
+    let pressed_space = pressed_space && recovering == ImpactRecovery::None;
     if !input.has(Input::SHIFT) {
         shadow::shift_spent(p, false);
     }
@@ -9147,7 +9205,9 @@ fn step_player(
     // on a number running down: held, it winds on and re-aims; released, it
     // throws the move it was winding. Falling through to the input below would
     // read the same press again and buy the same ability twice.
-    if bleeds::chain_in_hand(p, who, pressed_scythe, input, scene) {
+    if let Some(next) = impact_step {
+        p.action = next;
+    } else if bleeds::chain_in_hand(p, who, pressed_scythe, input, scene) {
         // **The Blood mage's zip** (2026-11-04): the press that hauls her to
         // her scythe's head throws nothing else.
     } else if let Some((kind, held)) = p.action.channelling() {
@@ -9394,11 +9454,7 @@ fn step_player(
                             left: t::dodge_frames(),
                         }
                     } else if p.grounded {
-                        p.vel.x = dir.x.mul(t::dodge_speed().mul(foot.dodge));
-                        p.vel.z = dir.z.mul(t::dodge_speed().mul(foot.dodge));
-                        Action::Dodge {
-                            left: t::dodge_frames(),
-                        }
+                        ground_roll(p, dir, foot.dodge)
                     } else if !p.air_dodged {
                         // An airdodge, once per airtime. It commits you to a
                         // direction in the air, where you otherwise have almost no
@@ -10016,7 +10072,19 @@ fn step_player(
     if !p.aboard() && !fighting && !lashed {
         catch_a_ledge(p, input, scene.arena);
     }
+    if !p.grounded
+        && matches!(
+            p.impact_recovery(),
+            ImpactRecovery::Prone { .. } | ImpactRecovery::Rising
+        )
+    {
+        // The ledge ended or the supporting stone fell away.
+        p.finish_impact();
+    }
     if p.grounded {
+        if matches!(p.impact_recovery(), ImpactRecovery::Airborne { .. }) {
+            p.land_impact();
+        }
         // Driven into the floor. The hit that spiked them did its damage in
         // the air; this is the ground collecting the rest, and it is most of
         // why knocking someone down is worth more than knocking them away.
@@ -10268,7 +10336,12 @@ fn catch_a_ledge(p: &mut Player, input: Input, ground: &Terrain) {
         || p.grounded
         || p.aboard()
         || p.ledge_regrab > 0
-        || !(p.action.actionable() || matches!(p.action, Action::Recovery { .. }))
+        || !(p.action.actionable()
+            || matches!(p.action, Action::Recovery { .. })
+            || matches!(
+                p.impact_recovery(),
+                ImpactRecovery::Airborne { can_recover: true }
+            ))
         || p.health <= 0
         || p.vel.y.raw() > 0
         || p.slam.raw() > 0
@@ -10296,6 +10369,9 @@ fn catch_a_ledge(p: &mut Player, input: Input, ground: &Terrain) {
     // falling, and an edge passed then was an edge she watched go by.
     if matches!(p.action, Action::Recovery { .. }) {
         p.action = Action::Free;
+    }
+    if p.impact.active() {
+        p.finish_impact();
     }
     p.ledge = Ledge {
         edge,
@@ -14999,6 +15075,10 @@ fn hash_player(h: &mut Fnv, p: &Player) {
     h.write_u32(p.spent_clicks as u32);
     h.write_u32(p.crouched_for as u32);
     h.write_u32(p.stun_total as u32);
+    if p.impact.active() {
+        h.write_u32(0x6661_6c6c);
+        h.write_u32(p.impact.bits());
+    }
     h.write_u32(p.frozen as u32);
     h.write_u32(p.frozen_bits as u32);
     h.write_i32(p.aloft.raw());
@@ -16971,7 +17051,7 @@ impl World {
     fn cut(&mut self, victim: usize, effect: &Effect, from: V3, damage: i32) -> i32 {
         let m = effect.source();
         let p = self.players[victim];
-        if p.untouchable() || (p.crouching && !m.hits_crouching) {
+        if p.untouchable() || (!m.hits_crouching && p.below_high_attack()) {
             return 0;
         }
         let away = V3::new(p.pos.x.sub(from.x), Fx::ZERO, p.pos.z.sub(from.z)).normalized();

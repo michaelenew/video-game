@@ -392,7 +392,7 @@ impl World {
                         damage,
                         hitstun: stun,
                         blockstun: stun / 2,
-                        knockback: t::bred_knock(),
+                        knockback: blow.shove,
                         launch: Fx::ZERO,
                         grabs: 0,
                         by: QUARRY,

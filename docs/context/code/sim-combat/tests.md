@@ -38,6 +38,7 @@ test names; none was run for this page. Run a few with `./scripts/test-all.py -p
 | `aiming` | Where abilities go |
 | `search` | Every number the movement search claims is a run that happens |
 | `knockback` | Knockback between fighters ([stun.md](../../../design/stun.md)) |
+| `recovery` | [Heavy hit recovery](../../intent/recovery.md) in a duel and a hunt. Prints contact, punish and recovery timings. |
 | `lockout` | No same ability twice running |
 | `effects` | What the classes leave behind |
 | `wall_jump` | Wall slide and wall jump |
@@ -46,6 +47,51 @@ test names; none was run for this page. Run a few with `./scripts/test-all.py -p
 | `eye_bubble` | The camera goes back to third person looking up off the ground |
 | `air_camera` | Aiming while airborne |
 | `sight_over_the_lip` | The Underfall herd is seen from the Lip (`aim::in_view`) |
+
+Run `./scripts/cargo.sh test -p sim --test recovery -- --nocapture` for the heavy-hit
+timelines. The open-floor Champion tests give the same victim and attacker
+different inputs after the same contact. The attacker can walk into range and
+punish a downed fighter. The victim can roll through that same follow-up, and a
+landed follow-up leaves the original recovery clock intact. The Sandmaw
+rise-bite plays from a naturally heard jump landing through the AI's own tell.
+Measure the rise-bite's air recovery from that first contact so a subsequent
+attack cannot be mistaken for its landing. The Ridgeback starts at the wind-up
+of an outward slam to check a creature's full prone recovery on clear ground.
+
+The [unit fixtures](../../../../crates/sim/tests/support/impact.rs) exercise
+exact thresholds, escape timing, interrupted flights and lost support with
+private simulation state. The Oven controls **Hit recovery** including the
+minimum lift of a tumble as a percentage of jump speed. The Prose
+`fight_words` charge test checks both the words the player reads and the
+Blood mage's interrupted action on the frame that spends health.
+
+The maximum hammer case repeats on a fresh Champion and a Dual mage at one
+third health. Both must land prone before the airborne timeout can free them.
+
+The nine integration tests passed against the optimized simulation at
+`fcc852e97`. Timings below are frames after contact.
+
+| Attack | First recovery opportunity | Neutral |
+| --- | --- | --- |
+| Champion sword | Ordinary flinch | Control at +16 |
+| Champion shockwave | Air recovery at +11, prone jump or roll at +36 | Prone at +30, control at +69 |
+| Champion hammer | Attacker free at +41 and lands the sword follow-up at +51. A timed roll avoids it. | Prone at +27 |
+| Sandmaw rise-bite | Air recovery at +35 bare or +21 in mail. A directional dodge can avoid contact. | Control at +65 bare |
+| Ridgeback slam | Prone jump or roll at +40 | Prone at +29, control at +73 |
+| 30 m/s hammer on a fresh Champion | Forced to land | Prone at +81, control at +134 |
+| 30 m/s hammer on a wounded Dual mage | Forced to land | Prone at +127, control at +182 |
+
+## Recovery against terrain
+
+Exploratory simulation probes at `fcc852e97` used real Champion hammer hits.
+Frames are measured from contact.
+
+| Surface | Setup and observed result |
+| --- | --- |
+| Wall | On the proving ground at x 13.2, z 8, the defender stopped at x 13.5, went prone at +27 and could act at +65. |
+| Ledge descent | On the low platform at x 8.8, z 0, the defender crossed the east edge, fell 1.5 m, went prone at +37 and could act at +75. |
+| Ledge catch | On the Range tower at (22.8, 12, 0), with the hammer set to 9 m/s lift and 3.2 m/s shove, the tumbling defender caught the east rim at +45. The catch cleared the reaction. |
+| Water | On the Underfall west bank at x −19, z 405 with a fight enabled, the defender went from a grounded hit to swimming with control at +16. |
 
 ## By class
 

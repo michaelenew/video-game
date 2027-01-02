@@ -32,6 +32,8 @@ Unless dated otherwise, states are as of 2026-12-27.
 
 ## Determinism, snapshot, netcode
 
+Physical hits on fighters share [heavy-hit recovery](../design/stun.md#recovering-from-a-heavy-hit). The saved phase and ordinary hitstun clock drive the airborne, prone and rising readouts. The Oven exposes their force threshold and timings.
+
 - **No floats, dependencies, I/O or allocation in `sim`** (BUILT). Fixed point is `Fx` (16.16). `crates/sim/tests/{no_floats,determinism,budget}.rs`; why: [architecture.md](../design/architecture.md).
 - **The `World` snapshot is capped at 27 KiB (27,648 bytes)** (`SNAPSHOT_CAP`, `crates/sim/tests/budget.rs`); 26 KiB until 2026-12-28, when eight live bred animals (`breed::world::LIVE` 8, Pool 976 B) needed it. Why the cap can move: a save is a clone of 1 us at 26 KB (checksum 5 us, an advance 26 to 60 us), so size is cheap; **sparse saving is not worth it** (measured 2026-12-28: it cuts a rollback burst by only 10 to 20% and re-runs from the last confirmed frame; `what_a_save_costs` in `budget.rs`). Backlog line only: checksum every 4th frame. Sizes: test `zz_sizes`.
 - **Every saved field must be listed** as compared, moved, both or neither (`crates/sim/src/state/fields.rs`, held by `tests/snapshot_fields.rs`). A new position goes into `shift`.
