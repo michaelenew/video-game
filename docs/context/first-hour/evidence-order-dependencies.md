@@ -20,12 +20,13 @@ Scope: `crates/play`, `crates/tell`, `crates/tend` tests and `rig/`.
 | `start ...` | What it is |
 | --- | --- |
 | `recruit_camp` | "the Recruit in camp": on the road in, hunt laid, no plate (`sim::harrow::start::recruit_camp_start`) |
-| `recruit_hunt` | "the Recruit at the roadside hunter": 2 m from the roadside hunter, no plate, looking west over the rise |
+| `recruit_hunt` | "the Recruit at the roadside hunter, a guard's spear in hand": 2 m from the roadside hunter, no plate, looking west over the rise. **Armed by the real road:** before the first reply it wakes at the wreck, takes the spear with the ordinary Take, hears the captain out and leaves by `wreck::Camp::leave`; the walks between are `Stand` events. All of it is on the tape from the `underfall` start, so it replays; it begins at frame 1204 (`rig/walk-ledger.py` counts from there). |
+| `recruit_hunt_bare` | the same place bare-handed, from the saved camp start, frame 0. **This was called `recruit_hunt` until later on 2027-01-02**, so the three [Recruit walks](evidence-recruit-hunt.md) are its rows |
 | `recruit_hunter <class>` | "the Recruit at the hunter with the plate": on that hunter's mark, one `take` from the class |
 | `harrowgate <class>`, `harrowgate_hunt <class>` | unchanged: graduated starts, for a class's own fight |
 
-`recruit_camp` and `recruit_hunt` also take the word `recruit`, so `walks.py ready recruit_hunt recruit` pins one.
-**All three are bare-handed:** a camp start does not save the wreck loot, so a hunt from `recruit_hunt` is not the armed Recruit of the [fight sheet](../creatures/fight-sheet.md). For that, walk from `underfall novice` or `underfall top novice` with a spear, until a start can carry the kit.
+`recruit_camp`, `recruit_hunt` and `recruit_hunt_bare` also take the word `recruit`, so `walks.py ready recruit_hunt recruit` pins one.
+**The others are bare-handed:** a camp start does not save the wreck loot, so a hunt from `recruit_camp` or `recruit_hunt_bare` is not the armed Recruit of the [fight sheet](../creatures/fight-sheet.md). `recruit_hunt` is. `recruit_hunter` stays bare too: its plate is staged in the saved start, and the spear is left behind at the class anyway.
 
 **Trap found (2027-01-02):** `harrowgate_hunt` set the body facing west but the look east (321 degrees, toward the teacher), so the three [placed walks](evidence-placed-hunt.md) did not begin looking over the rise. Fixed for both placed starts and held by `play/tests/first_hunt_proof.rs`.
 

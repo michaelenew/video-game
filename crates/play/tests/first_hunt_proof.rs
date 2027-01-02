@@ -123,14 +123,105 @@ fn recruit_camp_is_the_summits_arrival_with_bare_hands() {
     }
 }
 
+/// `go` until it says arrived, looking round when the goal is out of sight.
+fn go(s: &mut Session, goal: &str) {
+    let mut next = goal;
+    for _ in 0..40 {
+        let said = s.run(next);
+        let wake = said.lines().rev().find(|l| l.starts_with("woke:"));
+        match wake.unwrap_or("") {
+            w if w.starts_with("woke: arrived") => return,
+            w if w.starts_with("woke: unseen") => {
+                s.run("look round");
+                next = goal;
+            }
+            w if w.starts_with("woke: dead") => panic!("{said}"),
+            _ => next = "go on 120s",
+        }
+    }
+    panic!("never got to {goal}");
+}
+
+/// **The placed Recruit is the one who walked**: the whole way from the wake by
+/// the public commands -- the spear, the climb, the captain, the road out of
+/// camp -- ends at the roadside hunter with the same kit and the same hunt.
 #[test]
-fn recruit_hunt_looks_over_the_rise_from_the_roadside_hunters_feet() {
+fn recruit_hunt_is_what_the_whole_road_brings_to_the_hunter() {
+    let mut walked = Session::new();
+    walked.pilot(true);
+    // Story's own start: a creature waits by the wagon, and is left there.
+    walked.run("start underfall novice morph");
+    walked.run("wake new=off");
+    walked.run("look round");
+    go(&mut walked, "go -41 32 15s");
+    walked.run("raw w 10");
+    let took = walked.run("take spear");
+    assert!(took.contains("took the guard's spear"), "{took}");
+    let wagons = walked.run("gear");
+    walked.run("look round");
+    go(&mut walked, "go waterfall 120s");
+    let a = sim::underfall::layout::APRON;
+    go(
+        &mut walked,
+        &format!("go {} {} 15s", a.x as f32 / 100., a.z as f32 / 100.),
+    );
+    let up = (0..12).any(|_| walked.run("climb course 90s").contains("out on the lid"));
+    assert!(up, "the climb");
+    let (x, z) = sim::underfall::camp::CAPTAIN.at;
+    go(
+        &mut walked,
+        &format!("go {} {} 30s", x as f32 / 100., z as f32 / 100.),
+    );
+    let leave = sim::underfall::camp::LEAVE;
+    assert!((0..90).any(|_| walked.run("step 30; obs").contains(leave)));
+    walked.run("take");
+    let at = sim::harrow::proof::WATCH;
+    go(
+        &mut walked,
+        &format!("go {} {} 60s", at.x as f32 / 100., at.z as f32 / 100.),
+    );
+
+    let mut placed = Session::new();
+    placed.run("start recruit_hunt");
+    let (w, p) = (walked.world(), placed.world());
+    for s in [w, p] {
+        let gap = s.harrow_witness().sub(s.players[0].pos).flat_len();
+        assert!(gap < Fx::from_int(4), "at the hunter");
+    }
+    assert_eq!(w.arena, p.arena);
+    assert_eq!(w.players[0].class, p.players[0].class);
+    assert_eq!(w.players[0].kit, p.players[0].kit);
+    assert_eq!(w.players[0].health, p.players[0].health);
+    assert_eq!(format!("{:?}", w.bred), format!("{:?}", p.bred));
+    assert_eq!(wagons, placed.run("gear"), "the wagon's own spear");
+}
+
+#[test]
+fn recruit_hunt_replays_and_the_screen_only_tester_is_told_the_spear() {
     let mut s = Session::new();
-    let text = s.run("start recruit_hunt");
+    s.set_screen(true);
+    let text = s.run("start recruit_hunt recruit");
+    assert!(text.contains("a guard's spear in hand (frame 1"), "{text}");
+    assert!(text.contains("held a guard's spear"), "{text}");
+    assert!(text.contains("look 180/0"), "{text}");
+    assert!(text.contains("Over the rise"), "{text}");
+    assert!(s.run("gear").contains("a guard's spear"));
+    assert!(!s.run("help").contains("recruit_hunt"));
+    s.run("raw w 60");
+    replays(&s);
+    let back = sim::replay::Tape::from_text(&s.tape().to_text()).unwrap();
+    assert_eq!(back.start.arena, Some(ArenaId::UNDERFALL));
+}
+
+#[test]
+fn recruit_hunt_bare_looks_over_the_rise_from_the_roadside_hunters_feet() {
+    let mut s = Session::new();
+    let text = s.run("start recruit_hunt_bare recruit");
     assert!(
-        text.contains("started the Recruit at the roadside hunter (frame 0)"),
+        text.contains("started the Recruit at the roadside hunter, bare-handed (frame 0)"),
         "{text}"
     );
+    assert!(text.contains("held bare hands"), "{text}");
     let w = s.world();
     assert_eq!(w.players[0].class, Class::Recruit);
     assert_eq!(w.bred.first_hunt, FirstHunt::HarrowLaid);

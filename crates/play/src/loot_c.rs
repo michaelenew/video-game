@@ -45,7 +45,7 @@ fn ev(at: u32, text: String) -> Ev {
     }
 }
 
-fn weapon_word(kit: Carry) -> &'static str {
+pub(crate) fn weapon_word(kit: Carry) -> &'static str {
     match kit.weapon() {
         Some(Weapon::Spear) => "a guard's spear",
         Some(Weapon::Maul) => "a wheelwright's maul",

@@ -75,6 +75,10 @@ def ledger(path):
         s = STATUS.match(line)
         if s:
             frame = int(s.group(1))
+            # `recruit_hunt` plays its road in before the first reply: a walk from
+            # the camp is counted from the first frame the tester was given.
+            if in_camp and ev.get("__camp_from_start"):
+                ev.setdefault("__from", frame)
             x, z, y = float(s.group(2)), float(s.group(3)), float(s.group(4))
             last = max(last, frame)
             for name in pending:
@@ -137,7 +141,8 @@ def cell(c, screen):
 def rows(path):
     ev, lesson, deaths, last = ledger(path)
     camp_start = ev.get("__camp_from_start")
-    prev = 0
+    began = ev.get("__from", 0)
+    prev = began
     out = []
     for n in NAMES:
         if n in BEFORE_CAMP and camp_start:
@@ -149,7 +154,7 @@ def rows(path):
             continue
         out.append(f - prev)
         prev = f
-    return out, lesson, deaths, last, camp_start
+    return out, lesson and max(0, lesson - began), deaths, max(0, last - began), camp_start
 
 
 def main(argv):
@@ -164,7 +169,9 @@ def main(argv):
     for p in paths:
         r, lesson, deaths, last, camp = rows(p)
         name = re.sub(r"^.*/", "", p)
-        choice = ledger(p)[0].get("choice")
+        seen = ledger(p)[0]
+        choice = seen.get("choice")
+        choice = choice and choice - seen.get("__from", 0)
         table.append([name] + [mmss(v) for v in r] + [mmss(choice), mmss(last), mmss(lesson) if lesson is not None else "-", str(deaths)])
         cnt = ledger(p)[0]["__counts"]
         screen = ledger(p)[0]["__screen"]

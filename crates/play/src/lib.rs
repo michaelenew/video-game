@@ -864,8 +864,10 @@ impl Session {
         let recruit_word = |word: &str| {
             matches!(word, "novice" | "novice-c")
                 || (args.first() == Some(&"underfall") && matches!(word, "recruit" | "recruit-c"))
-                || (matches!(args.first(), Some(&("recruit_camp" | "recruit_hunt")))
-                    && word == "recruit")
+                || (matches!(
+                    args.first(),
+                    Some(&("recruit_camp" | "recruit_hunt" | "recruit_hunt_bare"))
+                ) && word == "recruit")
         };
         let recruit = args.iter().any(|word| recruit_word(word));
         let morph_on = args.contains(&"morph") || args.contains(&"morph-y");
@@ -990,7 +992,17 @@ impl Session {
             };
             start = camp;
             "place harrowgate".to_string()
-        } else if matches!(scn, "recruit_camp" | "recruit_hunt" | "recruit_hunter") {
+        } else if scn == "recruit_hunt" {
+            // The Recruit as the owner plays them: from the wreck, the spear
+            // taken there, up at the captain and away with the column
+            // (`road_to_camp`), then beside the roadside hunter.
+            if top || morph_on || args.len() > 1 {
+                return err("usage", "a Recruit's camp start takes no more", usage);
+            }
+            class = Class::Recruit;
+            start.arena = Some(sim::arena::ArenaId::UNDERFALL);
+            "the Recruit at the roadside hunter".to_string()
+        } else if matches!(scn, "recruit_camp" | "recruit_hunt_bare" | "recruit_hunter") {
             // The Recruit in Harrowgate as the summit leaves it, or on a camp
             // hunter's mark with the plate (`sim::harrow::start`). The wreck
             // loot is not in a start, so the hands are bare.
@@ -1018,7 +1030,7 @@ impl Session {
             };
             match scn {
                 "recruit_hunter" => "the Recruit at the hunter with the plate",
-                "recruit_hunt" => "the Recruit at the roadside hunter",
+                "recruit_hunt_bare" => "the Recruit at the roadside hunter, bare-handed",
                 _ => "the Recruit in camp",
             }
             .to_string()
@@ -1117,7 +1129,8 @@ impl Session {
             return err("usage", "only the Underfall has a `top` start", usage);
         }
         let in_camp = start.scene.is_some();
-        let recruit = recruit || in_camp && class == Class::Recruit;
+        let armed = scn == "recruit_hunt";
+        let recruit = recruit || armed || in_camp && class == Class::Recruit;
         if !in_camp {
             start.classes = [class; MAX_PLAYERS];
         }
@@ -1144,7 +1157,29 @@ impl Session {
                 "`start underfall` is the place with the hunt under way",
             );
         }
-        if matches!(scn, "harrowgate_hunt" | "recruit_hunt") {
+        // From here the armed start is in camp too, by the road.
+        let travelled = if armed {
+            match self.road_to_camp() {
+                Ok(camp) => Some(camp),
+                Err(why) => return err("no_road", why, "`start recruit_hunt_bare`"),
+            }
+        } else {
+            None
+        };
+        let in_camp = in_camp || armed;
+        let label = if armed {
+            format!(
+                "{label}, {} in hand",
+                loot_c::weapon_word(self.w.players[0].kit)
+            )
+        } else {
+            label
+        };
+        let by_the_hunter = matches!(
+            scn,
+            "harrowgate_hunt" | "recruit_hunt" | "recruit_hunt_bare"
+        );
+        if by_the_hunter {
             // A placed start: the camp's world untouched, the fighter beside
             // the roadside hunter (2 m east of the witness, so the marker
             // and the line are in range), facing west over the rise.
@@ -1202,13 +1237,16 @@ impl Session {
             self.stand_facing_in(ROOT_AT, 8.0, [-65536, 0]);
         }
         self.class = self.w.players[0].class;
-        self.camp = recruit.then(|| {
+        self.camp = travelled.or_else(|| {
+            if !recruit {
+                return None;
+            }
             let mut camp = loot_c::Camp::wake(&self.w);
             if in_camp {
                 // Awake already, and the wreck is two days behind.
                 camp.word();
             }
-            camp
+            Some(camp)
         });
         self.morph = (morph_on || in_camp && self.w.morphs[0].has).then(|| {
             if in_camp {
@@ -1251,7 +1289,7 @@ impl Session {
         // (`Look::default` in the game's main.rs turns to nothing -- not to the
         // creature, which may be behind a rock or off to a side).
         self.face_arrival();
-        if matches!(scn, "harrowgate_hunt" | "recruit_hunt") {
+        if by_the_hunter {
             // West over the rise, as it was stood: `face_arrival` turns an
             // arrival to the teacher, whose back this start is to.
             self.aim = 0x8000;
@@ -1290,7 +1328,7 @@ impl Session {
                 format!("\n{}: \"{}\"", said.who, said.says)
             });
         let opening = format!(
-            "started {label}{} (frame 0). Time is stopped until step/raw/do/watch.{}{}{}{scene}",
+            "started {label}{} (frame {}). Time is stopped until step/raw/do/watch.{}{}{}{scene}",
             if in_camp && recruit {
                 // The label says who it is.
                 String::new()
@@ -1299,6 +1337,7 @@ impl Session {
             } else {
                 format!(" {}", class.name())
             },
+            if armed { self.w.frame } else { 0 },
             // Walkers took the blue figure in front of the camera for a pillar,
             // a creature, or whatever stood behind it (2026-12-23).
             if self.picture {
@@ -1444,6 +1483,70 @@ impl Session {
         };
         self.tape.note(self.w.frame, stand);
         stand.apply(&mut self.w);
+    }
+
+    /// **The Recruit's road to Harrowgate, with the spear**: awake at the
+    /// wreck, the spear taken from what the wagon threw, the captain heard out
+    /// at the top and left with (`wreck::Camp`: the words a player's `X` sends),
+    /// so what arrives is what `Travel` makes of a real Recruit. Only the walks
+    /// between are skipped, each by a `Stand` on the tape; every frame is on
+    /// the tape too, from the ordinary `underfall` start, so it replays. The
+    /// world is left in Harrowgate on the road in.
+    fn road_to_camp(&mut self) -> Result<loot_c::Camp, String> {
+        use sim::salvage::{Piece, Weapon};
+        use sim::underfall::camp;
+        let mut talk = loot_c::Camp::wake(&self.w);
+        self.road_frame(&mut talk);
+        let spear = Piece::Weapon(Weapon::Spear);
+        let (_, at) = sim::wreck::ground(&self.w)
+            .into_iter()
+            .find(|(p, _)| *p == spear)
+            .ok_or("no spear lies at the wreck")?;
+        self.stand_on_road(at);
+        match talk.take_nearest(&self.w) {
+            Ok((p, None)) if p == spear => {}
+            other => return Err(format!("the spear was not there to take: {other:?}")),
+        }
+        self.road_frame(&mut talk);
+        let captain = camp::at(camp::CAPTAIN.at).sub(self.w.map_origin());
+        self.stand_on_road(captain);
+        for _ in 0..camp::BREATH + camp::DONE + 60 {
+            if talk.leave(&self.w) {
+                self.road_frame(&mut talk);
+                break;
+            }
+            self.road_frame(&mut talk);
+        }
+        let p = &self.w.players[0];
+        if !self.w.harrow_hunt_laid() {
+            return Err("the captain never let the Recruit go".into());
+        }
+        if p.health != p.full_health() || p.kit.weapon() != Some(Weapon::Spear) {
+            return Err("the Recruit did not arrive whole with the spear".into());
+        }
+        Ok(talk)
+    }
+
+    /// One idle frame of that road, carrying the word queued, recorded as any.
+    fn road_frame(&mut self, talk: &mut loot_c::Camp) {
+        let inputs = [Input::default().travelling(talk.word()), Input::default()];
+        self.tape.record(self.w.frame, inputs);
+        let mut all = [Input::default(); MAX_PLAYERS];
+        all[0] = inputs[0];
+        self.books.record(&self.w, all);
+        self.books.advance(&mut self.w, inputs);
+        self.books.confirm_through(self.w.frame, &self.w);
+        talk.hear(&self.w);
+    }
+
+    /// Stand where the road goes next, on the tape.
+    fn stand_on_road(&mut self, at: V3) {
+        let p = at.add(self.w.map_origin());
+        self.stand_facing_in(
+            (p.x.to_f32_for_render(), p.z.to_f32_for_render()),
+            p.y.to_f32_for_render() + 1.0,
+            [-65536, 0],
+        );
     }
 
     /// **Let the Brackenmaw's first take happen, with nobody near it**, and
