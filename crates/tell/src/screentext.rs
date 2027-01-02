@@ -1351,7 +1351,7 @@ pub fn cannot_see() -> [&'static str; 8] {
         "The loading marks ('. . .'), and dev-mode lines, which a player's game does not show.",
         "Egui menus, the bag (B), the pause menu, the landing screen and the settings: not on the route.",
         "Morph lines: the '[X] Pick up' / '[F] Offer food' prompts need the game's tended::Kept (parts lying about); they exist only on the Underfall with a morph that has dropped parts, and none drop on this route.",
-        "camp_note / morph_note (game/src/main.rs:9242-9736: 'Taking the Spear.', 'Your weapon is cracked ...', 'The spear splinters.'): set by the game but no system draws them (grep: no reader outside main.rs's setters). Not counted; if a drawer exists the count is low by those lines.",
+        "camp_note (game/src/main.rs:9242-9736: 'Taking the Spear.', 'Your weapon is cracked ...', 'The spear splinters.'): set and cleared by the game but read by nothing (grep, 2027-01-02): dead text, not counted. morph_note IS drawn (game/src/tended.rs:297, in the morph panel) and is not shown on this route.",
         "Pictures (the purple lane, the diamond marks, the hunter's gesture, beams of light): not text, not counted, and the point of the owner's question.",
     ]
 }

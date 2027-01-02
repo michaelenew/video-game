@@ -1,0 +1,61 @@
+REPORT
+
+1. What I did, in order
+   frame 0: ran `help`, then `start harrowgate elementalist`. I arrived at camp at (-62,24) with a little creature following. I could see a huge grey wall, a tall bluish pillar and green water.
+   frame 430: `go` to the Training teacher's glowing marker at (-27.5,-8.5). I was 2.4 m off and `take` said nothing was in reach. `take`/`use` only worked after I walked forward with `raw w 30` (frame 484).
+   frame 485: `use` started the practice course. It gave stone, fire and wind lessons, each with targets.
+   frames 508-1089 (stone): stone needs lmb held about 40 frames and then released. At first I aimed too shallow and the stone landed past the target. Pitching steeply down (-55) worked. At frame 879 two targets fell, and the course was finished by frame 1089.
+   frames 1090-1796 (fire): `take` moved to the fire lesson. mmb killed 2 targets at frame 1160. The rest were on "pins" farther away, and several shots did nothing visible (frames 1591-1796), so I skipped ahead.
+   frames 1797-2037 (wind): the rmb wind ball did nothing visible to the far targets. I used `take previous` three times and was back at camp at frame 2040.
+   frame 2040: `bag` showed 7 gnats quills. `feed 1` gave the morph a "gnats knob" and cheaper blows for 45 s. I fed it 4 quills in total, then carried on.
+   frames 2068-7433: wandered east and south-east over green slopes, a stream and a shallow ford. I kept hitting slopes and a huge grey wall. `climb 100 70` worked (frame 4618). At frame 7433 the bot dropped me off a ledge: "hard landing" -77 hp, 923/1000. This was my only damage taken.
+   frames 7433-17333: long walks and a `go` back to the yard. A `go` with a 120 s cap ran 1542 frames. One climb command ran 3600 frames (frame 15872) and I did not learn much from it.
+   frames 17548-19687: found a camp of tan stepped tents near (-80,-3). Found a 4-5 m stone staircase on the grey wall near (-89,-36). `hop` rose 5 m and left me hanging by my hands (frames 18155, 18588). I pulled up with `raw a`, and hopped up ledges to y17 (hops 3-7).
+   frame 20571: `climb -180 -25` reached a green plateau. Two small four-legged creatures appeared (b67, b68) at 82 m, and a 379 hp one, b65, farther off.
+   frames 21202-24186: fought the herd, described in section 2.
+   frame 24246: took a "quarry plate" at the marker (-198.9,36.7).
+   frames 24508-25559: followed the marker "the rise on the road back" (-177,58), then walked the road back to camp.
+   frame 25814: walked under the tents and hopped onto a tent roof (hop 8 made, frame 25908).
+   frames 26223-27808: tried fire on a tree pole (nothing visible), walked crouched (frame 26438), and crossed the valley by `go` to (-20,40).
+   frames 28723-31283: tried to climb the waterfall slope at (80,94). At frame 30639 I aimed down, held rmb for the wind ball, jumped, then pressed rmb in the air. That gale lifted me about 4.5 m and put me swimming at y 8.8.
+   frame 32483: `watch 20s every 10s` gave three pictures with nothing happening.
+   frames 33596-33878: `go` to "Your hunter by a glowing marker" at (-91,40). `take` gave: "That's a kill. The country's yours. Bring back what you find."
+   frames 33878-36093: walked the road back to the yard. `score` at frame 36093 showed 601 s played, 1 fall, 0 blows taken, 77 damage taken, 408 jumps, 10 dodges.
+
+2. The moments
+   Arrival: I expected a lit village and got an empty orange yard with a grey cliff wall, and the camp was "after the first job" (frame 0). Only the teacher's marker was named.
+   First sight: the grey cliff and tower shapes at frame 0. The first thing with hit points was the tutorial target blocks (frame 485). The first living creatures were the herd b65-b68 at frame 20591.
+   First fight: I expected it to be risky. I killed one target block with a stone at frame 568, then fought the herd. I did 77 with fire on b67 (it had 86) at frame 21300. I killed b65 (379 hp, 5 m) at frame 24186 with 0 hp lost. It telegraphed each attack: an amber lane on the floor for a charge, and a windup line in obs for a stomp or tailsweep. I dodged each one sideways or backward (`raw d+dodge`, `raw s+dodge`) and then used `fight b65` between attacks. The loop took about 2900 frames. Fire pillar hit for 12-43 and stone ticks for 1-6.
+   First death: did not die. The one hurt was the 77 hp fall at frame 7433.
+
+3. Where I was lost, bored or stuck
+   - frame 430: the teacher marker was "arrived" but `take` said "nothing lies within reach". I did not know I had to step closer. It worked after `raw w 30` (frame 484).
+   - frames 1591-1796: fire on targets on pins. I aimed at them (`look at c2` gave pitch +10) and the fire landed 17 m away or did nothing, and I could not tell why. I tried 4 different angles and then skipped.
+   - frames 1917-2037: the wind lesson did nothing visible at 18-30 m. I did not walk closer and gave up.
+   - frames 2436-8148, 10194-12148, 25000-31000: I kept walking into huge cliff walls and slopes. `go` and `climb` refused with "not on your screen" until I looked at the place. With `raw w` I could not tell a wall from a way up. I lost about 10000 frames in that.
+   - frame 15872: one 60 s `climb` ran 3600 frames and I barely learned anything from it.
+   - frames 18013-19567: `climb` stopped with "as high as asked" at 4 m steps. I had to learn `hop`, and pulling up from hanging took several tries (`raw a` slid me off at frame 18215, it worked at 19687).
+   - frames 28723-31259: the waterfall slope near (80,94) held me for more than 2500 frames. The gale trick at frame 30639 helped, but I did not get up it.
+
+3b. Where I was when I stopped
+   frame 36093: in the training yard at (29.5,-14.5), after being told the hunter had taken the kill and "the country's yours". I stopped because I had reached 10 minutes of game time and more than 100 commands. Nothing in the game ended.
+   I still wanted to: follow the valley past the grey wall; find out where "Bring back what you find" leads; climb the 150 m cliff; fight the three small creatures b66-b68 and try the wind ball on them (fire pillar did most of the damage, wind did 0 hits by `score`); and feed the morph other parts.
+   What stopped me: the session length, and that the cliff routes were hard to find.
+
+4. I wish I could ...
+   - Know whether I was aiming the stone or fire at the floor point or at the target. I kept seeing "bright orange" or "brown" things but not where the shot landed.
+   - Have `go` work to a place I have not seen, or `take` say "walk closer" (frame 430 and frame 2460).
+   - Get a line from `obs` that lists which buttons or moves I had tried and which did something.
+   - Get out of a long `climb` or `go` sooner. They ignored my cap in effect (frames 15872, 4618).
+   - Find the way up the grey wall. It was tens of metres high with no sign of a route.
+
+5. It would be cool if ...
+   - the blow telegraphs (amber line on the floor, `WINDUP charge 40/66f`, and the lane width) were taught up front. They let me win a 379 hp fight with no hits.
+   - the gale lift were taught as a climbing tool. It was the only thing that actually got me up the slope (frame 30639).
+   - the hunter's "bring back what you find" came with a hint about where to go.
+
+6. Would I go on?
+   Yes, for the fights. Reading the windup and dodging out of the lane felt good, and the corner-by-corner cliff climbing with `hop` was interesting once I worked out the hang and pull-up. The long empty walking, and my not knowing where the game wanted me to go, wore me down. I would go on if I had a direction after "the country's yours".
+
+7. Answers at pauses
+   The game never asked me a question at a pause.
