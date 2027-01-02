@@ -31,7 +31,7 @@ New tool, `crates/tell/src/screentext.rs`, 9 unit tests. Each line is tagged obs
 About 18-27 lines a minute, 6 OTHER a minute. Most QUANTITY is damage numbers. 16 of the 30 OTHER are button tiles re-shown after each speech; distinct OTHER texts are 17-18 per class: Maren's four lines, the place banner,
 the captain's three, one cover card, the roadside hunter's two, "First notch", and a one-line class blurb. Those are what should become pictures first (story speech and directions: "Over the rise, grazing by the stream" is
 the **only** direction to the quarry, and **no blind tester saw it**). TIMING lines are key prompts, the defeat advice (one of four sentences) and one line per lesson course.
-Cannot see: layout, font size, fade; menus; the morph prompts (none fire on this route); two note lines nothing seems to draw (`camp_note`, `morph_note`, main.rs:9242 and 9736: a lead should check); nine summit lines a slow player hears that the fast route skips; twelve opening-film captions before the wake.
+Cannot see: layout, font size, fade; menus; the morph prompts (none fire on this route); `camp_note` (the kit notes 'Taking the Spear.', 'Your weapon is cracked', 'The spear splinters.', set at main.rs:9242-9736): **confirmed dead by reading, 2027-01-02** (written and cleared, read by nothing; not removed) — a player is never told their weapon cracked; `morph_note` is drawn (tended.rs:297) in a panel this route never opens; nine summit lines a slow player hears that the fast route skips; twelve opening-film captions before the wake.
 Run: `RUSTUP_TOOLCHAIN=stable-x86_64-unknown-linux-gnu ./target/release/tell screentext <champion|reaver|elementalist|blood|dual|all> [--all]`.
 
 ## Can a hunt be narrated yet? **No.**
