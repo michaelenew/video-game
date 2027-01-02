@@ -27,4 +27,8 @@ people; completion is not enjoyment; prose cannot judge a picture; the testers' 
 
 - **Screen-only walks (done):** [three walks from camp](evidence-screen-walks.md); [the mode](evidence-screen-mode.md) (`play --sight screen`, run with `walks.py ready --screen`), built and independently reviewed sizing: [evidence-screen-only.md](evidence-screen-only.md).
 
+- **Placed start (built, not yet walked):** `start harrowgate_hunt <class>` stands the fighter 2 m from the roadside hunter, facing the rise; the world is otherwise `harrowgate`'s. It skips discovery, so any walk from it is labelled a placed start. Tests in `crates/play/tests/first_hunt_proof.rs`. Still open: the screen-mode fight rule counts practice targets as a fight (refuses `go c1`).
+
+- **Time ledger (done; the ruler for the owner's 45 to 55 minutes):** [where the minutes went](evidence-ledger.md) in all fifteen tester walks and the pilot, via `rig/walk-ledger.py`; `tell journey` prints the same block.
+
 Open: a tester who is actually beaten and retries (the sealed protocol cannot force one).

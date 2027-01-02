@@ -171,7 +171,7 @@ Record it in the walk's evidence: `python3 rig/walk-report.py <run log> --transc
 ## What a tester is shown (audited 2026-12-23)
 
 The picture (`crates/eye`) now draws, besides the land, the bodies and the boxes: every shot, effect and
-swing; the amber and red marks on the floor under a blow; a species' own signs, hazards and marks; raised
+swing; the amber and red marks on the floor under a blow (the first quarry's charge lane is violet, red when live, as the game paints it); a species' own signs, hazards and marks; raised
 stones, planted shields and plants; the ground in the game's colours (rock through turf, a trodden way, a den's earth); a Blood mage's ground; the Reaver's shadow; the wreck's pieces under their
 beams. The words say the six largest. A veiled creature is neither drawn nor listed. `obs` has a `meters:` line,
 the class's own bars as the game's screen shows them. A piece of the wreck is told only in sight or in reach.

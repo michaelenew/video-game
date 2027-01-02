@@ -391,7 +391,11 @@ impl Session {
     /// the stamp's shivering ring, the crack's churning line, the hurl's slab
     /// at the chest and its mark -- and whether you stand on it. What the
     /// picture draws (`view::wild::stone_marks`), in words; never the intent.
-    fn bred_move(&self, kind: usize, l: &sim::breed::world::Live) -> (String, Option<(u16, u16)>) {
+    pub(crate) fn bred_move(
+        &self,
+        kind: usize,
+        l: &sim::breed::world::Live,
+    ) -> (String, Option<(u16, u16)>) {
         use sim::breed::stone::Attack;
         let w = &self.w;
         let (moves, n) = sim::breed::world::moves_of(kind);
