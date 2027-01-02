@@ -6,7 +6,7 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - is: what a blow is and what it does: `state::hitbox` is the one description of an attack's volume (the overlay and the creature's exchange read it), `resolve_hit` and `apply_hit` decide what happens, `strikes.rs` is the shared "a blow lands"
 - aka: hitbox, state::hitbox, apply_hit, resolve_hit, take_hit, hit test, hit volume, strikes.rs, World::takes, pay_for_a_blow
 - kind: system
-- state: BUILT (state.rs last changed 2027-01-02); the debug overlay and the browser sandbox read the same `hitbox`
+- state: BUILT (state.rs ); the debug overlay and the browser sandbox read the same `hitbox`
 - lives: `crates/sim/src/state.rs`; `crates/sim/src/state/strikes.rs`; `crates/sim/src/state/bred.rs`; `crates/sim/tests/combat.rs`; [combat kernel](../../design/combat-kernel.md)
 - needs: ray-math, move-tables, world-snapshot
 - used by: stun-knockback, defence-guard-dodge, first-hunt-rules, pass-breaker-monster
@@ -19,7 +19,7 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - state: BUILT 2026-10-21 per the design's front matter (`status: built`); classes.md calls it unplayed; the first hunt's animal has its own measured knockdown rule (`knockdown-fall`)
 - lives: `crates/sim/src/state/impact.rs`; `crates/sim/tests/knockback.rs`; `crates/sim/tests/impact.rs`; [stun design](../../design/stun.md)
 - needs: hit-resolution, oven-baked-tuning
-- used by: knockdown-fall, kit-champion, kit-reaver, kit-elementalist, kit-blood-mage, kit-dual-mage
+- used by: knockdown-fall, kit-champion, kit-reaver, kit-elementalist, kit-blood-mage, kit-dual-mage, knockdown-recovery (design: the fall rule builds on the stun weights; docs/context/intent/recovery.md)
 - try: `./scripts/test-all.py -p sim --only knockback,impact`
 
 ### knockdown-fall
@@ -29,7 +29,7 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - state: BUILT for fighters; PARTLY for animals: the combat lead's order (2027-01-02) to throw and floor the Underfall's small bred kinds by the same rule is the open next step (streams.md), state of that not verified
 - lives: `crates/sim/src/state/impact.rs`; `crates/sim/tests/recovery.rs`; `crates/sim/tests/recovery_decisions.rs`; `crates/sim/tests/thrown_animals.rs`; [recovery intent](../intent/recovery.md); [first-hunt knockdown](../creatures/first-hunt-knockdown.md); [knockdown by kind](../creatures/knockdown-by-kind.md); [stun design](../../design/stun.md); [one fall rule (hazards section 4)](../../design/hazards.md)
 - needs: stun-knockback, hit-resolution, oven-baked-tuning
-- used by: first-hunt-rules, kit-champion, kit-reaver, kit-elementalist, kit-blood-mage, kit-dual-mage, pass-breaker-monster (OWED: what a knockdown does to the tail is not specified)
+- used by: first-hunt-rules, kit-champion, kit-reaver, kit-elementalist, kit-blood-mage, kit-dual-mage, pass-breaker-monster (OWED: what a knockdown does to the tail is not specified), knockdown-recovery (design: the stream builds the fall rule; docs/context/intent/recovery.md)
 - try: `./scripts/test-all.py -p sim --only recovery,thrown_animals`
 
 ### defence-guard-dodge
@@ -116,17 +116,17 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - is: the only way to ask the ground anything: `arena::Terrain` (`near`, `around`, `along`, `resolve`, `ground_under`, `relief_at`, `ledge_near`, `hangs`), over one place or the whole valley map; a place's own `arena.solids` is never walked
 - aka: Terrain, arena::Terrain, World::terrain(), arena, solids, ground_under, relief_at, floor_below, the ground, terrain questions
 - kind: system
-- state: BUILT (last changed 2026-12-31); `MAX_SOLIDS` 64 holds only for an arena fought on alone
+- state: BUILT; `MAX_SOLIDS` 64 holds only for an arena fought on alone
 - lives: `crates/sim/src/arena/mod.rs`; `crates/sim/src/arena/relief.rs`; `crates/sim/tests/arena.rs`; `crates/sim/tests/relief.rs`; [maps, valley and arenas](../places/valley-and-arenas.md); [code map: map](../code/sim-world/map.md)
 - needs: atlas-plan, ray-math
-- used by: heave-plates, aiming, harpoon-cart, burrow-surfacing (conceptual: the caller passes it a ground height read from here), arena-rim, drifts
+- used by: heave-plates, aiming, harpoon-cart, arena-rim, drifts
 - try: `./scripts/test-all.py -p sim --only arena,relief`
 
 ### atlas-plan
 - is: the valley as one map of about forty places indexed in 16 m tiles (`atlas.rs`), the height function of the ground between places (`valley::land`, with steepness rules: steeper than `terrain_steepest` is a wall), the valley's layout and roads
 - aka: atlas, Atlas, land, valley::land, height function, tiles, the valley, map, layout, the ground between places
 - kind: system
-- state: BUILT (atlas last changed 2026-12-31); every road and room is walked end to end by `tests/valley.rs`
+- state: BUILT (atlas ); every road and room is walked end to end by `tests/valley.rs`
 - lives: `crates/sim/src/atlas.rs`; `crates/sim/src/valley.rs`; `crates/sim/src/valley/land.rs`; `crates/sim/src/valley/layout.rs`; `crates/sim/tests/valley.rs`; `crates/sim/tests/atlas.rs`; [atlas design](../../design/atlas.md)
 - needs: ray-math
 - used by: terrain-queries, land-mound, heave-plates (map-fixed pattern), arena-rim, underfall
@@ -146,7 +146,7 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - is: a fight's edge as land too steep to climb, rising off the outside of its walls (not a hedge or a tall box); on the map the land holds a room's rim up except at its own door
 - aka: rim, Arena::rim, arena::rim, rim.rs, edge of a fight, edge.rs (the small-map ring rule)
 - kind: system
-- state: BUILT (rim.rs present; held by `tests/rim.rs`); last changed date not checked
+- state: BUILT (rim.rs present; held by `tests/rim.rs`)
 - lives: `crates/sim/src/arena/rim.rs`; `crates/sim/src/edge.rs`; `crates/sim/tests/rim.rs`; [fight spaces](../../design/fight-spaces.md)
 - needs: terrain-queries, atlas-plan
 - used by: first-hunt-rules (the leash disc must be free of fence and wall / inferred)
@@ -156,17 +156,17 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - is: boxes that move (a lift, a ferry, a moving wall) as a function of the frame number and nothing else: never in the snapshot or `shift`, raised into `Terrain` near fighters each frame, carrying their riders
 - aka: drift, Drift, sim::drift, lift, ferry, moving box, carry_riders, Atlas::drifts
 - kind: system
-- state: BUILT (last changed 2026-12-31), held by `tests/drifts.rs`
+- state: BUILT, held by `tests/drifts.rs`
 - lives: `crates/sim/src/drift.rs`; `crates/sim/tests/drifts.rs`; [atlas design](../../design/atlas.md)
 - needs: terrain-queries, atlas-plan
-- used by: harpoon-cart (the same deck-carry idea / inferred)
+- used by: harpoon-cart (the same deck-carry idea / inferred), strider (design: the strider is to be a function of the frame number, moving ground like a drift; docs/world/decisions/0107_the_strider.md)
 - try: `./scripts/test-all.py -p sim --only drifts`
 
 ### fight-space-measure
 - is: a fight space measured in the classes' own units (a reach of 25 m, a jump of 3.9 m, levels, structure, what moves you) rather than in metres; enforced for every versus stage
 - aka: fightspace, fight spaces, reach and jump, the minimap of moves, koth levels
 - kind: system
-- state: BUILT (last changed 2026-12-31), enforced by `tests/fight_space.rs`
+- state: BUILT, enforced by `tests/fight_space.rs`
 - lives: `crates/sim/src/fightspace.rs`; `crates/sim/src/bin/fightspace.rs`; `crates/sim/tests/fight_space.rs`; [fight spaces design](../../design/fight-spaces.md)
 - needs: terrain-queries, move-tables
 - used by: 
@@ -176,10 +176,10 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - is: what lies in the caravan's wreck and what the Novice carries: `Piece`, `Weapon`, `Armour`, `Carry`, the eight wreck pieces (weapons never break, armour wears, salves); `wreck.rs` is the read-only view the game uses (`Camp`, `offer_line`)
 - aka: wreck, salvage, the Novice, Carry, offer_line, the wagon, the hulk (the wagon's shape is `underfall/wreck.rs`: a different file), HULK
 - kind: system
-- state: BUILT (both last changed 2027-01-02); weapons never break (owner, 2027-01-02). Trap: `crates/sim/src/underfall/wreck.rs` is only the wagon's solids, not this
+- state: BUILT; weapons never break (owner, 2027-01-02). Trap: `crates/sim/src/underfall/wreck.rs` is only the wagon's solids, not this
 - lives: `crates/sim/src/salvage.rs`; `crates/sim/src/wreck.rs`; `crates/sim/tests/salvage.rs`; `crates/sim/tests/wreck.rs`; [cut C](../../world/systems/cut-c.md); [code map: creatures and things](../code/sim-world/creatures-and-things.md); [brief 01 novice and looting](../../world/systems/brief-01-novice-and-looting.md); [cut A](../../world/systems/cut-a.md); [cut B](../../world/systems/cut-b.md); [bytes plan](../../world/systems/bytes-plan-novice-kit.md)
 - needs: world-snapshot
-- used by: kit-recruit, morph-creature, class-advancement, look-lights-and-pods (conceptual: the beacon lights a kit lying about, no code read)
+- used by: kit-recruit, morph-creature, class-advancement
 - try: `./scripts/test-all.py -p sim --only salvage,wreck`
 
 ### camp-fire-rest

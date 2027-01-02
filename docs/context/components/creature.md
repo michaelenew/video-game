@@ -6,17 +6,17 @@ Format and rules: [README](README.md). Naming traps first: **"quarry" means two 
 - is: the burrowing tail: the last forty metres of one huge burrower, up out of the ground and fighting; a body of the generator's (limbless, plated) lying along a curve, with its hide as fourteen plates that crack, open and come off; stalks underground, fishes with a twitching tip, commits to a patch of ground that breaks, then the whole tail comes out; one record in the bred pool
 - aka: the quarry, quarry tail, the tail, the burrower, the pass breaker, the predator, the big burrower, the root (its buried body), the tip, the lure, the bait, false quarry, the tail lure, `--quarry`, `--ambush`, `breed::quarry`, Tail
 - kind: creature
-- state: BUILT (last changed 2026-12-31): a live ambush on the High Plane test field (`--ambush 24`) and recorded fights (the intro). The creature page's own phrase "PAUSED with the intro" (code map, breed.md) is stale for the live hunt; the intro film is paused, not the creature. What it does to the ground there is OWED: the drawn swell is the wrong thing, plates are the owner's ask (2027-01-02). The campaign's return encounter is open (creatures.md)
+- state: BUILT: a live ambush on the High Plane test field (`--ambush 24`) and recorded fights (the intro). The creature page's own phrase "PAUSED with the intro" (code map, breed.md) is stale for the live hunt; the intro film is paused, not the creature. What it does to the ground there is OWED: the drawn swell is the wrong thing, plates are the owner's ask (2027-01-02). The campaign's return encounter is open (creatures.md)
 - lives: `crates/sim/src/breed/quarry.rs`; `crates/sim/src/burrow.rs`; `crates/game/src/quarry.rs`; `crates/game/src/quarry/tip.rs`; `crates/hunt/src/quarry.rs`; `crates/sim/tests/quarry.rs`; `crates/sim/tests/quarry_ambush.rs`; [design](../../world/creatures/quarry/design.md); [live hunt page](../first-hour/quarry.md); [ground page](../first-hour/ground-break.md)
 - needs: creature-generator, bred-creatures, burrow-surfacing, heave-plates, bred-moves-and-brain
-- used by: intro-crew-script, intro-cutscene (conceptual: the film stages its own version, it does not read this), harpoon-irons, heave-bowl-failure, pass-breaker-drawn, pass-breaker-gameplay, underfall-threat
+- used by: intro-crew-script, harpoon-irons, heave-bowl-failure, pass-breaker-drawn, pass-breaker-gameplay, underfall-threat
 - try: `./scripts/cargo.sh run --release -p game -- --ambush 24` (or `?ambush=24`; 1 to 40 m); `--quarry` for the lab; `./scripts/test-all.py -p sim --only quarry,quarry_ambush,quarry_burrow`
 
 ### first-hunt-animal
 - is: the plated, frilled, four-legged animal of the first hunt: kind 65, generator seed 33:5 at 5 m with the flesh gene on, with its genes' seven moves plus one big committed charge, its own baked grown skin
 - aka: the first quarry, first quarry, kind 65, 33:5, FIRST_HUNT, `breed::first_hunt`, the plated quarry, the frilled animal, "somewhere between a dinosaur and a mantis" (the owner, 2026-12-27), the club tail animal, is_first_quarry (NOT the burrowing tail `pass-breaker-monster`)
 - kind: creature
-- state: BUILT (last changed 2026-12-31 for the genome file; rules 2027-01-02). Eyes made not dark so it sees a fighter in daylight. Its grown skin is `crates/game/assets/bred/65.bred`; the other nine committed skins are stale and left alone
+- state: BUILT (for the genome file; rules 2027-01-02). Eyes made not dark so it sees a fighter in daylight. Its grown skin is `crates/game/assets/bred/65.bred`; the other nine committed skins are stale and left alone
 - lives: `crates/sim/src/breed/first_hunt.rs`; `crates/sim/src/breed/homes.rs`; `crates/sim/src/breed/world/contact.rs`; `crates/game/assets/bred/65.bred`; `crates/sim/tests/first_hunt.rs`; [first hunt page](../creatures/first-hunt.md); [calibration](../../world/creatures/generator/calibration.md)
 - needs: creature-generator, bred-table, bred-moves-and-brain, bred-creatures
 - used by: first-hunt-rules, first-hunt-young, creature-skins, first-hunt-pose, fight-sheet
@@ -26,7 +26,7 @@ Format and rules: [README](README.md). Naming traps first: **"quarry" means two 
 - is: the three small grazers beside the first hunt's animal (kinds 66 to 68, `FIRST_SMALL`): the cavern teacher's body without its attacks; they part at the charge warning and scatter at a blow, a nearby death or a hunter in reach, watch from safety, leave no plate or trophy
 - aka: the three small ones, grazers, FIRST_SMALL, the herd of the first hunt, the small ones, young
 - kind: creature
-- state: BUILT (homes.rs last changed 2026-12-31); a grazer falls to two sword chains
+- state: BUILT (homes.rs ); a grazer falls to two sword chains
 - lives: `crates/sim/src/breed/homes.rs`; `crates/sim/src/breed/world/flight.rs`; `crates/sim/tests/first_hunt.rs`; [first hunt page](../creatures/first-hunt.md)
 - needs: first-hunt-animal, teacher-animal, bred-creatures
 - used by: first-hunt-rules
@@ -56,7 +56,7 @@ Format and rules: [README](README.md). Naming traps first: **"quarry" means two 
 - is: the companion that becomes what it is fed: unformed in the wreck, its first meal gives it form and each part changes it; kept in the snapshot a seat each; appetite says when it eats and what a meal lends
 - aka: morph, the unformed morph, Morph, the pet, the follower, the companion, morph_seat, appetite, the Recruit's creature, tend (the reader crate)
 - kind: creature
-- state: BUILT (morph.rs last changed 2026-12-31); the Story leaves an unformed creature at the wreck until the Recruit offers a hand (owner, 2026-12-29). Older "starting follower" descriptions are superseded
+- state: BUILT (morph.rs ); the Story leaves an unformed creature at the wreck until the Recruit offers a hand (owner, 2026-12-29). Older "starting follower" descriptions are superseded
 - lives: `crates/sim/src/breed/morph.rs`; `crates/sim/src/morph_seat.rs`; `crates/sim/src/appetite.rs`; `crates/sim/tests/morph.rs`; `crates/sim/tests/morph_seat.rs`; `crates/sim/tests/morph_meal.rs`; [exploration 0022](../../design/exploration/0022_crossbreeding.md); [morph-z](../../world/systems/morph-z.md); [brief 02 morph evolution](../../world/systems/brief-02-morph-evolution.md); [cut X](../../world/systems/morph-x.md); [cut Y](../../world/systems/morph-y.md); [cut H](../../world/systems/morph-h.md); [cut M](../../world/systems/morph-m.md); [cut N (--morph)](../../world/systems/morph-n.md); [bytes plan](../../world/systems/bytes-plan-morph.md)
 - needs: creature-generator, world-snapshot, novice-recruit-kit
 - used by: class-advancement
@@ -108,6 +108,6 @@ Format and rules: [README](README.md). Naming traps first: **"quarry" means two 
 - kind: creature
 - state: OWED (named in underfall-threat; no creature exists for it as far as I found; the crossing's "armoured swimmer" kind is listed in `underfall-crossing-fights`, so one may be a tuned bred kind: state not verified)
 - lives: OWED: none yet; nearest code is the water rules `crates/sim/src/water.rs` and the bred pool `crates/sim/src/breed/world.rs`
-- needs: bred-creatures, creature-generator
+- needs: bred-creatures, creature-generator, water-rules (design: the fin beast is to swim and be shot by the water rules; docs/world/water-bodies/README.md)
 - used by: underfall-threat (OWED), underfall-crossing-fights (OWED)
 - try: (nothing yet)

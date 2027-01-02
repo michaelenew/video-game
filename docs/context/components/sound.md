@@ -4,7 +4,7 @@
 - is: the game's voice, derived: synthesis kit, instruments (blow by weight and material, telegraph as long as its startup, growl by throat, stone, fire, blood, wind, plough, splash) and contact/strain/fracture foley; nothing is recorded.
 - aka: crates/sound, patches, synth, foley, the voice, sound design, Patch::render, no recordings
 - kind: sound
-- state: BUILT (last touched 2027-01-02); owner found the opening's effects poor across cuts (2026-12-29); what it sounds like needs ears, not a test
+- state: BUILT; owner found the opening's effects poor across cuts (2026-12-29); what it sounds like needs ears, not a test
 - lives: `crates/sound/src/lib.rs`; `crates/sound/src/patch.rs`; `crates/sound/src/synth.rs`; `crates/sound/src/foley.rs`; [sound design](../../design/sound.md); [sound page](../sound.md); [0005 sound, derived](../../design/exploration/0005_sound.md)
 - needs: none
 - used by: sound-cues, sound-advancement-cue, sound-sheet-tool, opening-sound
@@ -14,10 +14,10 @@
 - is: what the simulation's transitions mean as sounds: the world diffed before and after one tick into a fixed list of cues (a patch and a place), shared by live play, replay and the fight report; the game only plays them.
 - aka: cue.rs, cues, the cue table, transition sounds, footsteps on material
 - kind: sound
-- state: BUILT (last touched 2027-01-02); the camp fire rest's sound cue is OWED (streams.md)
+- state: BUILT; the camp fire rest's sound cue is OWED (streams.md)
 - lives: `crates/sound/src/cue.rs`; `crates/game/src/sound.rs`
 - needs: sound-voice
-- used by: opening-sound, pass-breaker-gameplay, camp-fire-rest (conceptual: owed, fire.rs makes no cue yet)
+- used by: opening-sound, pass-breaker-gameplay
 - try: `cargo run -p sound --example sheet`; `./scripts/test-all.py -p sound`
 
 ### sound-advancement-cue
