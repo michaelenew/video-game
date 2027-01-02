@@ -83,15 +83,18 @@ The nine integration tests passed against the optimized simulation at
 
 ## Recovery against terrain
 
-Exploratory simulation probes at `fcc852e97` used real Champion hammer hits.
-Frames are measured from contact.
-
-| Surface | Setup and observed result |
-| --- | --- |
-| Wall | On the proving ground at x 13.2, z 8, the defender stopped at x 13.5, went prone at +27 and could act at +65. |
-| Ledge descent | On the low platform at x 8.8, z 0, the defender crossed the east edge, fell 1.5 m, went prone at +37 and could act at +75. |
-| Ledge catch | On the Range tower at (22.8, 12, 0), with the hammer set to 9 m/s lift and 3.2 m/s shove, the tumbling defender caught the east rim at +45. The catch cleared the reaction. |
-| Water | On the Underfall west bank at x −19, z 405 with a fight enabled, the defender went from a grounded hit to swimming with control at +16. |
+`recovery_terrain` holds them as tests (real Champion hammer tap, frames from
+contact; `--nocapture` prints them). Reproduced on this tree: wall (proving
+ground x 13.2, z 8) stops at x 13.5, prone +27, acts +65; low platform
+descent (x 8.8, z 0) falls 1.5 m, prone +37, acts +75; Range tower rim
+(22.8, 12, 0), hammer lift 9 and shove 3.2 set as Oven knobs, caught +45 and
+the reaction clears; Underfall bank (x -19, z 405) control +16, afloat +15,
+never prone. Traps: a held middle click is the charged shockwave, tap it; the
+valley is peaceful, so the water test sets `heave.line = RANGE_LINE` to make
+it a fight; `Player::swimming` is the Blood mage's ground, use `water::afloat`.
+The same file holds the light-poke rule: no left-click poke floors a
+defender at full or a quarter health, and its stun stays within the table
+plus the swell. The Elementalist's Bolt hurts no fighter (`beam.rs`).
 
 ## By class
 
