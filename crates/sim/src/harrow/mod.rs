@@ -26,6 +26,7 @@ pub mod proof;
 pub mod start;
 pub mod trees;
 pub mod wall;
+pub mod way;
 
 pub use wall::past_the_edge;
 

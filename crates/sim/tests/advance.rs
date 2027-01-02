@@ -188,7 +188,7 @@ fn without_the_plate_or_out_of_any_mark_a_hunter_gives_nothing() {
         // Out of any mark: by the fire, between two hunters, on the road.
         for map in [
             V3::new(sim::arena::cm(-4600), Fx::from_int(1), sim::arena::cm(300)),
-            V3::new(sim::arena::cm(-5750), Fx::from_int(1), sim::arena::cm(300)),
+            V3::new(sim::arena::cm(-5700), Fx::from_int(1), sim::arena::cm(-250)),
             V3::new(sim::arena::cm(-6200), Fx::from_int(1), sim::arena::cm(2400)),
         ] {
             let mut w = at_hunter(to);
@@ -240,23 +240,20 @@ fn one_press_of_x_before_each_hunter_is_exactly_that_class_with_the_flash_and_th
 }
 
 /// One stands inside one mark only: the five are apart, in the order of the
-/// movers, clear and level.
+/// movers, clear and level, each 6 m or more from every other (staged round
+/// the camp, not in a line).
 #[test]
 fn the_five_marks_are_apart_in_mover_order() {
     assert_eq!(HUNTERS.map(|h| h.class), MOVERS);
     for (i, a) in HUNTERS.iter().enumerate() {
-        if let Some(b) = HUNTERS.get(i + 1) {
-            let (dx, dz) = ((a.mark.x - b.mark.x) as f64, (a.mark.z - b.mark.z) as f64);
-            let d = (dx * dx + dz * dz).sqrt();
-            assert!((500.0..700.0).contains(&d), "about 6 m apart: {d}");
-        }
         for b in HUNTERS.iter().skip(i + 1) {
             let (dx, dz) = ((a.mark.x - b.mark.x) as f64, (a.mark.z - b.mark.z) as f64);
             let d = (dx * dx + dz * dz).sqrt();
             assert!(
-                d > (a.mark.radius + b.mark.radius) as f64 + 100.0,
-                "{:?}",
-                a.class
+                d > (a.mark.radius + b.mark.radius) as f64 + 100.0 && d >= 600.0,
+                "{:?} and {:?} are not 6 m apart: {d}",
+                a.class,
+                b.class
             );
         }
     }

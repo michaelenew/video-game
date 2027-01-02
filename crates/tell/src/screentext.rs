@@ -617,7 +617,7 @@ fn yard_prompt(w: &World) -> Option<&'static str> {
     if !Road::field(w) {
         return None;
     }
-    if sim::targets::near_teacher(w, 0) {
+    if sim::targets::near_teacher(w, 0) && sim::targets::has_lesson(w, 0) {
         return Some("X  Train with the captain");
     }
     if !w.near_proof(0) {

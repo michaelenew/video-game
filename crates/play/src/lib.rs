@@ -1014,8 +1014,9 @@ impl Session {
             "the Recruit at the roadside hunter".to_string()
         } else if matches!(scn, "recruit_camp" | "recruit_hunt_bare" | "recruit_hunter") {
             // The Recruit in Harrowgate as the summit leaves it, or on a camp
-            // hunter's mark with the plate (`sim::harrow::start`). The wreck
-            // loot is not in a start, so the hands are bare.
+            // hunter's mark with the plate (`sim::harrow::start`). Since the
+            // camp line carries the kit, `recruit_camp` holds the spear;
+            // `recruit_hunt_bare` keeps the empty hands it always had.
             let hunter = scn == "recruit_hunter";
             if top || morph_on || args.len() > 1 + usize::from(hunter) {
                 return err("usage", "a Recruit's camp start takes no more", usage);
@@ -1035,6 +1036,8 @@ impl Session {
                     }
                     Err(e) => return e,
                 }
+            } else if scn == "recruit_hunt_bare" {
+                sim::harrow::start::recruit_camp_start_bare()
             } else {
                 sim::harrow::start::recruit_camp_start()
             };

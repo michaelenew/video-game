@@ -3156,7 +3156,10 @@ impl Look {
                 ahead.z.atan2(ahead.x)
             }
             _ if opts.flag("--quarry") || opts.flag("--ambush") => std::f32::consts::FRAC_PI_2,
-            _ if harrow => camp::guidance::road_yaw(false),
+            _ if harrow => practice_at_camp(opts).map_or_else(
+                || camp::guidance::road_yaw(false),
+                |start| camp::guidance::opening_yaw(&start.world()),
+            ),
             _ if underfall => UNDERFALL_YAW,
             _ => 0.0,
         };
@@ -10635,6 +10638,7 @@ fn apply_poses(
         }
         let pose = cart::crew::aboard(&sim, owner, skeleton, pose);
         let pose = keep::offer_hand(&sim, owner, pose);
+        let pose = camp::first_stance(&sim, owner, pose);
         let pose = view::pose::seed(&sim.cur, owner, pose);
         skins.push(view::skeleton::solve(skeleton, &pose));
     }
@@ -11253,7 +11257,11 @@ mod tests {
         let start = super::practice_at_camp(&opts).unwrap();
         let w = start.world();
         let look = super::Look::opening(&opts);
-        assert_eq!(look.yaw, super::camp::guidance::road_yaw(false));
+        assert_eq!(look.yaw, super::camp::guidance::opening_yaw(&w));
+        assert!(
+            (look.yaw - super::camp::guidance::road_yaw(false)).abs() > 0.2,
+            "not the teacher's board any more"
+        );
         assert_eq!(look.pitch, super::UNDERFALL_PITCH);
         assert!(w.harrow_hunt_laid());
         assert!(w.standing_course().is_none());

@@ -1,0 +1,65 @@
+REPORT
+
+1. What I did, in order
+   frame 1428: Sent `help`, then `start recruit_hunt_tenth recruit`. I began as a Recruit with a guard's spear at about a tenth of health. The hunter said to go over the rise and bring back a plate from the big one.
+   frame 1548-2013: Walked west (look 180) over the rise. I saw a fort-like ruin with a flag on my right. At t=2013 the big four-legged creature (b65) showed up 61 m away.
+   frame 2166-2438: Used `go b65`. Three small red creatures (b66, b67, b68) were around it. The walk stopped at t=2438 with "a fight: from here it is your own presses".
+   frame 2609-2730: The big one dropped its head and raked a foot, and a violet lane appeared on the floor. I dodged sideways (a+dodge). The lane turned red and it charged straight past me. Then "its head sinks and its frill goes down".
+   frame 2801: First hit landed, 15 damage. It stood up again and I backed off.
+   frame 2850-5800: Repeated the same loop for about 5000 frames. I backed off and dodged each lane, fan and disc telegraph. I struck whenever the head hung. I also learned that walking-phase pokes work (8 damage).
+   frame 3508: It reared up and a violet disc showed under me, a stomp. I dodged out backwards.
+   frame 5347: A violet fan appeared behind it (tail sweep). I dodged forward through it.
+   frame 4536, 6738: It raised its tail and shot quills. I sidestepped and took no damage.
+   frame 7762: Killed b65 ("kill you killed b65 ... LYING DEAD"). "A loose plate by a glowing marker @-182.9,64.0" appeared.
+   frame 7810-7811: Walked to the plate and `take`: "You lift the quarry plate".
+   frame 8642-9098: Walked back to camp via -89,40 and then -55.5,0. The hunters were there.
+   frame 9099: `take` in front of the Elementalist: "You become the Elementalist." My kit became lmb stone pillar, mmb fire pillar, rmb air ball.
+   frame 9483-9909: Walked to the training teacher (-27.5,-8.5) and `use`. My bar went to full. I did the stone, fire, wind and wind-through-fire lessons on targets.
+   frame 10788-11325: Went to the small creatures (b67, b68) and fired a wind ball near one. They did not react.
+   frame 12053-14677: Walked west to a cliff wall near -300,40. I pointed the stone pillar at my own feet and it lifted me about 9 m, but it did not get me over the cliff.
+   frame 14677-18274: Walked back to camp.
+   frame 18874-24015: Walked east through the camp props. Got stuck on props (t=19774), then jumped a low wall and reached dressed stone near 93,-50.
+   frame 24369-27699: Tried to climb a steep slope near 107,-30 and stalled at y=12. Went around and ended up swimming at a gorge near 79,97 with falling water.
+   frame 28743: Looked back west and saw the camp and a far mountain with orange dots above it.
+   frame 30684: Swam back to the teacher. The "ride" lesson (fire then wind) lifted me 7 m (frame 31091). The "structure jump" lesson (frame 31192-31343) I did not complete.
+   frame 32738-37470: Walked to the fort ruin at -165,20 and around it, then down to a stream and up steep ground near -260,160. I was walled in by cliffs, then returned to about -290,72 and stopped at t=37470 (session clock 10:00).
+
+2. The moments
+   Arrival: I expected a clear goal and a fight. The game gave a hunter's line ("Over the rise, grazing by the stream. Bring me a plate from the big one.") and a nearly dead character (a tenth of health) with a spear (frame 1428).
+   First sight: At frame 2013 the big creature b65 (about 5 m long) was 61 m away. Later, at frame 2458, I saw it as a red horned, frilled, four-legged beast. Three small red ones were standing near it.
+   First fight: Frames 2609-2801. I expected to just stab it. Instead it telegraphed a violet lane on the floor, then charged. After the charge it hung its head for a moment. My first hit landed at frame 2801 (15 damage, bar "nearly full"). It killed nothing of mine, but one hit would have killed me at a tenth of health. It took until frame 7762 to kill it.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frame 3255-3420: It ran or walked away when I tried to chase it, and `wake` kept stopping my steps. I switched to plain steps and pokes.
+   frames 2850-7700: The fight was slow. Each hit did 8 or 15 damage against a big health bar, and a hit window lasted about a second. That was about 100 commands for one creature. I tried holding lmb, which gave no repeat hits. Pressing lmb in short pulses ("raw lmb 8; raw - 6; raw lmb 8") worked.
+   frame 4402, 5142, 6612: I often arrived a moment after the head came up and lost the window.
+   frame 14677: Pillar-climbing a cliff did not get me anywhere. I only got about 5-9 m up.
+   frame 19774: Stuck between camp props (position unchanged after d and w). Jumping and strafing freed me at frame 20234.
+   frame 25269-26169: Stuck on a steep slope near 107,-30 for about 1800 frames (I tried w+jump). I got out by turning.
+   frame 35880: Boxed in by cliffs around -260,160.
+   frame 18274: `go 150 0` refused: "has not been on your screen".
+
+3b. Where I was when I stopped, and why I stopped
+   frame 37470: standing on grass near -290,72 after walking back from a cliff-walled area. I stopped because the 10:00 session-minute minimum was reached (nothing left I wanted to do was blocking me).
+   What I still wanted to do next: finish the "structure jump" lesson; try the other camp characters (the Shadow Reaver, Blood mage and Dual mage); find the source of the orange dots above the far mountain (frame 28743); cross the steep cliffs to see what was beyond. Nothing in the game stopped me; I decided to stop.
+
+4. I wish I could ...
+   - Hit more than once per window when it hangs its head, so the fight is not about 100 commands.
+   - Hold lmb to keep attacking. Holding did nothing after the first strike; I only found pulsed presses worked.
+   - See the creature's actual hit reach, so I would not swing at 3.4 m when it was out of range (frames 4058-4066).
+   - Tell whether the crosshair needs to be on the creature. It often sat above the model and still hit (frames 5491-5606).
+   - Know which direction a violet fan will sweep (frame 5347). I found the answer by dodging forward.
+   - Use `go` toward things I had not yet seen, for example the eastern side (frame 18274).
+   - Cross cliff walls. Stone pillars only lifted me a few metres (frame 14538-14677).
+
+5. It would be cool if ...
+   - The creature's health bar were a real number, so I could tell my progress (I had to read "about four tenths" etc.).
+   - The game told me whether a pillar's lift was enough to mount a ledge.
+   - There were a clear path or landmark to the orange dots above the far mountain.
+
+6. Would I go on? Why, or why not?
+   Yes, with caution. The telegraph-and-dodge fight was readable: violet lane then red lane, violet disc then red disc, violet fan then red fan, and the head hanging as the opening. Turning in the plate gave an immediate power upgrade and healing. The fight took too many presses for one creature, and getting stuck on props and slopes broke the flow.
+
+7. Answers at pauses
+   The game never asked a question at a pause.

@@ -672,7 +672,6 @@ pub fn draw(
         && let Some(i) = front.roster.active
         && sim.cur.standing_course().is_none()
         && sim.cur.harrow_hunt_laid()
-        && sim.cur.players[0].kit.is_graduated()
     {
         let changed = if let Some(start) = front.roster.hunters[i].camp.as_mut() {
             sim::replay::Camp::record(start, &sim.cur, &sim.meals)
