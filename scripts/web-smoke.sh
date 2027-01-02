@@ -120,6 +120,17 @@ if command -v flock >/dev/null; then
   fi
 fi
 
+# **Steps side by side** (2027-01-02). Measured on four cores with no graphics card
+# (docs/context/code-health.md): a drawn page takes about 85 s to its first picture
+# alone and 89 to 91 s with three beside it, because it waits on the software
+# renderer rather than on the processors. So the steps that do not depend on one
+# another run in lanes: the front menu; the menu's two tabs and the diagnosis; and
+# the plain page, the replay with its judge, the painted look and the room.
+# WEB_LANES=1 is the old one-at-a-time order. The default is what the memory
+# allows (a browser holds 3 to 5.6 GB): one lane for each 5 GB, at most three.
+memory_gb=$(awk '/^MemTotal:/ { print int($2 / 1048576) }' /proc/meminfo 2>/dev/null || echo 0)
+LANES="${WEB_LANES:-$(( memory_gb / 5 > 3 ? 3 : (memory_gb / 5 < 1 ? 1 : memory_gb / 5) ))}"
+
 built_from() { cat target/web-from.txt 2>/dev/null || echo "an unknown commit"; }
 
 # The browsers this user has running. Each step starts one and closes it; one
@@ -133,18 +144,25 @@ chromes() { pgrep -u "$(id -u)" -f chrome-headless-shell | tr '\n' ' ' || true; 
 step() {
   local name="$1" from=$SECONDS before after pid code=0
   shift
-  before=$(chromes)
-  if [ -n "$before" ]; then
-    echo "web-smoke: FAIL: a browser from before is still alive (pid $before); stop it (kill $before) and run again" >&2
-    return 1
+  # Side by side (LANES above 1) the browsers beside it are other lanes', so it
+  # cannot tell whose is whose: the whole run is checked before it starts and
+  # swept after it ends.
+  if [ "$LANES" = 1 ]; then
+    before=$(chromes)
+    if [ -n "$before" ]; then
+      echo "web-smoke: FAIL: a browser from before is still alive (pid $before); stop it (kill $before) and run again" >&2
+      return 1
+    fi
   fi
   echo "web-smoke: $name"
   "$@" || code=$?
-  after=$(chromes)
-  for pid in $after; do
-    echo "web-smoke: $name left a browser alive (pid $pid, $(ps -o rss= -p "$pid" | tr -d ' ') kB); closing it"
-    kill "$pid" 2>/dev/null || true
-  done
+  if [ "$LANES" = 1 ]; then
+    after=$(chromes)
+    for pid in $after; do
+      echo "web-smoke: $name left a browser alive (pid $pid, $(ps -o rss= -p "$pid" | tr -d ' ') kB); closing it"
+      kill "$pid" 2>/dev/null || true
+    done
+  fi
   [ "$code" = 0 ] || return "$code"
   echo "web-smoke: $name ok, $((SECONDS - from)) s"
 }
@@ -187,24 +205,87 @@ python3 -m http.server --directory target/web "$PORT" >/dev/null 2>&1 &
 SERVER=$!
 sleep 1
 
-step "the plain page" node crates/web/smoke.mjs "http://127.0.0.1:$PORT/${WEB_QUERY:+?$WEB_QUERY}" "$OUT"
-
-# The page saves a replay with Y, and this build reproduces it bit for bit:
-# the file leaves the browser and goes through the harness that judges fights
-# (`docs/design/replays.md`). The judge exits non-zero if the replay does not
-# reproduce, which fails the smoke.
-step "a replay saved" node crates/web/replay-smoke.mjs "http://127.0.0.1:$PORT/${WEB_QUERY:+?$WEB_QUERY}" "${OUT%.png}"
 judge() { cargo run -q -p hunt --bin replay -- "${OUT%.png}.replay" | head -4; }
-step "the replay judged" judge
+BASE="http://127.0.0.1:$PORT/"
+ASKED="$BASE${WEB_QUERY:+?$WEB_QUERY}"
 
-step "the front menu" node crates/web/front-smoke.mjs "http://127.0.0.1:$PORT/" "${OUT%.png}-front"
+# The steps, in three groups that a lane takes whole. Each stops at its first
+# failure.
+group_rest() {
+  step "the plain page" node crates/web/smoke.mjs "$ASKED" "$OUT" || return
+  # The page saves a replay with Y, and this build reproduces it bit for bit:
+  # the file leaves the browser and goes through the harness that judges fights
+  # (`docs/design/replays.md`). The judge exits non-zero if the replay does not
+  # reproduce, which fails the smoke.
+  step "a replay saved" node crates/web/replay-smoke.mjs "$ASKED" "${OUT%.png}" || return
+  step "the replay judged" judge || return
+  # A painted look compiles shaders of its own, and one that the browser refuses
+  # takes the page down (2026-12-24, `wash.wgsl`): one of them is loaded too.
+  step "a painted look" node crates/web/smoke.mjs "${BASE}?look=brushed" "${OUT%.png}-painted.png" || return
+  [ "${WEB_ROOM:-1}" = 0 ] || step "two tabs in a room" node crates/web/room-smoke.mjs "$ASKED" "${OUT%.png}-room"
+}
+group_front() {
+  step "the front menu" node crates/web/front-smoke.mjs "$BASE" "${OUT%.png}-front"
+}
+group_menu() {
+  [ "${WEB_ROOM:-1}" != 0 ] || return 0
+  step "two tabs by the menu" node crates/web/menu-smoke.mjs "$ASKED" "${OUT%.png}-menu" || return
+  step "a room that cannot form" node crates/web/diag-smoke.mjs "$ASKED" "${OUT%.png}-diag"
+}
 
-# A painted look compiles shaders of its own, and one that the browser refuses
-# takes the page down (2026-12-24, `wash.wgsl`): one of them is loaded too.
-step "a painted look" node crates/web/smoke.mjs "http://127.0.0.1:$PORT/?look=brushed" "${OUT%.png}-painted.png"
-
-if [ "${WEB_ROOM:-1}" != 0 ]; then
-  step "two tabs in a room" node crates/web/room-smoke.mjs "http://127.0.0.1:$PORT/${WEB_QUERY:+?$WEB_QUERY}" "${OUT%.png}-room"
-  step "two tabs by the menu" node crates/web/menu-smoke.mjs "http://127.0.0.1:$PORT/${WEB_QUERY:+?$WEB_QUERY}" "${OUT%.png}-menu"
-  step "a room that cannot form" node crates/web/diag-smoke.mjs "http://127.0.0.1:$PORT/${WEB_QUERY:+?$WEB_QUERY}" "${OUT%.png}-diag"
-fi
+started=$SECONDS
+case "$LANES" in
+  1)
+    # The old order, one browser at a time, its output as it happens.
+    step "the plain page" node crates/web/smoke.mjs "$ASKED" "$OUT"
+    step "a replay saved" node crates/web/replay-smoke.mjs "$ASKED" "${OUT%.png}"
+    step "the replay judged" judge
+    group_front
+    step "a painted look" node crates/web/smoke.mjs "${BASE}?look=brushed" "${OUT%.png}-painted.png"
+    if [ "${WEB_ROOM:-1}" != 0 ]; then
+      step "two tabs in a room" node crates/web/room-smoke.mjs "$ASKED" "${OUT%.png}-room"
+      group_menu
+    fi
+    ;;
+  *)
+    mapfile -t stale < <(chromes | tr ' ' '\n' | grep .)
+    if [ ${#stale[@]} -gt 0 ]; then
+      echo "web-smoke: FAIL: a browser from before is still alive (pid ${stale[*]}); stop it and run again" >&2
+      exit 1
+    fi
+    echo "web-smoke: $LANES lanes side by side (WEB_LANES=1 for one at a time); each lane's log is printed when it ends"
+    lane_of() { # lane_of <name> <groups...>
+      local name=$1 g
+      shift
+      for g in "$@"; do "group_$g" || return; done
+    }
+    names=() pids=()
+    if [ "$LANES" = 2 ]; then
+      lanes=("front" "rest menu")
+    else
+      lanes=("front" "menu" "rest")
+    fi
+    i=0
+    for l in "${lanes[@]}"; do
+      i=$((i + 1))
+      ( lane_of "lane $i" $l ) >"target/web-smoke-lane-$i.log" 2>&1 &
+      pids+=($!)
+    done
+    lane_failed=0
+    i=0
+    for pid in "${pids[@]}"; do
+      i=$((i + 1))
+      code=0
+      wait "$pid" || code=$?
+      echo "web-smoke: ---- lane $i (${lanes[$((i - 1))]}), exit $code ----"
+      cat "target/web-smoke-lane-$i.log"
+      [ "$code" = 0 ] || lane_failed=1
+    done
+    for pid in $(chromes); do
+      echo "web-smoke: a browser was left alive (pid $pid, $(ps -o rss= -p "$pid" | tr -d ' ') kB); closing it"
+      kill "$pid" 2>/dev/null || true
+    done
+    echo "web-smoke: $LANES lanes: the steps took $((SECONDS - started)) s by the clock"
+    [ "$lane_failed" = 0 ] || exit 1
+    ;;
+esac
