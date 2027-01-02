@@ -4253,10 +4253,13 @@ impl World {
             std::array::from_fn(|i| wire[i].turned(self.players[i].carry_yaw));
         let before_bred = self.bred.live;
         let before_hunters = std::array::from_fn(|i| bred::target(&self.players[i]));
-        let bred_blows = self.step_the_bred(here, &looks);
+        let mut bred_blows = self.step_the_bred(here, &looks);
         // The pass breaker is the pit's clock (`underfall::clock`): when it is
-        // there, and where it goes until it is let to choose.
-        self.tend_the_pass_breaker(&before_bred, here);
+        // there, and where it goes until it is let to choose. Its back, out of
+        // the floor and rushing by, is a blow like a body's on the run.
+        if let Some(blow) = self.tend_the_pass_breaker(&before_bred, here) {
+            bred_blows.blows[blow.slot] = Some(blow);
+        }
 
         // **The species' own rules**, after its bodies have moved and before
         // anybody else does: where its tar spreads, when a vent blows. Then

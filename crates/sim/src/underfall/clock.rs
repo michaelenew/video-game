@@ -39,7 +39,7 @@
 
 use crate::arena::Terrain;
 use crate::breed::quarry;
-use crate::breed::world::{LIVE, Live};
+use crate::breed::world::{Blow, LIVE, Live};
 use crate::fixed::Fx;
 use crate::math::{V3, atan2_turns, wide_flat_dist};
 use crate::state::World;
@@ -152,6 +152,25 @@ fn fits(here: &Terrain, from: V3, dir: V3, len: i32) -> bool {
     true
 }
 
+/// How long its back is behind its head, metres, and a little more.
+const BODY: i32 = 36;
+
+/// **Is a pass's whole track dry land**: from its body's end behind `from` to
+/// `run` metres along `dir`, no water and no hole. It throws earth up, and a
+/// lake or a hole has none to throw.
+fn dry(here: &Terrain, from: V3, dir: V3, run: i32) -> bool {
+    (-BODY..=run).step_by(4).all(|s| {
+        let at = from.add(dir.scale(Fx::from_int(s)));
+        let up = V3::new(at.x, from.y, at.z);
+        here.water_depth_at(up).is_none() && !here.in_hole(up.x, up.z)
+    })
+}
+
+/// A pass may be laid here: [`fits`] and [`dry`].
+fn lays(here: &Terrain, from: V3, dir: V3, len: i32, run: i32) -> bool {
+    fits(here, from, dir, len) && dry(here, from, dir, run)
+}
+
 /// The same way, the other way round.
 fn turned_back(v: V3) -> V3 {
     V3::new(v.x.neg(), Fx::ZERO, v.z.neg())
@@ -195,7 +214,7 @@ pub fn lay(here: &Terrain, me: V3, origin: V3, k: usize) -> Option<(V3, Fx)> {
                 .add(l.scale(Fx::from_int(side * p.half))),
             me.y,
         );
-        fits(here, start, across, 2 * p.half).then(|| (start, atan2_turns(across.z, across.x)))
+        lays(here, start, across, 2 * p.half, 2 * p.half).then(|| (start, atan2_turns(across.z, across.x)))
     });
     usual.or_else(|| {
         for r in [10, 20, 30, 40] {
@@ -207,7 +226,7 @@ pub fn lay(here: &Terrain, me: V3, origin: V3, k: usize) -> Option<(V3, Fx)> {
                 );
                 for len in [2 * p.half, p.half] {
                     for across in [l, turned_back(l)] {
-                        if fits(here, start, across, len) {
+                        if lays(here, start, across, len, 2 * p.half) {
                             return Some((start, atan2_turns(across.z, across.x)));
                         }
                     }
@@ -265,18 +284,21 @@ impl World {
 
     /// **Tend the pass breaker**, once a frame, after the pool has stepped and
     /// with `before` the pool as that step found it. In the pit only, while
-    /// the Recruit's clock runs.
-    pub(crate) fn tend_the_pass_breaker(&mut self, before: &[Live; LIVE], here: &Terrain) {
+    /// the Recruit's clock runs. **The blow its back has out** along a pass,
+    /// if a plate is out of the floor (`quarry::pass_blow`).
+    pub(crate) fn tend_the_pass_breaker(
+        &mut self,
+        before: &[Live; LIVE],
+        here: &Terrain,
+    ) -> Option<Blow> {
         if !self.bred.on || !crate::underfall::is(self.arena) {
-            return;
+            return None;
         }
-        let Some(age) = self.heave.pit_age() else {
-            return;
-        };
+        let age = self.heave.pit_age()?;
         // **A killed one stays killed**: its carcass is the hunt's end. Nothing
         // more is laid while it lies.
         if self.bred.live.iter().any(|l| quarry::is(l) && !l.alive()) {
-            return;
+            return None;
         }
         let ours = self
             .bred
@@ -302,7 +324,7 @@ impl World {
             if let Some(s) = ours {
                 self.bred.live[s] = Live::EMPTY;
             }
-            return;
+            return None;
         };
         let me = self.players[who].pos;
         let (seed, seats) = (self.frame | 1, self.seats as usize);
@@ -338,6 +360,10 @@ impl World {
                     // The end: the first two are gone; the third is let go.
                     if k + 1 < PASSES.len() {
                         self.bred.live[s] = Live::EMPTY;
+                    } else {
+                        // Let go: whom the back ran over is struck again.
+                        quarry::pass_over(&mut self.bred.live[s]);
+                        self.bred.live[s].struck = 0;
                     }
                 } else {
                     let was = before[s].pos();
@@ -350,14 +376,16 @@ impl World {
                         V3::new(to.x, y, to.z),
                         heading,
                         crest(k, into),
+                        |v| here.still_at(v),
                     );
+                    return quarry::pass_blow(&self.bred.live[s], s);
                 }
             } else if k + 1 == PASSES.len() && into == frames(&p) {
                 // The last pass could not be laid: the hunt is let go at its
                 // own point now, not half a minute on.
                 self.lay_the_hunt(here, me, origin, seed, seats);
             }
-            return;
+            return None;
         }
         // **Nobody may live on its root**: its blows do not reach the ground by
         // it, so a fighter who walks up and stands there is never touched.
@@ -376,7 +404,7 @@ impl World {
             }
         }
         if age < hunt_from() {
-            return;
+            return None;
         }
         match ours {
             Some(s) => {
@@ -388,6 +416,7 @@ impl World {
             None if self.frame % RETURN == 0 => self.lay_the_hunt(here, me, origin, seed, seats),
             None => {}
         }
+        None
     }
 
     /// The hunt, [`SPAWN`] metres off the Recruit.

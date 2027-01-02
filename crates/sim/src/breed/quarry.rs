@@ -672,6 +672,38 @@ fn crested(c: Fx) -> Pose {
     CRESTS.map(|p| V3::new(p.x, p.y.sub(sunk), p.z))
 }
 
+/// **The floor a pass's back rides over**, metres above its root, at the
+/// body's middle (half way along it) and at its end: the clock samples the
+/// ground there each frame ([`pass_to`]) and they are kept in the stage the
+/// pass does not use (`was`), offset so that a fall is as good as a rise. The
+/// plates between lie on the line through the root and those two.
+fn pass_floors(s: &Stage) -> [Fx; 2] {
+    let mid = Fx::from_raw((s.frame - 32_768) << 8);
+    let end = s.far.sub(PASS_BIAS);
+    [mid, end]
+}
+
+/// Added to the end's floor so it is kept as a length, which is never below
+/// nought (metres; a pass's floor may fall this far under its root).
+const PASS_BIAS: Fx = fx(64, 1);
+
+/// How far the floor under a pass is above its root, `behind` metres back
+/// along it: the line through the root and the two samples.
+fn floor_behind(floors: [Fx; 2], behind: Fx) -> Fx {
+    let [mid, end] = floors;
+    let half = along(&CRESTS, Fx::ratio(1, 2)).x.neg();
+    let whole = CRESTS[3].x.neg();
+    let behind = behind.max(Fx::ZERO);
+    if behind <= half {
+        mid.mul(behind.div(half.max(fx(1, 10))))
+    } else {
+        mid.add(
+            end.sub(mid)
+                .mul(behind.sub(half).div(whole.sub(half).max(fx(1, 10)))),
+        )
+    }
+}
+
 const BURIED: Pose = [
     at(0, -70, 0),
     at(-30, -90, 0),
@@ -947,6 +979,14 @@ fn blend(tail: &Tail) -> Option<Fx> {
 /// axes: the pose of what it is doing, come out of the one it was in.
 fn points(tail: &Tail) -> Pose {
     let mut p = flat_points(tail);
+    // **A pass's back follows the floor it rides** ([`pass_to`]).
+    if crest_of(&tail.now).is_some() {
+        let floors = pass_floors(&tail.was);
+        for (q, c) in p.iter_mut().zip(CRESTS).skip(1) {
+            q.y = q.y.add(floor_behind(floors, c.x.neg()));
+        }
+        return p;
+    }
     // **And over the ground that has risen**: the end of it raised by what it
     // has under it, and the two points between so that the curve is over what
     // its middle has ([`MIDDLE`]).
@@ -1207,16 +1247,28 @@ pub fn boxes(l: &Live, out: &mut [PartBox; MAX_PARTS]) -> usize {
 /// what is under the ground.
 pub fn balls(l: &Live, out: &mut [(V3, Fx); MAX_BALLS]) -> usize {
     let mut n = 0;
-    for p in &pieces(l) {
+    let tail = Tail::of(l);
+    for (i, p) in pieces(l).iter().enumerate() {
         for s in [fx(-1, 2), fx(1, 2)] {
             let c = p.at.add(p.along.scale(p.long.mul(s)));
-            if burrow::reaches_surface(c, p.girth, l.pos().y) {
+            if burrow::reaches_surface(c, p.girth, ground_of(l, &tail, i)) {
                 out[n] = (c, p.girth);
                 n += 1;
             }
         }
     }
     n
+}
+
+/// The floor under piece `i` of it: its root's, or under a pass's back the
+/// floor that back rides over.
+fn ground_of(l: &Live, tail: &Tail, i: usize) -> Fx {
+    if crest_of(&tail.now).is_none() {
+        return l.pos().y;
+    }
+    let u = Fx::ratio(2 * i as i32 + 1, 2 * PLATES as i32);
+    let floors = pass_floors(&tail.was);
+    l.pos().y.add(floor_behind(floors, along(&CRESTS, u).x.neg()))
 }
 
 /// A ball round its root that holds it in any pose.
@@ -1684,13 +1736,83 @@ pub(crate) fn pass_heading(l: &Live) -> Fx {
 /// ([`Tail::cresting`]); both are put in the stage's own aim and length,
 /// which the step under the ground has just written toward whoever it swims
 /// after, and which nothing else reads on a pass.
-pub(crate) fn pass_to(l: &mut Live, root: V3, heading: Fx, crest: Fx) {
+pub(crate) fn pass_to(
+    l: &mut Live,
+    root: V3,
+    heading: Fx,
+    crest: Fx,
+    floor: impl Fn(V3) -> Fx,
+) {
     (l.x, l.y, l.z) = (root.x.raw(), root.y.raw(), root.z.raw());
     let mut tail = Tail::of(l);
     tail.now.frame = 0;
     tail.now.aim = heading;
     tail.now.far = Fx::ONE.add(crest.clamp(Fx::ZERO, Fx::ONE)).neg();
+    // **The floor under its middle and its end**, so that the back lies on
+    // the ground it goes over and not a level through its head.
+    let away = swung(&CRESTS, heading);
+    let most = Fx::from_int(60);
+    let [mid, end] = [Fx::ratio(1, 2), Fx::ONE].map(|u| {
+        let at = root.add(along(&away, u));
+        floor(V3::new(at.x, root.y, at.z))
+            .sub(root.y)
+            .clamp(most.neg(), most)
+    });
+    tail.was.frame = 32_768 + (mid.raw() >> 8);
+    tail.was.far = PASS_BIAS.add(end);
     tail.keep(l);
+}
+
+/// **A pass's run is over**: what it kept in the stage it does not use is let
+/// go, and it is no longer cresting, so that what it does next is the
+/// hunt's.
+pub(crate) fn pass_over(l: &mut Live) {
+    let mut tail = Tail::of(l);
+    if crest_of(&tail.now).is_some() {
+        tail.now.far = fx(20, 1);
+    }
+    tail.was = tail.now;
+    tail.keep(l);
+}
+
+/// **What a pass's back deals to whoever it runs over**, and throws them
+/// with: the quarry's own rolled-on blow (`quarry_roll`), from every plate that
+/// is out of the floor, at the shove a run of its weight has -- its run speed
+/// and its girth against a fighter's height, as a Rush's is
+/// (`breed::world::shove_of`). `None` while the back is under.
+pub(crate) fn pass_blow(l: &Live, slot: usize) -> Option<super::world::Blow> {
+    let tail = Tail::of(l);
+    tail.cresting().filter(|c| *c > Fx::ZERO)?;
+    let mut hit = Hit::EMPTY;
+    let floors = pass_floors(&tail.was);
+    let me = l.pos();
+    for (i, p) in pieces(l).iter().enumerate() {
+        let u = Fx::ratio(2 * i as i32 + 1, 2 * PLATES as i32);
+        let ground = me.y.add(floor_behind(floors, along(&CRESTS, u).x.neg()));
+        if burrow::reaches_surface(p.at, p.girth, ground) && hit.count < hit.spheres.len() {
+            hit.spheres[hit.count] = Sphere {
+                at: p.at,
+                radius: p.girth,
+                height: Fx::ZERO,
+            };
+            hit.count += 1;
+        }
+    }
+    (hit.count > 0).then(|| super::world::Blow {
+        slot,
+        kind: l.kind,
+        index: 0,
+        damage: tail.roll_deals(),
+        shove: pass_shove(),
+        run: V3::from_turns(tail.now.aim),
+        hit,
+    })
+}
+
+/// **How hard a pass throws**, metres a second: its run speed, times how many
+/// fighters thick it is.
+pub fn pass_shove() -> Fx {
+    t::quarry_runs().mul(t::quarry_thick().mul(fx(2, 1)).div(t::body_height().max(Fx::ONE)))
 }
 
 /// **A fighter at its root, the pit's clock only** (`crate::underfall::clock`):
