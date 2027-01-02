@@ -131,6 +131,10 @@ pub struct Exchange {
     /// move while the lane was still following, or after it froze?
     pub pos0: Option<V3>,
     pub moved_at: Option<i32>,
+    /// Where the fighter and the creature's middle were on the frame the lane
+    /// froze, and how far across that line the fighter stood at the strike (m).
+    pub freeze: Option<(V3, V3)>,
+    pub across: Option<f32>,
     pub guarded: bool,
     /// The hit-stun or stagger the fighter was put in, frames.
     pub stun: Option<(&'static str, u16)>,
@@ -249,6 +253,9 @@ impl Exchange {
                 self.startup
             )
             .unwrap();
+            if let Some(x) = self.across {
+                write!(s, "at the strike you stood {x:.1} m across its line from where you were when it froze; ").unwrap();
+            }
             match (self.moved_at, self.dodge_at) {
                 (None, None) => s.push_str("you did not move or dodge in the warning"),
                 (moved, dodge) => {
@@ -725,6 +732,9 @@ impl Reader {
                     Action::Stagger { left } if lost > 0 => o.ex.stun = Some(("stagger", left)),
                     _ => {}
                 }
+                if o.ex.freeze.is_none() && moving && o.ex.tracks().is_some_and(|t| a >= t) {
+                    o.ex.freeze = Some((me_a.pos, world::stands(&l)));
+                }
                 if o.ex.moved_at.is_none()
                     && before_end
                     && o.ex.pos0.is_some_and(|p| flat(p, me_a.pos) >= MOVED)
@@ -737,6 +747,13 @@ impl Reader {
                         world::stands(&l),
                         if felled { me_b.pos } else { me_a.pos },
                     ));
+                    if let Some((at, from)) = o.ex.freeze {
+                        // The lane ran from the creature to where you stood when it froze.
+                        let (dx, dz) = (m(at.x) - m(from.x), m(at.z) - m(from.z));
+                        let (px, pz) = (m(me_a.pos.x) - m(from.x), m(me_a.pos.z) - m(from.z));
+                        let long = (dx * dx + dz * dz).sqrt().max(0.01);
+                        o.ex.across = Some(((dx * pz - dz * px) / long).abs());
+                    }
                     if o.lane {
                         let ground = after.terrain();
                         let cue =
