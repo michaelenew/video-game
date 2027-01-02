@@ -19,5 +19,6 @@ people; completion is not enjoyment; prose cannot judge a picture; the testers' 
 - **Baseline walks (done):** [three audited blind walks](evidence-baseline.md).
 - **Taste probes (done, prompted, not baseline):** [three tastes](evidence-tastes.md).
 - **Rig measures and the text count (done):** [measures](evidence-measures.md); tool `tell screentext`.
+- **The one page (done):** [ten worst moments](evidence-worst-ten.md).
 
-Still to land: see below (baseline walks, measures, the text count, the ten worst moments).
+Still to land: nothing in the owner's three asks; open: loss-and-retry with a tester, a repeat round for spread. see below (baseline walks, measures, the text count, the ten worst moments).
