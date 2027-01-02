@@ -412,7 +412,7 @@ impl Brain {
             return None;
         }
         let (spec, frame, _) = me.striking()?;
-        let follows = spec.startup * tuning::first_charge_track().raw() >> 16;
+        let follows = (spec.startup * tuning::first_charge_track().raw()) >> 16;
         if spec.kind != MoveKind::Charge || frame >= follows {
             return None;
         }
