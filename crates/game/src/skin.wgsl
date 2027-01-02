@@ -20,6 +20,8 @@
 struct Detail {
     ember: vec4<f32>,
     on: vec4<f32>,
+    // A lit rim (`still::Detail::rim`): colour, and how much in `w`.
+    rim: vec4<f32>,
 }
 
 // A re-dyed cloth (`still::Dye`): off where `light.w` is nought.
@@ -245,6 +247,15 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // a little brighter than it needs to be, and one that is lit more often
     // than not would want this scaled by how little sun it has.
     out.color = vec4<f32>(out.color.rgb + pbr_input.material.base_color.rgb * (worn.detail.on.z + worn.detail.on.w), out.color.a);
+    // **A fighter who is down is lit round the edge** (`worn.detail.rim`, set by
+    // `recovery_cue` for a body that is thrown or on the floor and for no other):
+    // a little over all of it and most where the surface turns from the eye,
+    // added after the shade so a body lying in an animal's shadow is still the
+    // lightest thing in it.
+    if (worn.detail.rim.w > 0.0) {
+        let edge = 1.0 - saturate(dot(normalize(pbr_input.N), normalize(pbr_input.V)));
+        out.color = vec4<f32>(out.color.rgb + worn.detail.rim.rgb * worn.detail.rim.w * (0.15 + 1.1 * edge * edge), out.color.a);
+    }
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     return out;
 }

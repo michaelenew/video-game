@@ -304,23 +304,34 @@ pub struct CameraRig {
     floored: f32,
 }
 
-/// **A floored fighter is kept in the picture.** Thrown by a charge, the
-/// body goes back toward the camera and lies under the animal that threw
-/// it; with the arm at its usual length the head of the animal fills the
-/// frame and the fighter is under the bottom edge of it (the blind review of
-/// the first hunt's charge, 2026-12-31). While the fall is on
-/// (`Surroundings::floored`), the arm opens by this share of its length and
-/// the eye rises by [`FLOORED_UP`] metres: further back the body climbs
-/// toward the reticle, and the animal stays in the frame behind it. The
-/// direction is untouched -- the crosshair stays at the middle -- and the
-/// share is eased in at [`FLOORED_IN`] and out at [`FLOORED_OUT`] per tick,
-/// so neither edge of a fall is a jump. The way back is quick (about five ticks):
-/// the drawn eye is off the aimed-from one only for those few frames after
-/// the fighter is free, and then by a fraction of the lift.
+/// **A floored fighter is kept in the picture, and the eye stays on the
+/// crosshair's ray.** Thrown by a charge, the body goes back toward the
+/// camera and lies under the animal that threw it; with the arm at its usual
+/// length the head of the animal fills the frame and the fighter is under the
+/// bottom edge of it (the blind review of the first hunt's charge,
+/// 2026-12-31). While the fall is on (`Surroundings::floored`), the arm is
+/// opened by this share of its length **along the line of sight**: the eye is
+/// drawn back along the ray from the reticle through itself, `-look`, and
+/// never up or sideways.
+///
+/// The geometry is why. What a shot leaves from is the aimed-from eye
+/// (`sim::camera`, which `aim.rs` starts every ability at), and the aim is the
+/// ray out of it through the crosshair. Moving the drawn eye along that same
+/// ray changes what is in front of it and nothing about where the reticle
+/// points: the perpendicular distance between the drawn eye and the aim ray is
+/// zero whatever the share is (`tests/floored.rs`). A vertical lift, which
+/// this also did (1.0 m, 2027-01-02), moves the ray parallel to itself, so
+/// for as long as the lift is eased out the reticle is a metre off what the
+/// shot hits, and the view lurches when the fighter gets up: the reviewers
+/// saw it as the fighter teleporting along the animal's side. Pulling back
+/// along the ray only scales the picture, so the way out can be slow: the
+/// share is eased in at [`FLOORED_IN`] and out at [`FLOORED_OUT`] per tick
+/// (about a third of a second), and neither edge of a fall is a jump. Only the
+/// floor can part the eye from the ray (it holds the eye over the ground,
+/// below), and not a fighter standing on it.
 const FLOORED_BACK: f32 = 0.6;
-const FLOORED_UP: f32 = 1.0;
 const FLOORED_IN: f32 = 0.2;
-const FLOORED_OUT: f32 = 0.4;
+const FLOORED_OUT: f32 = 0.1;
 
 /// How fast the arm comes in for steep land behind, and goes out again, per tick:
 /// half the way in a tenth of a second.
@@ -634,9 +645,22 @@ impl CameraRig {
                     dt,
                 )
         };
-        offset[0] *= 1.0 + FLOORED_BACK * self.floored * (1.0 - sky);
-        offset[2] *= 1.0 + FLOORED_BACK * self.floored * (1.0 - sky);
-        offset[1] += FLOORED_UP * self.floored * (1.0 - sky);
+        // Along the line of sight, from the eye: `-look` is back and, looking
+        // up, down. The floor that holds the eye up (`lowest`) shortens the
+        // opening rather than lifting the eye, which would part it from the
+        // ray: an eye that cannot go further back just does not.
+        let mut more = FLOORED_BACK
+            * self.floored
+            * (1.0 - sky)
+            * (offset[0] * offset[0] + offset[1] * offset[1] + offset[2] * offset[2]).sqrt();
+        let sink = pitch.sin();
+        if sink > 1e-4 {
+            let room = offset[1] - (lowest - self.focus[1]) * (1.0 - sky);
+            more = more.min(room.max(0.0) / sink);
+        }
+        offset[0] -= pitch.cos() * along[0] * more;
+        offset[2] -= pitch.cos() * along[1] * more;
+        offset[1] -= sink * more;
         let want = lerp(
             unobstructed_fraction(self.focus, offset, &blockers, &around.arena, feet),
             1.0,
