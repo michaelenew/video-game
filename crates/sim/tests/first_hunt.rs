@@ -573,7 +573,7 @@ fn it_is_whole_and_home_again_after_a_knock_out() {
     assert!(w.players[0].health > 0, "nobody stood her up");
     let gate = w.players[0].pos.add(w.map_origin());
     assert!(
-        off(gate) > f(tuning::first_hunt_left()),
+        off(gate) > f(tuning::first_hunt_leash()),
         "stood up {} m off",
         off(gate)
     );
@@ -593,7 +593,8 @@ fn it_is_whole_and_home_again_after_a_knock_out() {
 
 /// **A hunter who only walks away does not launder the fight** (the owner's
 /// Dark Souls lean, 2027-01-02): away beyond its mark's reach,
-/// however far, it regains only `FirstMendHp` a second; nothing but the fire or
+/// it regains only `FirstMendHp` a second, and only when no hunter is within
+/// `FirstMendLeft` of its mark; nothing but the fire or
 /// a defeat makes it whole (`it_is_whole_and_home_again_after_a_knock_out`).
 #[test]
 fn a_hunter_who_walks_away_alive_gives_it_back_only_a_little() {
@@ -607,17 +608,28 @@ fn a_hunter_who_walks_away_alive_gives_it_back_only_a_little() {
     let slot = w.bred.slot_of(FIRST_HUNT).expect("awake");
     w.bred.hurt(slot, i32::from(full) * 8 / 10);
     let hurt = animal(&w).expect("awake").health;
-    // Away, but not far: 60 m off its mark, alive, for 20 s.
+    // Circling at 45 m (off the leash, inside the mend's reach): nothing.
+    for _ in 0..600 {
+        w.players[0].health = 1000;
+        stand(&mut w, mark().0, mark().1 + 45.0);
+        idle(&mut w, 1);
+    }
+    assert_eq!(
+        animal(&w).map_or(full, |l| l.health),
+        hurt,
+        "it mended with a hunter still circling at 45 m"
+    );
+    // Really gone: 80 m off its mark, alive, for 20 s.
     for _ in 0..1200 {
         w.players[0].health = 1000;
-        stand(&mut w, mark().0, mark().1 + 60.0);
+        stand(&mut w, mark().0, mark().1 + 80.0);
         idle(&mut w, 1);
     }
     let after = animal(&w).map_or(full, |l| l.health);
     let mended = i32::from(after) - i32::from(hurt);
     assert!(
-        (40..=80).contains(&mended),
-        "20 s away at 3 a second: {mended} regained ({hurt} -> {after} of {full})"
+        (30..=50).contains(&mended),
+        "20 s away at 2 a second: {mended} regained ({hurt} -> {after} of {full})"
     );
     // Far beyond any camp it is still only mending (no distance resets it).
     for _ in 0..300 {
@@ -657,8 +669,8 @@ fn a_small_wound_is_mended_a_little_at_a_time_and_not_rounded_away() {
     let after = animal(&w).expect("it was put to rest with its wound rounded away");
     let mended = i32::from(after.health) - i32::from(hurt);
     assert!(
-        (10..=20).contains(&mended),
-        "5 s away at 3 a second: {mended} regained ({hurt} -> {})",
+        (6..=14).contains(&mended),
+        "5 s away at 2 a second: {mended} regained ({hurt} -> {})",
         after.health
     );
 }
@@ -1184,6 +1196,34 @@ fn a_fall_says_why_once() {
     }
     assert_eq!(told, 1, "told {told} times");
     assert!(said.contains("purple lane"), "{said}");
+}
+
+/// **Going somewhere whole is not a fall** (the captain round's walk 4,
+/// 2027-01-02): `take` at the teacher starts the practice course, which stands
+/// the wounded fighter whole somewhere else; that was read as a defeat ("you
+/// died") because health rose and the fighter moved in one frame. A defeat
+/// stays in the same place; a change of place is not one.
+#[test]
+fn starting_the_practice_course_is_not_a_fall() {
+    let mut w = met(Class::Champion, 14.0);
+    w.players[0].health = 500;
+    let before = w.clone();
+    let mut after = w.clone();
+    after.players[0].health = 1000;
+    after.players[0].pos = after.players[0]
+        .pos
+        .add(V3::new(Fx::from_int(5), Fx::ZERO, Fx::ZERO));
+    assert!(
+        world::downed_by(&before, &after, 0).is_some(),
+        "in the same place it is the stand-up of a defeat"
+    );
+    after.arena = sim::arena::ArenaId::YARD;
+    assert_eq!(
+        world::downed_by(&before, &after, 0),
+        None,
+        "another place is not"
+    );
+    w.players[0].health = 500;
 }
 
 /// **Hurt from afar, it spits at once** (`FirstRouseRange`): roused with the

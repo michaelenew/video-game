@@ -541,9 +541,17 @@ impl Bar {
     }
 }
 
+/// How far off a hurt first-hunt animal's bar still shows, in metres from the
+/// camera (which is about nine behind the fighter): the mend needs the animal
+/// 30 m from any fighter, and its green is to be seen from a little further
+/// than that.
+pub const RANGE_MENDING: f32 = 50.0;
+
 /// Is it far enough off to have no bar at all?
 pub fn too_far(c: &Creature, away: f32) -> bool {
-    !c.hunting && away > RANGE
+    let hurt_quarry =
+        c.key == 0x400_0000 | sim::breed::homes::FIRST_HUNT as u32 && c.health < c.full;
+    !c.hunting && away > if hurt_quarry { RANGE_MENDING } else { RANGE }
 }
 
 /// The highest a bar may sit at `x`: under the screen's edge, and under the
