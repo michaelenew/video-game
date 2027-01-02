@@ -1,6 +1,6 @@
 # The camp before the hunt: the walk, the things on it, the minutes
 
-Status: PLAN (measured 2027-01-02, branch `claude/camp-advancement`); nothing below is built but two tools:
+Status: PLAN, **step 1 BUILT 2027-01-02** (the east arrival and the through road: section 7, what I changed); the Span, the courses and the trainees are not built. Measured on branch `claude/camp-advancement`; two tools:
 `crates/sim/examples/camp_plan.rs` (`dump` the map's tables, `walk` a Recruit along the proposed road, timed) and
 `scripts/camp-plan-picture.py` (draws [the picture](camp-before-the-hunt.png) from the real tables). Scope:
 Harrowgate's camp, yard and the road to the saddle (`sim::harrow`), the Recruit's time there before the first
@@ -161,3 +161,53 @@ comes down from the eastern ridge; the summit's "two days on the road" must end 
 for the trainees, or fewer trainees (then some classes lose their crossing)? (3) Two Recruit courses, `hops`
 dropped? (4) Lit stakes along the whole camp stretch, or only from the bend (`--way none` stays the fallback)?
 (5) The Reaver's crossing: may the gap shorten to 8.8 m if measured short?
+
+## 7. What I changed (step 1 built, 2027-01-02): the east arrival and the through road
+
+The owner's words: "From the east over the ridge, looking down on the camp"; "walk past all the things they
+cannot yet do". The coordinator's order: the lit way starts at the bend, no stake in the camp.
+
+**The arrival moved from the plan's (72, -20) to (86, -17) m**, on the natural shelf of the field's east hill
+(8.7 m up, the plan had 6.0): a first picture from the fighter's camera at (72, -20) showed the camp small and the
+wall at the right, but no fall in the ground; at (86, -17) the ground falls away under the road, the yard, the
+28 m tower, the tents and the lookout hill with its banner are in the first view, the wall runs down the right,
+and the Span's site (x -4 to 51, z -24 to -28, left bare) is the grass between the road and the wall.
+No mound was added (a knoll of r 38 m, h 4.5 m put the west flank at 0.5, steeper than the road; reverted): the
+rise is the land as it was. The road's steepest metre on it is **0.37** against 0.46 on the rest of the road
+(`tests/harrow.rs`, `the_road_up_the_rise_is_no_steeper_than_the_hunt_road`); a body's limit is 1.05.
+Eight trees on the line of sight (x 67 to 87, z -12 to 0) were taken out of `harrow/trees.rs` (187 to 179).
+
+| What | Where | Note |
+| --- | --- | --- |
+| `harrow::ARRIVAL` | (86, -17) m, facing west | a first crossing from the summit (`state.rs`, the summit's travel) |
+| `harrow::ROAD` (new) | (-62, 24) m, facing west, the old arrival | defeat, Backspace, the teacher's "Previous", a reload (`Camp::world`); the camp is not walked again |
+| `land::EAST`, `SPUR`, `hunt_road()` | `harrow/land.rs` | `road()` = EAST then `hunt_road()` (bend, west road, water): packed earth and ruts on the land, no bed cut (`BED` is unchanged); `SPUR` (gate to the camp road) stays a drawn branch |
+| `way.rs` | starts from `hunt_road()` | **no lit stake in the camp stretch**, out or back (`harrow_way.rs`, `no_light_stands_in_the_camp_stretch`); `WAY_LOOK` and `--way none` unchanged; `MAX_POINTS` 12 is enough |
+| `Camp::at_the_rise`, `start::recruit_arrival_start()` | `replay/camp.rs`, `harrow/start.rs` | a tool's start on the rise (`.at7`), never a save's; `recruit_camp_start()` and `recruit_with_plate_start()` stand at the bend |
+| `guidance::opening_yaw`, `opening_pitch` | `game/camp/guidance.rs` | on the rise: turned on the camp's middle (-10, -12) m, pitch -0.22; elsewhere as before |
+
+**A reload or a save taken at the moment of arrival lands at the bend, not on the rise** (a saved camp record
+says nothing of where the seat was): a first crossing saved and reloaded at once skips the camp. Accepted
+(the plan: a replay must not pay the walk).
+
+**Measured** (`cargo run --release -p sim --example camp_plan -- walk`, the road's own points, the Recruit,
+60 frames a second): arrival to the bend **197.6 m, 27.7 s**; to the crest (-177, 58) **322.8 m, 45.5 s**
+(every mover and the Recruit: 45.5 s, `tests/harrow.rs`, asserted 40 to 60 s); today's arrival to the crest
+was 17.1 s. The plan's (72, -20) start had measured 184 m / 25.7 s and 305 m / 43.0 s; the 14 m and 2 s
+more are the longer descent from the shelf.
+
+**Checks**: every mover and the Recruit walk the road end to end; the arrival is inside the edge, stands 600
+frames without moving, and every mover flailing east over the rise for 15 s never ends a frame past the edge
+(`the_arrival_is_inside_the_edge_and_stable_and_the_rise_is_no_way_out`); the restart after a first crossing
+stands at the bend (`the_first_crossing_stands_on_the_rise_and_a_restart_at_the_bend`); `camcheck yard` along
+the road: PASS. Pictures from the fighter's camera, full size: [arrival_look](../../world/first-hour/east/arrival_look.jpg),
+[road_yard](../../world/first-hour/east/road_yard.jpg), [road_camp](../../world/first-hour/east/road_camp.jpg).
+**What the first view holds, honestly**: the yard, the tower, the wall's whole run and the empty Span site, the
+road down to the camp, the tents and the lookout hill: yes. The camp's tents and the five veterans are small
+at the far end (about 130 m), partly behind the yard's boxes: the whole camp is in the frame, not legible in
+it until the walk brings it near; and the chase camera keeps the Recruit large in the lower third. It reads as
+standing on a shoulder looking down a slope at the camp, not as an aerial view.
+
+**Not done / left**: the picture above (section 5) and `scripts/camp-plan-picture.py` still draw the plan's
+(72, -20) and label the arrival "today's"; `tell/src/journey.rs:134` (the Evidence lead's) stands at
+`ARRIVAL` and now starts on the rise; play/tend/hunt/rig hold no `ARRIVAL` (grep); the Span, courses, trainees.

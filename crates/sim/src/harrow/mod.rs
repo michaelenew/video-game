@@ -116,11 +116,24 @@ pub struct Spot {
     pub radius: i32,
 }
 
-/// Arriving: on the road where it turns straight at the doors, facing them.
+/// **Arriving, the first time**: on the rise at the camp's east end, facing
+/// west down over the camp, the yard and the wall (the owner, 2027-01-02:
+/// "From the east over the ridge, looking down on the camp"). The through road
+/// ([`land::EAST`]) begins here and runs west past everything to the bend.
+/// `facing` is in degrees from +x toward +z: 180 is west.
 pub const ARRIVAL: Spot = Spot {
+    x: 8600,
+    z: -1700,
+    facing: 180,
+    radius: 300,
+};
+/// **The road's bend**, where the hunt road leaves the camp road, facing west
+/// down it: a defeat, a restart and a reload from a saved camp stand up here
+/// so the camp is not walked again. (Until 2027-01-02 this was the arrival.)
+pub const ROAD: Spot = Spot {
     x: -6200,
     z: 2400,
-    facing: -90,
+    facing: 180,
     radius: 300,
 };
 /// The teacher: behind the start, out of the runner's way, facing up the run.

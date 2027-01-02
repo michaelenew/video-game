@@ -68,7 +68,7 @@ pub(super) fn teacher(w: &World) -> Vec3 {
 /// board from the road's turn. A defeated hunter already knows the captain, so
 /// `retry` gives the road back to the hunt, through the lookout.
 pub(crate) fn road_yaw(retry: bool) -> f32 {
-    let road = sim::harrow::ARRIVAL;
+    let road = sim::harrow::ROAD;
     let (target, offset) = if retry {
         (sim::harrow::proof::WATCH, 0)
     } else {
@@ -109,13 +109,50 @@ fn camp_hunters(w: &World) -> Vec3 {
     crate::fx3(p)
 }
 
-/// A fresh arrival, a loaded camp and direct practice open looking along the
-/// lit way to the hunt; with nothing lit, at the captain's board as before.
+/// **Where the first view is turned on the east rise**: the middle of what
+/// it must hold, the yard, the Span's site, the tents and the wall's foot
+/// (map centimetres). The owner, 2027-01-02: "From the east over the ridge,
+/// looking down on the camp".
+pub(crate) const CAMP_VIEW_CM: (i32, i32) = (-1000, -1200);
+
+/// How far down the first view on the east rise looks (radians): the camp
+/// lies 90 to 130 m away and below.
+pub(crate) const RISE_PITCH: f32 = -0.22;
+
+/// Is the seat on the east rise, before the through road has taken it into
+/// the camp: east of the Span's site?
+fn on_the_rise(w: &World) -> bool {
+    let at = w.players[0].pos.add(w.map_origin());
+    sim::harrow::is(w.arena) && at.x > sim::arena::cm(5200)
+}
+
+/// A fresh first crossing opens on the east rise looking west, down over the
+/// camp ([`CAMP_VIEW_CM`]); a fresh arrival anywhere else, a loaded camp and
+/// direct practice open looking along the lit way to the hunt; with nothing
+/// lit, at the captain's board as before.
 pub(crate) fn opening_yaw(w: &World) -> f32 {
+    if on_the_rise(w) {
+        let me = w.players[0].pos.add(w.map_origin());
+        let (dx, dz) = (
+            CAMP_VIEW_CM.0 as f32 / 100. - me.x.to_f32_for_render(),
+            CAMP_VIEW_CM.1 as f32 / 100. - me.z.to_f32_for_render(),
+        );
+        return dz.atan2(dx);
+    }
     way_yaw(w, 0).unwrap_or_else(|| {
         let d = teacher(w) - crate::fx3(w.players[0].pos);
         d.z.atan2(d.x)
     })
+}
+
+/// The pitch of that opening look: down over the camp on the rise
+/// ([`RISE_PITCH`]), the shallow [`UNDERFALL_PITCH`](crate) elsewhere.
+pub(crate) fn opening_pitch(w: &World, elsewhere: f32) -> f32 {
+    if on_the_rise(w) {
+        RISE_PITCH
+    } else {
+        elsewhere
+    }
 }
 
 /// A live graduate sees the way to the hunt, whichever way they faced the
@@ -557,6 +594,22 @@ mod tests {
         assert_eq!(graduation_yaw(w.arena, &w, false), None);
     }
 
+    /// **A first crossing opens on the east rise looking down over the camp**
+    /// (the owner, 2027-01-02): due west, turned on the camp's middle, the
+    /// pitch down; a reload at the bend keeps the look along the lit way.
+    #[test]
+    fn the_first_crossing_opens_on_the_rise_facing_the_camp() {
+        let w = sim::harrow::start::recruit_arrival_start().world();
+        let yaw = opening_yaw(&w);
+        let to = Vec2::new(-1000. / 100. - 86., -12. + 17.).normalize();
+        assert!(Vec2::from_angle(yaw).dot(to) > 0.999, "{yaw}");
+        assert!(Vec2::from_angle(yaw).x < -0.95, "west, down over the camp");
+        assert_eq!(opening_pitch(&w, -0.15), RISE_PITCH);
+        // The bend is not the rise.
+        let bend = sim::harrow::start::recruit_camp_start().world();
+        assert_eq!(opening_pitch(&bend, -0.15), -0.15);
+    }
+
     #[test]
     fn the_yard_is_visible_until_close_and_camp_is_quiet_in_lessons() {
         let mut w = arrival(Hunt::HarrowLaid);
@@ -608,7 +661,7 @@ mod tests {
         w.advance([Input::default()]);
         let crest = crate::fx3(w.harrow_saddle()).xz();
         for look in LOOKS {
-            for spot in [sim::harrow::ARRIVAL, sim::harrow::BY_FIRE] {
+            for spot in [sim::harrow::ROAD, sim::harrow::BY_FIRE] {
                 stand(&mut w, spot);
                 let lights = way_in(look, &w, 0);
                 if look == WayLook::None {
@@ -657,7 +710,7 @@ mod tests {
     fn the_way_is_gone_past_the_crest_in_a_lesson_and_in_a_fight() {
         let mut w = arrival(Hunt::HarrowLaid);
         w.advance([Input::default()]);
-        stand(&mut w, sim::harrow::ARRIVAL);
+        stand(&mut w, sim::harrow::ROAD);
         assert!(lit(&w) > 0);
         let crest = w.harrow_saddle();
         let mut v = w.clone();
@@ -725,7 +778,7 @@ mod tests {
             .sub(w.map_origin());
         assert!(sim::targets::near_teacher(&w, 0));
         assert_eq!(prompt(&w, 0), None);
-        stand(&mut w, sim::harrow::ARRIVAL);
+        stand(&mut w, sim::harrow::ROAD);
         assert!(signals(&w, 0)[0].is_none(), "no blue marker to no lesson");
     }
 

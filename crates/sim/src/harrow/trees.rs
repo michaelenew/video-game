@@ -1,6 +1,8 @@
 //! **The trees**, in groves on the floor and on the ridges; none within 8 m of
 //! the yard, the road or the stream, none across the gate as the road arrives
-//! or across the fall as the start line sees it. Each row is `(x, z, height)`
+//! or across the fall as the start line sees it, and none on the east rise's
+//! line of sight over the camp (x 67 to 87 m, z -12 to 0 m: the first crossing's
+//! view, `docs/design/plans/camp-before-the-hunt.md`). Each row is `(x, z, height)`
 //! in centimetres. The trunk is what a body meets; the renderer draws the
 //! tree.
 
@@ -13,7 +15,7 @@ use crate::valley::land::Land;
 pub const TRUNK: (i32, i32) = (35, 20);
 
 #[rustfmt::skip]
-pub const TREES: [(i32, i32, i32); 187] = [
+pub const TREES: [(i32, i32, i32); 179] = [
     (-12188, -1968, 925),
     (-12741, -1121, 783),
     (-11946, -2146, 645),
@@ -75,12 +77,6 @@ pub const TREES: [(i32, i32, i32); 187] = [
     (6408, 3224, 700),
     (8643, 3334, 609),
     (7293, 3032, 1084),
-    (7309, -1016, 705),
-    (8202, -1121, 891),
-    (6755, -557, 1076),
-    (6739, -24, 854),
-    (8096, -234, 716),
-    (8116, -625, 612),
     (-7191, 9780, 825),
     (-6475, 8938, 772),
     (-6441, 10617, 601),
@@ -133,7 +129,6 @@ pub const TREES: [(i32, i32, i32); 187] = [
     (12479, 3684, 951),
     (11627, 427, 1282),
     (5370, 10664, 1264),
-    (6814, -1236, 918),
     (-16864, -1958, 1132),
     (3246, 9468, 1308),
     (-17668, 2199, 872),
@@ -143,7 +138,6 @@ pub const TREES: [(i32, i32, i32); 187] = [
     (-15992, 119, 1217),
     (-5016, 10626, 1044),
     (10134, 4874, 898),
-    (8661, -616, 1160),
     (-11237, 9717, 1268),
     (-14761, 2760, 855),
     (10586, 1900, 1289),

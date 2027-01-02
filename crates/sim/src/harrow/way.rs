@@ -1,8 +1,8 @@
 //! **The lit way to the first hunt, and back** (the owner, 2027-01-02: "the mainline
 //! path needs to be blindingly obvious"; three screen-only testers took 5:12,
 //! 5:32 and 6:28 to find a herd that lies west, over the saddle). It is the
-//! road's own waypoints ([`super::land::road`]) from the seat's nearest point
-//! on the road out to the saddle's crest ([`World::harrow_saddle`]), as a
+//! hunt road's own waypoints ([`super::land::hunt_road`]: from the bend, never
+//! through the camp) from the seat's nearest point on it out to the saddle's crest ([`World::harrow_saddle`]), as a
 //! short run of points the renderer lights. Nothing is said; it is gone once
 //! the seat is over the crest (the herd is the way then), in a lesson and
 //! when the hunt is not the one laid. Whole centimetres, no floats, no heap.
@@ -50,7 +50,7 @@ fn route() -> ([P; MAX_POINTS], usize) {
     let crest = (gx as i64 * 100, gz as i64 * 100);
     let mut pts = [crest; MAX_POINTS];
     let mut n = 0;
-    for (x, z) in super::land::road() {
+    for (x, z) in super::land::hunt_road() {
         if x as i64 <= crest.0 || n + 1 >= MAX_POINTS {
             break;
         }

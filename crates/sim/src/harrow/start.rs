@@ -82,3 +82,16 @@ pub fn recruit_hurt_by_fire_start() -> Start {
     start.scene = Some(Scene::Harrow(camp.hurt_by_fire()));
     start
 }
+
+/// **The Recruit on the east rise, as a first crossing leaves him**: armed
+/// like [`recruit_camp_start`], facing west down over the camp. What the
+/// camp's opening look (a picture, `docs/world/first-hour/east/`) starts from.
+/// [`recruit_camp_start`] itself is the bend, where a reload lands.
+pub fn recruit_arrival_start() -> Start {
+    let mut start = recruit_camp_start();
+    let Some(Scene::Harrow(camp)) = start.scene else {
+        unreachable!("arrival is a camp scene")
+    };
+    start.scene = Some(Scene::Harrow(camp.at_the_rise()));
+    start
+}

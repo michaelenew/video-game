@@ -65,7 +65,7 @@ for the summit's X into Harrowgate as a Recruit (kit and morph kept; the class i
 
 ### Checks when changing the hunt
 
-1. **Pool activation and arrival:** `World::begin_harrow_hunt` is called on the accepted summit trip; `stand_harrowgate` clears the course targets and puts fighters at Harrowgate's arrival mark before restoring their kits.
+1. **Pool activation and arrival:** `World::begin_harrow_hunt` is called on the accepted summit trip; `stand_harrowgate` clears the course targets and puts fighters at the spot it is given (`ARRIVAL` on the east rise for the first crossing, `ROAD` for a reload) before restoring their kits.
 2. **Place-specific homes and facing:** `HARROW_HUNT_MARK` and `HARROW_HUNT_GATE` place the quarry beyond the saddle. No new `Live` field was added.
 3. **Positions:** Harrow homes use the arena's constants while the pool's `Live` positions still follow `Pool::shift` and `World::shift`; run `tests/valley.rs::a_change_of_frame_changes_nothing` with the hunt laid.
 4. **Pins:** run `determinism`, `bred_world`, net `ggrs_synctest` and replay pins. A laid hunt has its own enum discriminant and intentionally changes that world's hash.
@@ -73,7 +73,7 @@ for the summit's X into Harrowgate as a Recruit (kit and morph kept; the class i
 6. **Mark and ground:** test the mark's floor, the 25 m charge lane (`aim::room_along`, 12 m long and 2.5 m wide), and a 30 m leash disc free of the fence and wall.
 7. **Walkability.** Camp to mark walked by every `class::MOVERS` (never the Bulwark): copy `every_mover_can_walk_from_the_gate_to_it` in `tests/first_hunt.rs`.
 8. **Camera and look.** `cargo run -p view --example camcheck`, then films from the play camera (`scripts/film2` style: `SHOT_AT`, `SHOT_PRESS`, `SHOT_REC`, Xvfb :91): warning, run, dodge, opening, fall. Check the grown skin near the camera and the violet lane on the Harrow floor colour.
-9. **Fall and retry.** `stand_on_camp_road` uses the same arrival spot after defeat and on Backspace. The previous return was the yard spawn and Backspace silently switched to the first target course. See [retry tests](../../../crates/sim/tests/teacher_course.rs).
+9. **Fall and retry.** `stand_on_camp_road` stands at `harrow::ROAD` (the bend) after defeat and on Backspace; a first crossing stands at `harrow::ARRIVAL` (the east rise, 2027-01-02). The previous return was the yard spawn and Backspace silently switched to the first target course. See [retry tests](../../../crates/sim/tests/teacher_course.rs).
 
 
 ## When the frill drops
