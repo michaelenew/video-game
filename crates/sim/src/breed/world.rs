@@ -2526,6 +2526,9 @@ impl Pool {
                 };
                 let share = share_of(choice, l);
                 Brain::act(choice, &mut k.actor);
+                if let Some(b) = k.brain.charge_bearing(&k.actor, now) {
+                    k.actor.retarget(b);
+                }
                 if flight.is_some() && !stunned {
                     // Double-time footfalls. Both half strides settle on
                     // the ground and cost turn and phase, but only one
