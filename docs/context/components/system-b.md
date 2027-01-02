@@ -26,7 +26,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: system
 - state: BUILT
 - lives: `crates/game/src/keep.rs`; `crates/game/src/bag.rs`; `crates/game/src/heel.rs`
-- needs: morph-creature, novice-recruit-kit
+- needs: morph-creature
 - try: B in a game
 
 ### novice-wreck-start

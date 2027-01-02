@@ -26,7 +26,7 @@ Each `look` module is a pure function from a few numbers to a colour, with no en
 - kind: look
 - state: BUILT; drawn by `game::hitfx`, `game::flash` and the creature modules (worker B); baked bred skins are `creature-skins`
 - lives: `crates/look/src/brackenmaw.rs`; `crates/look/src/waders.rs`; `crates/look/src/magic.rs`; `crates/look/src/morsel.rs`; `crates/look/src/flash.rs`; `crates/look/src/hit.rs`
-- needs: brackenmaw, lakestilts, morph-creature
+- needs: brackenmaw, lakestilts
 - try: `cargo run -p look --example palettes`
 
 ### look-class-colours
@@ -53,7 +53,7 @@ Each `look` module is a pure function from a few numbers to a colour, with no en
 - kind: look
 - state: BUILT; the sheet is `cargo run -p look --example cover`
 - lives: `crates/look/src/cover.rs`; `crates/look/src/growth.rs`; `crates/look/src/fallen.rs`; `crates/look/src/stone.rs`; `crates/look/src/summit.rs`; `crates/look/src/thread.rs`; `crates/look/examples/cover.rs`
-- needs: underfall-growth-table, underfall-summit, jump-courses, look-wash-strokes
+- needs: underfall-growth-table, underfall-summit, look-wash-strokes
 - try: `cargo run -p look --example cover`
 
 ### look-camp-and-party
@@ -62,5 +62,5 @@ Each `look` module is a pure function from a few numbers to a colour, with no en
 - kind: look
 - state: BUILT
 - lives: `crates/look/src/camp.rs`; `crates/look/src/party.rs`
-- needs: underfall-summit-camp
+- needs: underfall-summit-camp (design: draws the relief party's camp at the top of the climb; crates/look/src/party.rs)
 - try: `cargo run -p look --example atlas`

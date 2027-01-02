@@ -44,7 +44,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: tool
 - state: BUILT; Bevy screenshots omit egui (damage numbers, creature bars)
 - lives: `crates/game/src/shot.rs`; `./scripts/places.sh`
-- needs: screenshot-reel-tools
+- needs: screenshot-reel-tools (design: the SHOT_* hooks are what screenshot.sh drives; scripts/screenshot.sh)
 - try: `./scripts/places.sh target/p 'x,z;...'`
 
 ### trunk-gap-measure
@@ -53,5 +53,5 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: tool
 - state: BUILT
 - lives: `crates/game/src/trunk_gap.rs`
-- needs: arenas-drawn, underfall-growth-table
+- needs: arenas-drawn
 - try: `cargo test -p game trunk_gap -- --ignored --nocapture`

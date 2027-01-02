@@ -107,7 +107,7 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - kind: stream
 - state: BUILT 2027-01-02 (45.5 s from arrival to the crest; owner: "call the intro piece good enough"); terrain and first-view refinements queued (land-ships-arrival); `claude/camp-advancement` has 3 commits not in this line (the captain open to the road, pointing a newcomer west; the first-view study)
 - lives: [plan section 7](../../design/plans/camp-before-the-hunt.md); [first hour](../first-hour.md#the-way-through-stage-by-stage); [focus week](../intent/focus-week.md); `crates/sim/src/harrow/mod.rs`
-- uses: harrowgate, harrowgate-east-rise, harrowgate-camp, harrowgate-training-yard, harrowgate-west-road, camp-drawn, camera-rig
+- uses: harrowgate, harrowgate-east-rise, harrowgate-camp, harrowgate-training-yard, harrowgate-west-road, camp-drawn (design: the arrival view is judged on the drawn camp; docs/design/plans/camp-before-the-hunt.md), camera-rig (design: the first view is judged from the fighter's camera; docs/design/plans/camp-before-the-hunt.md)
 - try: `cargo run --release -p sim --example camp_plan -- walk`
 
 ### camp-span-and-trainees

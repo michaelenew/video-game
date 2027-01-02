@@ -192,6 +192,7 @@ def check(quiet=False):
             bad.append(f"{where}: no `last changed` date in state: git log has it; keep a date only for a decision or a build, from a source")
         if kind == "stream" and not e.get("uses") and not e.get("needs"):
             bad.append(f"{where}: a stream needs a `uses:` line (the components it stands on)")
+    bad.extend(evidence_faults(entries))
     if entries:
         want = generated(entries)
         for name, text in want.items():
@@ -238,6 +239,7 @@ components and streams):
     - state: BUILT 2026-12-26 (its own state, never inherited from what first used it)
     - lives: `crates/sim/src/heave.rs`; [design](../../design/exploration/0046_ground_that_breaks.md)
     - needs: terrain, aim
+    - via: (only if code reaches it under a name its `lives` path does not give) `aim`, `crate::module`
     - try: the command or test that shows it
 
 **Kinds:** system (rules and machinery), creature, place, scene (a staged sequence or film), tool (something that makes or
@@ -246,7 +248,7 @@ baked sets), **stream** (a workstream: a player outcome; it writes `uses:` for t
 **States:** BUILT, PARTLY, ON BRANCH, PAUSED, OWED, PROPOSED, SCRAP, STALE (as [MAINTAINING](../MAINTAINING.md#how-to-write-an-entry)); a component that
 is real but used by nothing yet is simply BUILT. **A link is written once, on the user**: `needs` (`uses` for a stream) names
 what it stands on, an OWED one included (`heave-plates (design: owed; owner 2027-01-02)`); there is no `used by` line: `why <id>`
-and the index pages work it out from everyone's `needs`, and `check` fails on a hand-written one. A link is a CODE link (code in A calls or reads code in B; no note; `links` verifies it) or a DESIGN link (A is meant to stand on B by a design or an owner direction, may be OWED) written `id (design: why; source)`; what merely depicts, is sized by or resembles is not a link; a drawn thing is listed as `needs` of the drawer. `python3 scripts/components.py links` audits links the code never shows (a soft report). `python3 scripts/components.py check` (run by `check-context.py`) fails on a missing kind, state, pointer or
+and the index pages work it out from everyone's `needs`, and `check` fails on a hand-written one. A link is a CODE link (code in A calls or reads code in B; no note; `check` verifies it) or a DESIGN link (A is meant to stand on B by a design or an owner direction, may be OWED) written `id (design: why; source)`; what merely depicts, is sized by or resembles is not a link; a drawn thing is listed as `needs` of the drawer. `python3 scripts/components.py links` audits links the code never shows (a soft report). `python3 scripts/components.py check` (run by `check-context.py`) fails on a missing kind, state, pointer or
 id, and on a stream with no `uses:`."""
 
 
@@ -344,50 +346,90 @@ def mod_names(e):
     return names
 
 
-def cmd_links():
-    """Soft audit: a `needs` A->B (or `used by` B<-A) whose code never mentions the other's module.
+_BODY = {}
 
-    Only entries with .rs files in `lives` are judged; a link between entries with no code on one side is skipped.
-    A link reported here is *suspect* (conceptual, inferred, reversed), not certainly wrong."""
-    entries, _ = parse()
-    text = {}
 
-    def body(path):
-        if path not in text:
-            try:
-                text[path] = open(os.path.join(ROOT, path), encoding="utf-8").read()
-            except OSError:
-                text[path] = ""
-        return text[path]
+def body(path):
+    if path not in _BODY:
+        try:
+            _BODY[path] = open(os.path.join(ROOT, path), encoding="utf-8").read()
+        except OSError:
+            _BODY[path] = ""
+    return _BODY[path]
 
-    def mentions(src, dst):
-        files, names = rs_files(src), mod_names(dst)
-        if not files or not names:
-            return None
-        for f in files:
-            t = body(f)
-            for crate, stem in names:
-                if re.search(rf"\b(?:{crate}|crate|super|self)::{re.escape(stem)}\b|\buse\s+(?:{crate}::)?{re.escape(stem)}\b|\b{re.escape(stem)}::", t):
-                    return True
+
+def reach_keys(e):
+    """How other code names this entry's module: ('one', stem) or ('two', a, b), from its `lives` .rs paths (the
+    deepest path under src/ they name) and its `via:` hints (`stem` or `a::b`: for a name the paths do not give)."""
+    keys = set()
+    for p in pointers(e.get("lives", ""))[0]:
+        parts = p.split("/")
+        if len(parts) >= 4 and parts[0] == "crates" and parts[2] == "src" and (p.endswith(".rs") or os.path.isdir(os.path.join(ROOT, p))):
+            path = [norm(x) for x in parts[3:] if norm(x) != "mod"]
+            if len(path) == 1:
+                keys.add(("one", path[0]))
+            elif len(path) >= 2:
+                keys.add(("two", path[0], path[1]))
+    for h in re.split(r"[;,]", e.get("via", "")):
+        h = h.strip().strip("`")
+        if "::" in h:
+            x, y = h.split("::")[:2]
+            keys.add(("two", x, y))
+        elif h:
+            keys.add(("one", h))
+    return keys
+
+
+_TOK = {}
+
+
+def tokens(path):
+    """Names a file reaches for: every `a::b` pair, every first `a::`, every `use a`."""
+    if path not in _TOK:
+        t = body(path)
+        pairs = set(re.findall(r"\b(\w+)::(?=(\w+))", t))
+        _TOK[path] = (pairs, {a for a, _ in pairs}, set(re.findall(r"\buse\s+(?:\w+::)?(\w+)", t)))
+    return _TOK[path]
+
+
+def has_evidence(u, p):
+    """True / False: the user's .rs files name the provider's module; None: nothing to judge (no code on the user's
+    side, or the two share files)."""
+    fu, fp = rs_files(u), rs_files(p)
+    if not fu or set(fu) & set(fp):
+        return None
+    keys = reach_keys(p)
+    if not keys:
         return False
+    for f in fu:
+        pairs, firsts, uses = tokens(f)
+        for k in keys:
+            if (k[0] == "one" and (k[1] in firsts or k[1] in uses)) or (k[0] == "two" and (k[1], k[2]) in pairs):
+                return True
+    return False
 
-    suspect = []
-    for a in entries.values():
-        for b_id, note in notes(a.get("needs", "")) + notes(a.get("uses", "")):
-            if note.startswith("design"):
-                continue
-            b = entries.get(b_id)
-            if b is not None and mentions(a, b) is False:
-                suspect.append((a["id"], "needs", b_id))
-        for u_id, note in notes(a.get("used by", "")):
-            if note.startswith("design"):
-                continue
-            u = entries.get(u_id)
-            if u is not None and mentions(u, a) is False:
-                suspect.append((a["id"], "used by", u_id))
-    for a, how, b in sorted(set(suspect)):
-        print(f"{a} {how} {b}")
-    print(f"components: {len(set(suspect))} suspect links (code never mentions the other's module); `find`/`why` to read them")
+
+def evidence_faults(entries):
+    """A bare `needs`/`uses` id on an entry with code must be a link the code shows; else it is a design link, or
+    the entry names how the code reaches it (`via:`)."""
+    bad = []
+    for u in entries.values():
+        for field in ("needs", "uses"):
+            for i, note in notes(u.get(field, "")):
+                p = entries.get(i)
+                if p is not None and not note and has_evidence(u, p) is False:
+                    bad.append(f"{u['rel']}:{u['line']} {u['id']}: `{field}` {i} is a code link but the code never names it: "
+                               f"write `{i} (design: why; source)`, drop it, or add `- via: crate::module` to {i}'s entry")
+    return bad
+
+
+def cmd_links():
+    """Every bare code link the code does not show (the hard check prints the same)."""
+    entries, _ = parse()
+    bad = evidence_faults(entries)
+    for b in bad:
+        print(b)
+    print(f"components: {len(bad)} code links without evidence")
     return 0
 
 

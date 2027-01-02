@@ -26,6 +26,7 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - kind: system
 - state: BUILT for fighters; PARTLY for animals: the combat lead's order (2027-01-02) to throw and floor the Underfall's small bred kinds by the same rule is the open next step (streams.md), state of that not verified
 - lives: `crates/sim/src/state/impact.rs`; `crates/sim/tests/recovery.rs`; `crates/sim/tests/recovery_decisions.rs`; `crates/sim/tests/thrown_animals.rs`; [recovery intent](../intent/recovery.md); [first-hunt knockdown](../creatures/first-hunt-knockdown.md); [knockdown by kind](../creatures/knockdown-by-kind.md); [stun design](../../design/stun.md); [one fall rule (hazards section 4)](../../design/hazards.md)
+- via: ImpactRecovery
 - needs: stun-knockback, hit-resolution, oven-baked-tuning
 - try: `./scripts/test-all.py -p sim --only recovery,thrown_animals`
 
@@ -44,7 +45,7 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - kind: system
 - state: BUILT (reworked 2026-10-12, 10-13, 10-20; Bear 2026-12-26, unplayed); the class you are when none is named. Key abilities are withheld from players by the first job
 - lives: `crates/sim/src/moves.rs` (`mod champion`); `crates/sim/tests/champion_rework.rs`; [kits: champion](../classes/kits.md); [kit design](../../design/kits/champion.md); [0015](../../design/exploration/0015_champion_momentum_and_the_charge.md); [champion spec](../../design/champion.md)
-- needs: move-tables, aiming, hit-resolution, stun-knockback, knockdown-fall, ability-layer
+- needs: move-tables, aiming, hit-resolution, stun-knockback (design: the finishers carry the knockback; docs/design/kits/champion.md), knockdown-fall (design: a body launched and floored is the Champion's payoff; docs/design/champion.md), ability-layer
 - try: `cargo run -p sim --bin frametable`
 
 ### kit-reaver
@@ -53,7 +54,7 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - kind: system
 - state: BUILT (third pass 2026-10-12, tweaks 10-18; Lever 2026-12-26, unplayed). Known gap REAVER-5 (dash, whirl and dodge still cross 50 to 75 m gaps) is the owner's to rule
 - lives: `crates/sim/src/moves.rs` (`mod reaver`); `crates/sim/src/shadow.rs`; `crates/sim/tests/reaver.rs`; `crates/sim/tests/reaver_setups.rs`; [kit design](../../design/kits/shadow-reaver.md); [0014](../../design/exploration/0014_shadow_reaver_marks_and_throws.md); [kits page](../classes/kits.md); [reaver v2](../../design/shadow-reaver-v2.md); [plan v2](../../design/plans/shadow-reaver-v2.md); [0011](../../design/exploration/0011_shadow_reaver_on_three_clicks.md); [0013 dual blades](../../design/exploration/0013_shadow_reaver_dual_blades.md); [0040 setups and cash-ins](../../design/exploration/0040_reaver_setups_and_cash_ins.md)
-- needs: move-tables, aiming, hit-resolution, stun-knockback, knockdown-fall, ability-layer
+- needs: move-tables, aiming, hit-resolution, ability-layer
 - try: `./scripts/test-all.py -p sim --only reaver,reaver_clicks`
 
 ### kit-elementalist
@@ -62,7 +63,7 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - kind: system
 - state: BUILT (2026-10-09; quality pass 10-18; Vise 2026-12-26, unplayed); her fire pillar wins most creature fights from range (`CLASS-1` watch item)
 - lives: `crates/sim/src/moves.rs` (`mod elementalist`); `crates/sim/src/stones.rs`; `crates/sim/src/vise.rs`; `crates/sim/src/bolt.rs`; `crates/sim/src/gust.rs`; `crates/sim/tests/stones.rs`; [kit design](../../design/kits/elementalist.md); [0008](../../design/exploration/0008_elementalist_on_three_clicks.md); [elementalist (v1 spec)](../../design/elementalist.md); [elementalist v2](../../design/elementalist-v2.md); [plan v2](../../design/plans/elementalist-v2.md); [0001 control budget](../../design/exploration/0001_control_budget.md); [0002](../../design/exploration/0002_elementalist_full_kit.md); [0003](../../design/exploration/0003_elementalist_what_it_looks_like.md); [0004](../../design/exploration/0004_elementalist_space_into_damage.md)
-- needs: move-tables, aiming, terrain-queries, stun-knockback, knockdown-fall, bit-masks, lingering-effects, cataclysm-debris, ability-layer, shaped-curves
+- needs: move-tables, aiming, terrain-queries, stun-knockback (design: air bolt and gale knock back; docs/design/kits/elementalist.md), bit-masks, lingering-effects, cataclysm-debris, ability-layer
 - try: `./scripts/test-all.py -p sim --only stones,elementalist_clicks`
 
 ### kit-blood-mage
@@ -71,7 +72,7 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - kind: system
 - state: BUILT (round three 2026-11-07; Thorns 2026-12-26); played once and largely unplayed since. v1 documents are not to be built from
 - lives: `crates/sim/src/moves.rs` (`mod blood`); `crates/sim/src/ground.rs`; `crates/sim/src/thorns.rs`; `crates/sim/src/state/bleeds.rs`; `crates/sim/src/state/thorns.rs`; [kit design](../../design/kits/blood-mage.md); [0038](../../design/exploration/0038_blood_mage_the_world_bleeds.md); [blood mage spec](../../design/blood-mage.md); [plan v1](../../design/plans/blood-mage-v1.md); [0009](../../design/exploration/0009_blood_mage_on_three_clicks.md); [0015 blaster](../../design/exploration/0015_blood_mage_blaster.md); [0016 thralls and the Well](../../design/exploration/0016_blood_mage_thralls_and_the_well.md); [0021 territory](../../design/exploration/0021_blood_mage_territory.md)
-- needs: move-tables, aiming, stun-knockback, knockdown-fall, lingering-effects, ability-layer
+- needs: move-tables, aiming, knockdown-fall (design: the spike launches; docs/design/blood-mage.md), lingering-effects, ability-layer
 - try: `./scripts/test-all.py -p sim --only blood_mage,haemorrhage`
 
 ### kit-dual-mage
@@ -80,7 +81,7 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - kind: system
 - state: BUILT (2026-11-04, adjusted 11-06 and 11-08; Twin lance 2026-12-26, unplayed); Q and E becoming persistent is OWED (the owner; not built as far as documents say)
 - lives: `crates/sim/src/moves.rs` (`mod dual`); `crates/sim/src/dual.rs`; `crates/sim/tests/dual_mage.rs`; `crates/sim/tests/dual_spells.rs`; [kit design](../../design/kits/dual-mage.md); [0037](../../design/exploration/0037_dual_mage_the_razor_edge.md); [dual mage spec](../../design/dual-mage.md); [dual mage v2](../../design/dual-mage-v2.md); [plan v2](../../design/plans/dual-mage-v2.md); [0010](../../design/exploration/0010_dual_mage_spells.md); [0015 spellbook](../../design/exploration/0015_dual_mage_spellbook.md); [0016 controls](../../design/exploration/0016_dual_mage_controls.md); [0017 imagery](../../design/exploration/0017_dual_mage_imagery.md)
-- needs: move-tables, aiming, stun-knockback, knockdown-fall, lingering-effects, ability-layer
+- needs: move-tables, aiming, stun-knockback (design: knockback and pull are spell stats; docs/design/dual-mage.md), lingering-effects, ability-layer
 - try: `./scripts/test-all.py -p sim --only dual_mage,dual_spells`
 
 ### kit-bulwark
@@ -143,6 +144,7 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - kind: system
 - state: BUILT, held by `tests/drifts.rs`
 - lives: `crates/sim/src/drift.rs`; `crates/sim/tests/drifts.rs`; [atlas design](../../design/atlas.md)
+- via: versus::drifts
 - needs: terrain-queries, atlas-plan
 - try: `./scripts/test-all.py -p sim --only drifts`
 

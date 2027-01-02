@@ -35,7 +35,7 @@ Parts of [tell-prose-rig](tool.md#tell-prose-rig). Format: [README](README.md). 
 - kind: tool
 - state: BUILT; `tests/exchange.rs`; defined in [evidence measures](../first-hour/evidence-measures.md)
 - lives: `crates/tell/src/exchange.rs`; `crates/tell/src/fall.rs`; `crates/tell/src/opening.rs`; `crates/tell/src/observed.rs`; `crates/tell/src/resets.rs`; `crates/tell/src/space.rs`; `crates/tell/src/body.rs`; `crates/tell/tests/exchange.rs`
-- needs: fight-sheet, knockdown-recovery, first-hunt-rules, hunt-report
+- needs: fight-sheet (design: each try fills the fight sheet's columns; docs/context/creatures/fight-sheet.md), knockdown-recovery (design: tells each fighter's fall and get-up beside the blow; docs/context/intent/recovery.md), first-hunt-rules, hunt-report
 - try: `./scripts/test-all.py -p tell --only exchange`
 
 ### tell-fair-punishing
@@ -53,5 +53,5 @@ Parts of [tell-prose-rig](tool.md#tell-prose-rig). Format: [README](README.md). 
 - kind: tool
 - state: BUILT; new on 2027-01-02, so not yet proven over a blind run
 - lives: `crates/tell/src/screen.rs`; `crates/tell/src/screentext.rs`; `crates/tell/src/camp.rs`
-- needs: camera-eye, camp-before-the-hunt, first-hour-length
+- needs: camera-eye, camp-before-the-hunt (design: lists the text of the camp route; docs/design/plans/camp-before-the-hunt.md), first-hour-length (design: the route is the first hour the owner timed; docs/context/intent/first-hour-length.md)
 - try: `./scripts/cargo.sh run --release -p tell -- first-hour`

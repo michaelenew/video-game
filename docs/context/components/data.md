@@ -15,6 +15,7 @@
 - kind: data
 - state: BUILT; coverage gaps PROPOSED (course-coverage.md)
 - lives: `crates/sim/src/targetcourses.rs`; `crates/sim/src/targets.rs`; [courses](../first-hour/courses.md)
+- via: sim::targets
 - needs: none
 - try: `cargo run --release -p tell -- course champion 1`
 
@@ -24,6 +25,7 @@
 - kind: data
 - state: BUILT; the rule-based part a place generator would start from
 - lives: `crates/sim/src/underfall/growth.rs`; `crates/sim/tests/growth.rs`; [underfall lessons](../places/underfall-lessons.md); [teem round](../../world/teem/README.md); [teeming by rule](../../world/teeming-by-rule.md)
+- via: growth
 - needs: terrain-asks-rule
 - try: `cargo run --release -p sim --example growthmap -- x0 x1 z0 z1 ppm out.ppm`
 

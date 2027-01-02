@@ -8,7 +8,7 @@ One entry per piece, each with its own state. Format and rules: [README](README.
 - kind: system
 - state: BUILT (0046 steps 1 to 4 built). Its own state, not the intro's: the intro scene that first used it is paused, the plates are not. Used live by the bowl's roof failure and by the `--ambush` and `--heave` trial lines; the owner's ask (2027-01-02) that the pass breaker's ground use it is OWED (ground-break.md says it was not yet used by the pass breaker in the Underfall)
 - lives: `crates/sim/src/heave.rs`; `crates/sim/src/heave/pit.rs`; `crates/sim/tests/heave.rs`; `crates/sim/tests/heave_carry.rs`; `crates/sim/tests/heave_tail.rs`; [design 0046](../../design/exploration/0046_ground_that_breaks.md); [ground-break page](../first-hour/ground-break.md)
-- needs: terrain-queries, world-snapshot, oven-baked-tuning, world-shift-rule, float-free-deterministic-rule, frame-budget-rule, atlas-plan
+- needs: terrain-queries, world-snapshot, oven-baked-tuning, world-shift-rule (design: a field that holds a position goes into World::shift; CLAUDE.md), float-free-deterministic-rule, frame-budget-rule, atlas-plan
 - try: `./scripts/cargo.sh run --release -p game -- --heave` (`?heave` in the browser); `./scripts/test-all.py -p sim --only heave,heave_carry,heave_tail`
 
 ### heave-scenery
@@ -17,6 +17,7 @@ One entry per piece, each with its own state. Format and rules: [README](README.
 - kind: system
 - state: BUILT; 0046 step 3 built and drawn. Heights are over the still ground; the falling debris is scenery and restores no platform
 - lives: `crates/sim/src/heave/scenery.rs`; `crates/sim/tests/heave_clods.rs`; `crates/sim/tests/heave_trees.rs`; [design 0046](../../design/exploration/0046_ground_that_breaks.md)
+- via: heave
 - needs: heave-plates
 - try: `./scripts/test-all.py -p sim --only heave_clods,heave_trees`; `--heave` in the game
 
@@ -44,7 +45,7 @@ One entry per piece, each with its own state. Format and rules: [README](README.
 - kind: system
 - state: BUILT. About 1,008 B of its 1 KiB ceiling used; every new field in a `Live` costs bytes and a new position goes into `Pool::shift`
 - lives: `crates/sim/src/breed/world.rs`; `crates/sim/src/breed/world/`; `crates/sim/src/state/bred.rs`; `crates/sim/tests/bred_world.rs`; [generator page, in the world](../creatures/generator.md); [into the world](../../world/creatures/generator/into-the-world.md)
-- needs: creature-generator, bred-homes-ecology, world-snapshot, world-shift-rule, float-free-deterministic-rule, frame-budget-rule, bred-record-and-body-rule, bred-table, bred-moves-and-brain, oven-baked-tuning
+- needs: creature-generator, bred-homes-ecology, world-snapshot, world-shift-rule (design: a field that holds a position goes into World::shift; CLAUDE.md), float-free-deterministic-rule, frame-budget-rule, bred-record-and-body-rule, bred-table, bred-moves-and-brain, oven-baked-tuning
 - try: `./scripts/test-all.py -p sim --only bred_world`; net `ggrs_synctest`
 
 ### creature-generator
@@ -62,6 +63,7 @@ One entry per piece, each with its own state. Format and rules: [README](README.
 - kind: system
 - state: PARTLY: the file is GENERATED and out of date with `search.rs` (creatures.md "Known faults"); the test `the_committed_table_is_what_the_search_writes` is `#[ignore]`d. Re-baking is the owner's call; do not run `generate` or `bake-bred.sh` in passing
 - lives: `crates/sim/src/breed/bred.rs`; `crates/sim/src/breed/search.rs`; `crates/sim/src/breed/ecology_baked.rs`; `crates/sim/tests/generate.rs`; [creatures page](../creatures.md)
+- via: bred, ecology_baked
 - needs: creature-generator
 - try: `cargo run --release -p sim --bin generate` (do not run casually)
 
@@ -89,7 +91,7 @@ One entry per piece, each with its own state. Format and rules: [README](README.
 - kind: system
 - state: BUILT (state/bred.rs and world.rs ). Tuned to the first-job damage targets; every number an Oven knob (`FirstCharge*`, `FirstHuntLeash`, `FirstRouseShare`, `FirstGuardShare` 55 percent, `FirstBraceShare` 30 percent, `FirstRecoveryScale`). Knockdown's effect on it is measured in first-hunt-knockdown.md; campaign return encounter and what the owner thinks of it: state not verified
 - lives: `crates/sim/src/state/bred.rs`; `crates/sim/src/breed/world.rs`; `crates/sim/src/breed/world/contact.rs`; `crates/sim/src/breed/homes.rs`; `crates/sim/tests/first_hunt.rs`; `crates/hunt/tests/first_hunt_caster.rs`; [first hunt page](../creatures/first-hunt.md); [tuning](../creatures/first-hunt-tuning.md); [fight sheet](../creatures/fight-sheet.md)
-- needs: bred-creatures, first-hunt-animal, first-hunt-young, bred-homes-ecology, knockdown-fall, oven-baked-tuning, critters-and-packs, floor-signs-telegraphs, hit-resolution, defence-guard-dodge, kit-recruit, arena-rim
+- needs: bred-creatures, first-hunt-animal, first-hunt-young, bred-homes-ecology, knockdown-fall, oven-baked-tuning, critters-and-packs, floor-signs-telegraphs, hit-resolution, defence-guard-dodge, kit-recruit
 - try: `./scripts/cargo.sh run --release -p game -- --harrowgate --p1 reaver`; `./scripts/test-all.py -p sim --only first_hunt`; the older `--first-hunt` opens the valley encounter
 
 ### fight-sheet
@@ -125,7 +127,8 @@ One entry per piece, each with its own state. Format and rules: [README](README.
 - kind: system
 - state: BUILT, enforced by `tests/one_aim.rs`; new abilities change `aim.rs` rather than work around it. The Bulwark is not a mover (irrelevant here)
 - lives: `crates/sim/src/aim.rs`; `crates/sim/tests/one_aim.rs`; `crates/sim/tests/aiming.rs`; [aiming design](../../design/aiming.md); [classes and aim code map](../code/sim-combat/classes-and-aim.md)
-- needs: ray-math, terrain-queries, move-tables, one-aim-rule, float-free-deterministic-rule, camera-eye, floor-hazards
+- via: sim::aim
+- needs: ray-math, terrain-queries, move-tables, one-aim-rule, float-free-deterministic-rule, camera-eye
 - try: `cargo run -p sim --bin frametable` (the `aimed` column); `./scripts/test-all.py -p sim --only one_aim,aiming`
 
 ### ray-math

@@ -8,6 +8,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; cover budget: world/ground/cover-budget.md
 - lives: `crates/game/src/cover.rs`; `crates/game/src/growth.rs`; `crates/game/src/grove.rs`; `crates/game/src/camp_grass.rs`; [cover budget](../../world/ground/cover-budget.md)
+- via: game::grove
 - needs: underfall-growth-table, valley, paint-material
 - try: any bowl or valley start
 
@@ -26,6 +27,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/arenas/`; [arenas design](../../design/arenas.md)
+- via: arenas
 - needs: forms-drawn, arenas-and-dev-rooms, drifts, sky-and-fog, versus-stages, paint-material
 - try: the arena picker (`arena-picker`)
 
@@ -35,6 +37,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; Hearth as a place is SCRAP per valley (owner 2026-12-26 "not hearth")
 - lives: `crates/game/src/town.rs`
+- via: game::town
 - needs: valley, forms-drawn, paint-material
 - try: not verified
 
@@ -71,7 +74,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (spoor 2027-01-02); details in look-and-sound.md#generated-creatures-in-contact
 - lives: `crates/game/src/spoor.rs`; `crates/view/src/spoor.rs`; `crates/game/src/veil.rs`; `crates/game/src/scrape.rs`; [contact page](../look-and-sound.md)
-- needs: bred-creatures, bred-kinds
+- needs: bred-creatures
 - try: `cargo test -p view --test spoor`
 
 ### den-marks-drawn
@@ -89,7 +92,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/thread.rs`; `crates/view/src/thread.rs`
-- needs: underfall-wake-ledge
+- needs: 
 - try: `cargo test -p view thread`
 
 ### distant-creatures-drawn
@@ -125,7 +128,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; mesh dump is ignored by default, variable-driven
 - lives: `crates/game/src/touch.rs`; [0033](../../design/exploration/0033_hand_edited_crossbreeds.md); [0032 growing crossbreeds](../../design/exploration/0032_growing_crossbreeds.md)
-- needs: grown-body-parts, bred-kinds
+- needs: grown-body-parts
 - try: the ignored test in `touch.rs` (see switches)
 
 ### species-looks
@@ -143,7 +146,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; Bulwark has no model (PAUSED, kit-bulwark)
 - lives: `crates/game/src/models.rs`; `crates/game/src/inspect.rs`; [cast look](../../design/cast-look.md); [0024](../../design/exploration/0024_a_character_done_properly.md)
-- needs: skeleton-and-ik, clip-playing, kit-blood-mage, character-builder (design: models are built never edited; CLAUDE.md "A character is a script"; docs/design/cast-look.md)
+- needs: skeleton-and-ik, character-builder (design: models are built never edited; CLAUDE.md "A character is a script"; docs/design/cast-look.md)
 - try: `tests/model.rs`; F6 in a game
 
 ### reaver-coat-and-ink
