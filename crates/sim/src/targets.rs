@@ -87,8 +87,7 @@ pub fn steps_to_camp(world: &World) -> Option<usize> {
 }
 
 /// Whether the teacher has a lesson for fighter `who`'s class: every class
-/// with courses does; the Recruit has none yet (the class is earned at a
-/// camp hunter first), so nothing is offered to it.
+/// with courses does, the Recruit's first (`first_cuts`) included.
 pub fn has_lesson(world: &World, who: usize) -> bool {
     let class = world.players[who].class;
     COURSES.iter().any(|course| course.class == class)
@@ -299,6 +298,16 @@ pub fn mark_of(class: Class, slot: u8) -> Option<(Click, Use)> {
             _ => return None,
         };
         return Some((click(k), using));
+    }
+    if class == Class::Recruit {
+        // **One stroke**, whichever hand holds it: bare, the spear or the
+        // maul is remapped to the left click (`salvage::Carry::press`), so the
+        // blow thrown is the Champion's link of that weapon, on the floor or
+        // in the air alike. Every one of them is the left click, tapped.
+        if slot as usize >= champion::COUNT || slot == champion::BEAR {
+            return None;
+        }
+        return Some((Click::Left, Use::Tap));
     }
     moves::clicks(class)
         .iter()

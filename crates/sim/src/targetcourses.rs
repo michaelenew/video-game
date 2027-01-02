@@ -12,6 +12,8 @@ use crate::targets::{Click, Course, Fail, Glyph, Hint, Mark, Section, Target, Un
 pub const SILVER_PERCENT: u32 = 125;
 pub const HUNTER_PERCENT: u32 = 150;
 
+/// The Recruit's one stroke, bare, spear or maul: the left click, on the floor or in the air.
+const STROKE: Mark = Mark::of(Click::Left, Use::Any);
 const SWORD: Mark = Mark::of(Click::Left, Use::Any);
 const SWORD_AIR: Mark = Mark::of(Click::Left, Use::Air);
 const HAMMER: Mark = Mark::of(Click::Middle, Use::Any);
@@ -187,7 +189,72 @@ pub fn bare_hints(slug: &str) -> &'static [Hint] {
     }
 }
 
-pub static COURSES: [Course; 32] = [
+/// **How the Recruit's run strikes one target of `first_cuts`**, whole
+/// centimetres and frames: the script the course was laid round
+/// (`tests/first_cuts.rs`, which plays it, and `hunt`'s good runner, which
+/// plays it too: one route, written once). On the floor (`after` is 0) the
+/// stroke is thrown when within `swing` of the target; hung (`after` over 0)
+/// the jump is taken within `jump`, held `hold` frames, and the stroke thrown
+/// `after` frames in.
+#[derive(Clone, Copy, Debug)]
+pub struct Cut {
+    pub jump: i32,
+    pub hold: u32,
+    pub swing: i32,
+    pub after: u32,
+}
+
+const fn floor(swing: i32) -> Cut {
+    Cut {
+        jump: 0,
+        hold: 0,
+        swing,
+        after: 0,
+    }
+}
+
+const fn hung(jump: i32, hold: u32, after: u32) -> Cut {
+    Cut {
+        jump,
+        hold,
+        swing: 0,
+        after,
+    }
+}
+
+/// The script with the wreck's spear in hand (the camp's arrival): found by
+/// `explore_script`, its time is the course's `measured`.
+pub const FIRST_CUTS_SPEAR: [Cut; 7] = [
+    floor(250),
+    hung(450, 10, 18),
+    floor(250),
+    floor(250),
+    hung(630, 15, 14),
+    floor(250),
+    hung(650, 35, 14),
+];
+/// The same run with bare hands: the air swing lunges, so it jumps later.
+pub const FIRST_CUTS_BARE: [Cut; 7] = [
+    floor(250),
+    hung(470, 10, 6),
+    floor(250),
+    floor(250),
+    hung(550, 35, 14),
+    floor(250),
+    hung(570, 35, 14),
+];
+/// And with the maul (the shortest reach, 2.75 m on the floor).
+pub const FIRST_CUTS_MAUL: [Cut; 7] = [
+    floor(250),
+    hung(470, 10, 6),
+    floor(250),
+    floor(250),
+    hung(300, 15, 13),
+    floor(250),
+    hung(300, 15, 13),
+];
+
+pub static COURSES: [Course; 33] = [
     Course {
         slug: "sword",
         name: "The sword",
@@ -1374,5 +1441,31 @@ pub static COURSES: [Course; 32] = [
             },
         ],
         measured: 343,
+    },
+    Course {
+        slug: "first_cuts",
+        name: "First cuts",
+        class: Class::Recruit,
+        line: "Break every target with the left button. Jump to reach the high ones.",
+        start: (-2700, 0),
+        face: (0, 0),
+        // The script (`tests/first_cuts.rs`): a Recruit with the wreck's spear
+        // walks A, hops at the low top's face and strikes B on it in the air
+        // (a blow from the floor stops on the face), walks C and X, jumps and
+        // strikes the hung D, walks E and jumps for the last, F. Legs heading
+        // -47, +58, -55, +57, -67, +56 and -42 degrees off the yard's length:
+        // a turn each way, never back.
+        targets: &[
+            one(&[STROKE], -2000, 0, -850),
+            one(&[STROKE], -900, 150, 850),
+            one(&[STROKE], -50, 0, -350),
+            one(&[STROKE], 500, 0, 500),
+            // Hung 5.2 m up: the spear's reach from the floor ends at 4.75.
+            one(&[STROKE], 1000, 520, -700),
+            one(&[STROKE], 1800, 0, 500),
+            one(&[STROKE], 2700, 520, -300),
+        ],
+        sections: &[],
+        measured: 765,
     },
 ];

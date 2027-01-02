@@ -186,7 +186,7 @@ own log, latest offers and known faults: [look-and-sound/look-stream.md](look-an
 | --- | --- |
 | One picture | `./scripts/screenshot.sh out.png 20`, with `DEMO=0 SHOT_FRAME=150` |
 | Stand somewhere, look somewhere | `SHOT_AT=x,z SHOT_YAW= SHOT_PITCH=`; free camera `SHOT_EYE=` |
-| Several places in one start | `./scripts/places.sh target/p 'x,z;x,z'` (not for a hand-over picture) |
+| Several places in one start | `./scripts/places.sh target/p 'x,z;x,z'` (not for a hand-over picture; its timing against the simulation drifts, so for a picture of something that lasts frames use `DEMO=0 SHOT_AT=x,z SHOT_YAW=r SHOT_FRAME=n SHOT_IDLE=out.png --camp-save '<line>'`, as the camp's [veteran shows](../world/first-hour/answers/README.md) were) |
 | A film or contact sheet | `./scripts/reel.sh name display frames gap VAR=.. -- args`; `SHOT_PRESS=` presses moves |
 | Wait until the scene is drawn | `SHOT_IDLE=out.png` (`SHOT_FRAME` counts simulation frames only) |
 | Character close-up, turntable | `SHOT_PORTRAIT=seat,deg,dist,height SHOT_SPIN=` |

@@ -12,7 +12,9 @@
 //! (`sim::advance`). **One set of people, two tables**: the summit's pictures
 //! from `underfall::camp::HUNTERS`, the camp's from `harrow::camp::HUNTERS`;
 //! the captain only at the summit's mark (in the yard, at his board).
+pub(crate) mod captain;
 pub(crate) mod guidance;
+pub(crate) mod show;
 
 use bevy::gltf::GltfMaterialName;
 use bevy::pbr::NotShadowCaster;
@@ -91,6 +93,9 @@ enum Held {
     Shadow,
     /// The Blood mage's pool, welling at her feet.
     Pool,
+    /// One piece of a veteran's show (`show`), by its number; nothing (no
+    /// size) when it is not going on.
+    Fx(u8),
     /// A veteran's cloak, hung from the shoulders, and the scarf at the neck.
     Cloak,
     Scarf,
@@ -121,6 +126,20 @@ pub struct Camp {
     ground: Option<[f32; PEOPLE + 1]>,
     /// How far each body has turned from its mark's facing, radians, eased.
     turned: [f32; PEOPLE],
+    /// The frame the captain's last answer to a newcomer began on, and whether
+    /// this approach has had it: once per approach (`captain`), a picture and
+    /// not the simulation's.
+    pointed: Option<f32>,
+    answered: bool,
+    /// Each veteran's show (`show`): the frame and the way it began on, and
+    /// whether this approach has had it.
+    shows: [Shown; PEOPLE],
+}
+
+#[derive(Clone, Copy, Default)]
+struct Shown {
+    began: Option<(f32, f32)>,
+    done: bool,
 }
 
 fn flat(v: (i32, i32)) -> Vec2 {
@@ -511,6 +530,49 @@ pub fn spawn(
                 );
             }
         }
+        // What the veteran's show is made of: the pooled shapes, in the
+        // materials the props above are in.
+        let pieces: &[(&Handle<Mesh>, &Handle<StandardMaterial>)] = match i {
+            1 => &[
+                (&ring, &flame),
+                (&ring, &flame),
+                (&cube, &stone),
+                (&cube, &stone),
+                (&cube, &stone),
+                (&cube, &stone),
+            ],
+            2 => &[(&ball, &shade); 4],
+            3 => &[
+                (&rod, &stone),
+                (&rod, &stone),
+                (&rod, &stone),
+                (&rough, &stone),
+                (&rough, &stone),
+            ],
+            4 => &[
+                (&tongue, &blood),
+                (&tongue, &blood),
+                (&tongue, &blood),
+                (&rod, &blood),
+            ],
+            5 => &[
+                (&ball, &light_orb),
+                (&ball, &dark_orb),
+                (&ball, &light_orb),
+                (&ball, &dark_orb),
+                (&ball, &light_orb),
+                (&ball, &dark_orb),
+            ],
+            _ => &[],
+        };
+        debug_assert!(pieces.len() <= show::PIECES);
+        for (k, &(mesh, material)) in pieces.iter().enumerate() {
+            prop(
+                &mut commands,
+                Held::Fx(k as u8),
+                &[(mesh, material, Vec3::ZERO, Vec3::ONE)],
+            );
+        }
         // A veteran's cloak and scarf, in the earth of the camp and a share
         // of the class's colour: the people who stand here have worn this
         // for years, and the Recruit who takes the class has not.
@@ -775,6 +837,7 @@ pub fn update(
     let ease = 1.0 - (-time.delta_secs() * 5.0).exp();
     let mut skins: [Option<Skin>; PEOPLE] = [None; PEOPLE];
     let mut bodies = [0.0_f32; PEOPLE];
+    let mut shows: [Option<(f32, f32)>; PEOPLE] = [None; PEOPLE];
     for i in 0..PEOPLE {
         // The captain teaches at his board in the yard; the five stand where
         // the camp's table puts them.
@@ -801,6 +864,32 @@ pub fn update(
         let turned = wrap(turned + wrap(off - turned) * ease);
         here.turned[i] = turned;
         let (head, body) = turn_of(turned);
+        // The captain's answer to a newcomer: a turn to the way and an arm out.
+        let answer = if i == 0 && field {
+            let gap = to.length();
+            let newcomer = sim.cur.players[me].class == Class::Recruit
+                && sim.cur.bred.first_hunt == sim::breed::world::FirstHunt::HarrowLaid;
+            if captain::due(newcomer, gap, here.answered) {
+                here.pointed = Some(frame);
+                here.answered = true;
+            } else {
+                here.answered = captain::answered(here.answered, newcomer, gap);
+            }
+            here.pointed
+                .map_or(0.0, |began| captain::envelope(frame - began))
+        } else {
+            0.0
+        };
+        let mut at = at;
+        let (head, body) = if answer > 0.0 {
+            let saddle = crate::fx3(sim.cur.harrow_saddle());
+            let road = Vec2::new(saddle.x - at.x, saddle.z - at.z);
+            let aim = wrap(yaw_of(road) - facing);
+            at = captain::stepped(at, road.normalize_or_zero(), answer);
+            captain::turns(answer, head, body, aim, off)
+        } else {
+            (head, body)
+        };
         bodies[i] = body;
         if let Some(root) = here.roots[i]
             && let Ok(mut tf) = places.get_mut(root)
@@ -808,7 +897,40 @@ pub fn update(
             tf.translation = at;
             tf.rotation = Quat::from_rotation_y(facing + body);
         }
-        let skin = solve(&skeleton_for(class_of(i)), &pose(i, frame, head));
+        let mut posed = pose(i, frame, head);
+        // The veteran's show: the class's move, once an approach.
+        if i > 0 {
+            let gap = to.length();
+            let recruit =
+                sim.cur.players[me].class == Class::Recruit && sim.cur.becoming(me).is_none();
+            let mut s = here.shows[i];
+            if show::due(recruit, gap, s.done) {
+                s.began = Some((frame, off + show::ASIDE));
+                s.done = true;
+            } else {
+                s.done = show::shown(s.done, recruit, gap);
+            }
+            here.shows[i] = s;
+            shows[i] = s
+                .began
+                .filter(|_| recruit)
+                .and_then(|(began, way)| show::age(Some(began), frame).map(|a| (a, way)));
+        }
+        if let Some((age, way)) = shows[i] {
+            posed = show::pose(class_of(i), posed, age);
+            let moved = show::moved(class_of(i), age, way);
+            let world = Quat::from_rotation_y(facing) * moved;
+            if let Some(root) = here.roots[i]
+                && let Ok(mut tf) = places.get_mut(root)
+            {
+                tf.translation += world;
+            }
+        }
+        if answer > 0.0 {
+            let age = frame - here.pointed.unwrap_or(frame);
+            posed = captain::point(posed, answer, age);
+        }
+        let skin = solve(&skeleton_for(class_of(i)), &posed);
         for (j, entity) in here.joints[i].iter().flatten().enumerate() {
             if let Ok(mut tf) = places.get_mut(*entity) {
                 let [x, y, z, w] = skin.rot[j].0;
@@ -820,7 +942,14 @@ pub fn update(
     }
     for (prop, mut tf) in &mut props {
         if let Some(skin) = skins[prop.who].as_ref() {
-            *tf = held(prop.held, skin, frame, bodies[prop.who]);
+            *tf = held(
+                prop.held,
+                skin,
+                frame,
+                bodies[prop.who],
+                class_of(prop.who),
+                shows[prop.who],
+            );
         }
     }
 }
@@ -881,7 +1010,14 @@ pub fn first_stance(sim: &crate::Sim, owner: usize, pose: Pose) -> Pose {
 }
 
 /// Where a thing is, in its holder's own frame (`+z` ahead of them).
-fn held(what: Held, skin: &Skin, frame: f32, turn: f32) -> Transform {
+fn held(
+    what: Held,
+    skin: &Skin,
+    frame: f32,
+    turn: f32,
+    class: Class,
+    show: Option<(f32, f32)>,
+) -> Transform {
     let joint = |j: Joint| Vec3::from_array(skin.origin[j.index()]);
     // The slots the pose above bends, by their own names.
     let left = joint(Joint::HandL);
@@ -902,13 +1038,28 @@ fn held(what: Held, skin: &Skin, frame: f32, turn: f32) -> Transform {
             let cut = Vec3::new(-0.45, 0.62, 0.64).normalize();
             let u = drill(frame);
             let dir = along.lerp(cut, u).normalize();
+            let (dir, long) = show.map_or((dir, 1.0), |(age, _)| show::blade(class, dir, age));
             Transform::from_translation(palms.0)
                 .with_rotation(Quat::from_rotation_arc(Vec3::Y, dir))
+                .with_scale(Vec3::new(
+                    1.0 + 0.4 * (long - 1.0),
+                    long,
+                    1.0 + 0.4 * (long - 1.0),
+                ))
         }
+        Held::Fx(k) => match show.and_then(|(age, way)| {
+            show::piece(class, k as usize, age, way).map(|p| (p, show::moved(class, age, way)))
+        }) {
+            Some(((at, turn_of, size), moved)) => Transform::from_translation(fixed * (at - moved))
+                .with_rotation(fixed * turn_of)
+                .with_scale(size),
+            None => Transform::from_scale(Vec3::ZERO),
+        },
         Held::Post => Transform::from_translation(fixed * Vec3::new(0.0, 0.0, 1.9)),
         Held::Shadow => {
             let s = (std::f32::consts::TAU * frame / 200.0).sin();
             let at = Vec3::new(-1.25 - 0.3 * s, 0.0, 0.35 + 0.1 * s);
+            let at = show.map_or(at, |(age, way)| show::shadow(age, way, at));
             Transform::from_translation(fixed * at)
                 .with_rotation(Quat::from_rotation_y(-0.5 * s))
                 .with_scale(Vec3::new(1.0, 1.0 + 0.03 * s, 1.0))
