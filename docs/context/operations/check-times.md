@@ -74,6 +74,11 @@ Each on the quick-form page, one browser, `?board=tabs` (straight into a fight),
   the largest single piece: the published profile links the whole program, so any edit to the game costs most of it.
   Not yet looked at for what in it can be skipped.
 
+**The two tabs by the menu on the coordinator's machine (2027-01-02):** it failed at its own 30 minute patience with the
+browser holding 5.5 to 6.1 GB and 7 to 13 frames per 20 s; drawn here it passed in 1,306 s. So that failure was the
+machine's speed and the step's patience, not a fault found in the game (the same step passes undrawn in about 300 s).
+That is the second reason to run it undrawn.
+
 ## The gate: where its time goes (`GATE_PLAY=1 ./scripts/gate.sh`, commit 2da92cb, exit PASS)
 
 Measured 2027-01-02 on the same container, nothing else running, every test program run (no earlier pass kept):

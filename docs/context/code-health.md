@@ -33,6 +33,19 @@ What follows from it, for anyone making a change:
 
 ## Operational efficiency
 
+**The owner's targets, 2027-01-02, verbatim (these replace the proposed targets below where they differ):** "Any single
+block of waiting time over 20 minutes is a fault. That means we must build from scratch and run a full test suite in 20
+minutes. I do not care how the time is distributed among different checks in that 20 minutes beyond the cold build not
+taking more than 10. Note: this is COMPLETELY COLD timing for everything we might ever want to run on the machine you are
+on (no graphics card, etc). That means a warm build or targeted run would be much less than 20 minutes, but I know Rust
+cold builds can take a while and some rendering stuff might be slower on your machine so I am being extremely generous
+with my allowances. Were I running this on my machine I would set targets around 5 minutes all in." And on the name:
+"I call it operational efficiency, not build and test, because I mean it to encompass everything that gets regularly run,
+and I don't want to miss something with an overly specific term." **So: a completely cold build of everything we run, at
+most 10 minutes; cold build plus every full check, at most 20 minutes, on a four-core machine with no graphics card. The
+table and the plan ([plans/operational-efficiency.md](../design/plans/operational-efficiency.md)) cover everything
+regularly run, not only the gate and the page test.**
+
 "The general standard is someone owns operational efficiency or everyone does. I don't care who does." (2026-12-27;
 earlier: a 42 minute check "is not acceptable"; the Underfall "should take a second or two" to load.)
 
