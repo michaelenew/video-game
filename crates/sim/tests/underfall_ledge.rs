@@ -581,11 +581,15 @@ fn the_lane_is_told_on_the_floor_and_ends_at_the_lip() {
 }
 
 #[test]
-#[ignore = "the line's lip rule is not on it yet: a lunge that connects stops at the lip into its recovery"]
+#[ignore = "OPEN with Combat (72a6b70 is merged): on the land shelf a Rush that CONNECTS (fighter hit, health 708/604) still carries kind 29 0.4-1.4 m past the lip and it falls and is beaten, for a fighter standing 1.5, 2.5, 3.5 and 5 m from the lip; the lip rule does not hold on this land cliff"]
 fn a_charge_that_connects_stops_at_the_lip_and_only_one_that_hit_nobody_goes_over() {
     // The fighter stands in the lane and takes it: the Rush hits, and then it
     // must not go over (it stops at the lip, into its recovery).
-    let r = fight(0.9, false, 3000);
+    for stand in [1.5f32, 2.5, 3.5, 5.0] {
+        let r = fight(stand, false, 3000);
+        println!("stand {stand} m from the lip: {r:?}");
+    }
+    let r = fight(2.5, false, 3000);
     println!("{r:?}");
     assert!(r.rushed.is_some(), "{r:?}");
     assert!(r.connected, "the charge did not connect: {r:?}");
