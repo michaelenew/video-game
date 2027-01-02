@@ -1728,3 +1728,36 @@ fn a_refused_take_names_no_scenario_of_the_tool_to_a_screen_only_tester() {
     let said = t.run("take");
     assert!(said.contains("`start "), "{said}");
 }
+
+#[test]
+fn a_mending_animals_green_part_is_told_from_where_it_began_and_goes_when_it_is_hit() {
+    use sim::breed::homes::FIRST_HUNT;
+    let mut s = Session::new();
+    s.set_screen(true);
+    s.run("start recruit_hunt recruit");
+    // At the saddle the herd is awake and the fighter is beyond its ranges.
+    s.world_mut().players[0].pos = s.world().harrow_saddle();
+    s.run("look 180 0");
+    s.run("step 30");
+    // The animal hurt, nobody near it: it mends three a second.
+    let slot = s.world().bred.slot_of(FIRST_HUNT).expect("the quarry");
+    s.world_mut().bred.live[slot].health = 200;
+    s.run("step 240");
+    let now = i32::from(s.world().bred.live[slot].health);
+    assert!(now > 200, "it mended: {now}");
+    // Back within forty metres, looking at it: the bar is shown, with the green part.
+    let at = sim::breed::world::stands(&s.world().bred.live[slot]);
+    let mut near = at;
+    near.x = near.x.add(Fx::from_int(32));
+    s.world_mut().players[0].pos = near;
+    s.run("look 180 0");
+    s.run("step 20");
+    let text = s.run("obs");
+    assert!(text.contains("a green part on its bar from"), "{text}");
+    assert!(text.contains("stays until it is hit again"), "{text}");
+    // Hit again: the green is gone.
+    s.world_mut().bred.live[slot].health -= 40;
+    s.run("step 2");
+    let text = s.run("obs");
+    assert!(!text.contains("a green part on its bar"), "{text}");
+}

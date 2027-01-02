@@ -146,6 +146,11 @@ pub(crate) struct Screen {
     fills: [Option<view::bars::Fill>; view::bars::SLOTS],
     own: Box<view::bars::Memory>,
     own_fill: Option<view::bars::Fill>,
+    /// The first hunt's animal mending (its health rising in small steps): the health
+    /// it began from, its last health, and the frame its last rise was seen on. The
+    /// game draws the part it has got back green on its bar (claude/first-hour-fights):
+    /// it stays until the animal is hit again or made whole, and breathes while rising.
+    mend: Option<(i32, i32, u32)>,
     /// The buttons the world was last sent.
     bits: u16,
     /// A bot's walk is pressing the keys, not the tester.
@@ -180,6 +185,7 @@ impl Screen {
             fills: [None; view::bars::SLOTS],
             own: Box::default(),
             own_fill: None,
+            mend: None,
             bits: 0,
             walked: false,
             presses: 0,
@@ -717,6 +723,46 @@ impl Session {
 
     /// This frame's events in the mode's words, with the poses and marks newly
     /// seen, and the fight noted.
+    /// Whether the first hunt's animal is mending, for the game's green part on its bar.
+    fn screen_mend(&self, s: &mut Screen, before: &World) {
+        use sim::breed::homes::FIRST_HUNT;
+        let health = |w: &World| {
+            let live = &w.bred.live[w.bred.slot_of(FIRST_HUNT)?];
+            live.alive().then(|| i32::from(live.health))
+        };
+        let (Some(was), Some(now)) = (health(before), health(&self.w)) else {
+            s.mend = None;
+            return;
+        };
+        let full = sim::breed::world::health_of(FIRST_HUNT);
+        if now < was || now >= full || s.mend.is_some_and(|m| now < m.1) {
+            // Hit again, or made whole: the green goes.
+            s.mend = None;
+        } else if now > was {
+            let from = s.mend.map_or(was, |m| m.0);
+            s.mend = Some((from, now, self.w.frame));
+        }
+    }
+
+    /// The green part of the animal's bar, as the game draws it, in words.
+    pub(crate) fn screen_mend_word(&self) -> String {
+        let Some((from, now, at)) = self.screen.as_ref().and_then(|s| s.mend) else {
+            return String::new();
+        };
+        let full = sim::breed::world::health_of(sim::breed::homes::FIRST_HUNT);
+        let breathing = self.w.frame.saturating_sub(at) <= 150;
+        format!(
+            "a green part on its bar from {} to {}: what it has got back while it mended; {}, ",
+            bar_word(from, full),
+            bar_word(now, full),
+            if breathing {
+                "it breathes while it is still mending and stays until it is hit again"
+            } else {
+                "it is still, and stays until it is hit again"
+            }
+        )
+    }
+
     pub(crate) fn screen_frame(&mut self, before: &World, evs: Vec<Ev>) -> Vec<Ev> {
         let Some(mut s) = self.screen.take() else {
             return evs;
@@ -729,6 +775,7 @@ impl Session {
         let bars = view::bars::collect(before, &self.w, 1.0);
         s.fills = s.bars.update(self.w.frame, &bars);
         s.own_fill = self.own_fill(&mut s);
+        self.screen_mend(&mut s, before);
         let (mut dealt, mut taken, mut down) = (Vec::new(), false, false);
         for (i, mut e) in evs.into_iter().enumerate() {
             match e.kind {
@@ -1252,7 +1299,12 @@ impl Session {
             .screen
             .as_ref()
             .and_then(|s| s.fills[self.bar_slot(v.ent)?]);
-        format!("its bar {word}{}, ", slice_word(slice))
+        let green = if matches!(v.ent, Ent::Bred(k) if k == sim::breed::homes::FIRST_HUNT) {
+            self.screen_mend_word()
+        } else {
+            String::new()
+        };
+        format!("its bar {word}{}, {green}", slice_word(slice))
     }
 
     /// What you are doing, as your own body shows it.
