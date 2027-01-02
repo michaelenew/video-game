@@ -1,0 +1,62 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Sent `help`, then `start recruit_hunt recruit`. The hunter said: "Over the rise, grazing by the stream. Bring me a plate from the big one." I was a Novice with bare hands (lmb, dodge, jump).
+   frame 180-585: Walked over the rise along a dirt road (raw w). At 585 a four-legged creature (b65, about 5 m tall, 64 m away) appeared, with three small red crab-like things (b66, b67, b68).
+   frame 973-1163: Used `go b65` until the game said a fight had started. b65 dropped its head and a violet lane appeared on the floor ahead of it.
+   frame 1237-1284: The lane turned red and b65 charged. I dodged sideways but stayed in the lane. It hit me (bar to about two-thirds) and threw me off my feet, and I sprawled.
+   frame 1404-10333: Long fight with bare hands. Each of my hits did 4 or 7 damage. Its bar fell from full to nearly empty over roughly 8,900 frames and about 100 commands. It repeated three attacks:
+      - a violet fan behind it (tail sweep), which turns red after about a second. The escape that worked was to run forward or back through it (`raw w 30` or `raw s 30`).
+      - a violet disc at a forefoot (stomp). Dodging back (`s+dodge`) avoided it.
+      - a crouch and spring.
+      After the sweep or stomp, its "head hangs, frill down" and I could hit it for a few seconds, then it walks off. I was clipped by a sweep at 9068 (bar to a third) and 9761 (bar to a quarter).
+   frame 10333: Killed b65. A "loose plate by a glowing marker" lay at -225.5,45.2. `take` at 10347 gave "You lift the quarry plate. Take it to one of the hunters in camp."
+   frame 10771-11997: Walked back (go -177 58, go -89 40, go -55.5 0). At the camp, the Elementalist stood in front of me.
+   frame 11998: `take` handed over the plate: "You become the Elementalist." The kit became lmb stone pillar, mmb fire pillar, rmb air ball.
+   frame 12382-13214: The training teacher's practice course has stages: stone, fire ("jump first to lay a carpet of fire"), wind, and wind through fire. I worked through them. `take previous` returned me to camp.
+   frame 13388: The other camp classes were gone from view. `take` at -57,6 said "nothing to take here".
+   frame 14729-19050: Went back to the grazing ground. Used the new powers on the small creatures (pillar hits of 2 to 4 damage). They ran around and did not hurt me.
+   frame 15616-15960: Tried to climb the steep cliff by running and jumping. I got a few metres up and no further.
+   frame 18360: A 40 s `climb` command took me over several ridges.
+   frame 19728: Reached a shallow stream at about -180,90. `hop` worked at 21190.
+   frame 24790: A 60 s `do goto` brought me to a ridge with a view of the camp and river below.
+   frame 27348: `do goto` reported stuck against a cliff.
+   frame 27648-28054: Raised stone pillars with lmb and jumped. The pillar lifted me into the air (y 8.8). I tried stacking pillars as stairs on the cliff. That did not get me up it.
+   frame 29981-31871: Returned to camp, walked through a pale arch, and followed a path east out of camp.
+   frame 34196: jump+rmb (air ball gale) threw me into the air (y 15.4). I tried to repeat it but it was inconsistent.
+   frame 36055: Stopped at the foot of a big grey rock wall at about 25,-46.
+
+2. The moments
+   Arrival: (frame 0) I expected a big start and got a quiet roadside with a hunter and an order. The first view was a dirt road over a green rise with a flag on the skyline.
+   First sight: (frame 585) I expected something menacing. The big beast showed up only as "a four-legged creature, about 5 m, d64", walking across in front of me. At 1163 it lowered its head and a violet lane appeared on the ground; that was when it felt like a real creature.
+   First fight: (frames 1163-1284) I expected to just punch it. I did not know what the violet lane meant, so I dodged sideways but stayed in it. It charged and threw me (bar to two-thirds, frame 1284, "reeling, sprawl").
+   First death: did not die. My bar reached about a quarter at frames 9761 and 9928. I never took a salve, because I had none.
+
+3. Where I was lost, bored or stuck
+   - frames 1404-10333: The fight was a slog. My damage was 4 to 7 per hit against a huge bar, and the windows for hitting were short. I never found a faster way with bare hands.
+   - Aiming: `look at` turns slowly, so I often struck empty air. I fixed it by adding a short `step` after each look, roughly frames 5700-10300.
+   - frame 6112: The big creature dropped out of view behind me. `look round` showed it at 6-7 m behind, and I had to turn 180 degrees by hand.
+   - frame 15616 and 27348: Tried to climb steep rock with w+jump and stone pillars and got nowhere. `climb` returned "screen_only" because a creature was still counted as after me. `go` gave the same error at 14814.
+   - Many `wake` calls stopped at once because the small creatures kept popping in and out of view (frames 18483 and after). I dropped `wake`.
+   - frame 13388: I went looking for the other classes and the hunters and found nothing. The scenario seemed over after the handover.
+
+3b. Where I was when I stopped, and why
+   frame 36055: standing at the foot of a grey rock wall east of camp. Why I stopped: nothing left I wanted to do; the 10 minutes of game time were reached.
+   What I still wanted to do: get up one of the cliffs, and find out what the "jump + rmb" lift could do chained together. What stopped me: I could not make the lift work twice in a row.
+
+4. I wish I could ...
+   - turn to face a creature instantly. I was trying to hit a creature that slides around me and lost many swings to the turning delay.
+   - see clearly how much damage a hit does against the bar. At frame 1404 I wanted to know if bare hands were even the right tool.
+   - have a one-line reminder of what the violet lane, fan and disc mean. I had to learn each from a hit.
+   - climb steep ground. Cliffs turned me back at 15616 and 27348.
+
+5. It would be cool if ...
+   - the small creatures fought back or dropped something, so the new class had a use on the grazing ground.
+   - the Elementalist course told you when a target was hit; I could not tell whether a stage was done.
+   - the gale and pillar lift could be chained into a real way up cliffs.
+
+6. Would I go on?
+   Yes, but mostly for the boss fight. Learning its three warnings (lane, fan, disc) and the opening after each was satisfying at frames 4931 and 9494. The slow, low-damage punching and the chase through the grass were a grind. I would go on if I got a weapon or the class early.
+
+7. Answers at pauses
+   The game did not ask me anything at a pause.
