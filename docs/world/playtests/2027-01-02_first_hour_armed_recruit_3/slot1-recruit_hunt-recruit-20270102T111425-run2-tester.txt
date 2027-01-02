@@ -1,0 +1,62 @@
+REPORT
+
+1. What I did, in order
+   frame 1204: Started recruit_hunt as a Recruit with a guard's spear. The hunter said "Over the rise, grazing by the stream. Bring me a plate from the big one." I was facing 180 (west) and could not tell which way "over the rise" was.
+   frame 1234-2872: Turned to yaw 0 (east) and walked 180 m of ground. I found only trees, cliffs and a stream. `go 0 40` was refused because that spot had not been on my screen.
+   frame 3262-4322: Walked into a cliff wall at about (98,72). Then I went down to the stream and into a second wall.
+   frame 4622-6522: Worked out I had gone the wrong way. Turned back and ran west along the stream valley, through water at about frame 6922.
+   frame 7116: Spotted a big four-legged creature (b65), about 5 m tall, 43 m away, with smaller ones (b66-b68, about 2 m) nearby.
+   frame 7506: My first hit on b65 landed (8 damage).
+   frames 7524-11999: Fought b65 for about 4500 frames. Its moves, each announced by a violet floor mark and/or a message:
+     - violet disc, forequarters rear up: it lands forward. The disc covers the ground in front of it; I dodged backward.
+     - violet disc, one forefoot lifted: a stomp beside it.
+     - violet lane, forefoot rakes the ground: a straight charge. I dodged sideways.
+     - violet fan behind it, body twists: a tail sweep.
+     - crouch low, head and tail drawn to one side: a tail whip. I dodged back.
+     After almost every attack its head hangs and its frill goes down, which is the window to run in and hit. Hits did 8 or 15.
+   frame 11999: Killed b65 ("you killed b65 ... it goes down") without losing any health. It dropped a loose plate.
+   frame 12024-12025: Walked to the plate and picked it up with `take` ("Take it to one of the hunters in camp").
+   frames 12281-13495: Walked back over the rise to the camp via `do goto`.
+   frame 13496: `take` in front of the camp's Elementalist turned me into the Elementalist ("You become the Elementalist").
+   frames 13517-13977: Tried the new buttons. rmb makes an air ball, lmb a stone pillar, mmb a fire pillar.
+   frames 14255-14539: Walked around the camp and tried jumping onto the stepped structures. Tried `climb` and it refused.
+   frames 15139-18193: Long walks east and south-east. One ran up a steep rock (y=12.8) at frame 16339 and one went through shallow water at about 18193.
+   frames 19886-19974: Back at the grazing spot. The air ball was "not ready" on a second try. The calves never reacted.
+   frames 20874-25548: Followed the valley walls west, then north. I kept hitting cliffs I could not climb and slid along them.
+   frames 26478-27205: Back at the camp, at the "Training teacher" marker at (-27.5,-8.5). I saw no teacher there. `take` said "nothing to take here". I raised pillars and fire again.
+   frames 28705-30024: Got boxed in by a wall inside the camp. `do goto -89 40` took me out.
+   frames 30054-37284: Final long walks east. I ended up against a wall at (69.6,100.2) and stopped at t=37284 (session time 10:01).
+
+2. The moments
+   Arrival: I expected to be told clearly where to go. I got a hunter's line and a screen facing the opposite way to the target (frame 1204).
+   First sight: I expected to see the creature from a distance. I first saw the big grazing creature b65 at frame 7116, 43 m away. It is reddish, four-legged, with a large back plate.
+   First fight: I expected a simple brawl. It was a readable dance of telegraphs (violet discs, lanes and fans) followed by an opening when its head hangs (frames 7506 to 11999). My first hit was at 7506. I won at 11999.
+   First death: did not die. I took no damage in the whole fight.
+
+3. Where I was lost, bored or stuck
+   - frames 1204-6522: Went east for about 5000 frames because the start view faced west and nothing said which way to go. I tried looking round, turning and walking toward the water. The creature was in the other direction.
+   - frames 3262, 4322, 16339, 17263, 20874, 21828, 25548, 32754, 34284, 35784: Repeatedly stopped against steep valley walls. Jumping did not get me up. `climb` refused or made no progress.
+   - frames 28705-28788: Boxed in by a wall inside the camp. The stone pillar landed far ahead, not where I could step on it.
+   - frame 7429: The small creatures (b66-b68) ran around and interrupted the wake signals. Hits on the big one seemed to do nothing for a long time because its bar only moved in coarse steps (full, nearly full, about three-quarters, and so on).
+   - The hunters I saw at frame 13495 were gone when I came back at 27052, so I could not see the teacher or the other classes.
+
+3b. Where I was when I stopped, and why
+   frame 37284: standing at (69.6,100.2) facing a steep stream-valley wall. This was "something else": I had passed 10 minutes of game time and over 100 commands, and I had run out of things I could reach (walls blocked me, the calves ignored me, and the teacher was not there).
+   What I still wanted to do next: fight the calves with the Elementalist, find the Shadow Reaver, Blood mage and Dual mage at the camp and try their `take`, and climb the big cliffs. I had no way up the cliffs and the other class-givers were not visible any more.
+
+4. I wish I could ...
+   - know which way to walk at the very start. I was facing west and the hunter said "over the rise", so I walked east for 5000 frames (frames 1204-6522). A compass hint or a marker on the creature would have saved that.
+   - see how much damage I had done. The bar moves in coarse words ("about three-quarters", "about half", "about a third"), and at frame 7656 I could not tell if my spear was working.
+   - have a lock-on or auto-aim. I had to send `look at b65` before almost every strike (for example frames 7606 and 8141).
+   - climb. I tried jump and `climb` at frames 14279, 16363 and 21828 and kept bumping into slopes I could not get up.
+
+5. It would be cool if ...
+   - the violet floor telegraphs also said which attack is coming in words. The disc/lane/fan plus the "head hangs" opening was the best part, and it was learnable.
+   - the stone pillar could be placed at my feet to make a step. At frame 28748 I wanted it to get me over a wall.
+   - the camp's class people (Shadow Reaver, Blood mage, Dual mage) stayed visible after the hand-in so I could swap again.
+
+6. Would I go on?
+   Yes, for the fight. Reading the violet marks, dodging and then sprinting in to hit the hanging head felt good, and I never got hit once. I would stop wandering because the walls and the unclear start made the exploring tedious.
+
+7. Answers at pauses
+   The game did not ask any pause question.
