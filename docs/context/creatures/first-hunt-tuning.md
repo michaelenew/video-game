@@ -106,3 +106,7 @@ Built after the review (commit following 0ecea61), off the coordinator's order: 
 ## The two drawn changes, seen (f495e6a, from the fighter's camera)
 
 Files `10_spark_crops_1697-1700.png`, `11_full_crops_1791-1794.png`, `12_cover_champion_3panel_*.png`, `13_cover_elementalist_3panel_*.png` in `docs/world/first-hour/first-hunt/fights-lead/`. My reading: the turned blow's spark reads as a separate thing from the full blow (a big orange slash and blue ring), but it was thin and pale at full frame: thickened and made gold after (`hitfx.rs`, not re-pictured). The cap's cover-up reads in both the Elementalist's RearSlam (frames 1893 to 1894: head up, frill upright and larger, and it stays so) and the Champion's Charge (1499 to 1500; the camera shifts, so part of it is perspective). The Champion's other openings end by themselves, never by the cap: only the Charge's long recovery can reach 20% for a melee class.
+
+## Two warnings that had to carry (from the cold review), built, not yet seen
+
+`strike.rs`, first quarry only: the Charge's warning now also crouches the whole body (lift -1/7 of the root) and lifts the forepaw higher (1/4, was 1/10), so the silhouette changes at 19 m; the TailSweep's warning cocks the tail out further (yaw 1/12, was 1/24, a bigger value failed `bred_contact`'s one-frame snap test) and a little up, so a hunter standing at its hind quarters sees it. Still owed: the paw pawing twice and a dust puff (no existing footfall effect found to reuse).
