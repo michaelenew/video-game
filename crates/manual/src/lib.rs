@@ -1202,6 +1202,10 @@ pub const SECTIONS: &[Section] = &[
                 "Film the game headlessly: a run of pictures a set interval apart, then a GIF and a contact sheet, in target/reel. How a character's look is judged -- a portrait, a turntable, a walk; docs/design/cast-look.md has the commands.",
             ),
             e(
+                "./scripts/advancement-film.sh <class> <out.mp4>",
+                "Film one class's advancement with its chime: the Recruit holding the plate at that class's camp hunter presses X, recorded frame by frame from the fighter's own camera and joined with the sound crate's advancement cue into an mp4 (about three seconds, game speed). Needs `./scripts/setup-tools.sh shot` and ffmpeg.",
+            ),
+            e(
                 "python3 scripts/check-wake.py <frames> [--render target/release/game]",
                 "Check that the buried quarry moves the soil. With --render, record the fixed overhead view of the 34 metre hunt in a new directory. Otherwise read its raw PNGs. Requires Pillow. Review the later strikes separately.",
             ),
