@@ -730,3 +730,36 @@ fn a_fight_in_armour_with_mends_replays_and_rolls_back() {
     }
     assert_eq!(e, c);
 }
+
+/// **Does the spear's wear go with the Recruit to Harrowgate?** (the fights
+/// lead's question, 2027-01-02.) The road to the camp and a wake after defeat
+/// both keep the kit through `kept_through_death` (`World::stand_on_camp_road`),
+/// so: yes. Blows landed at the Underfall are still counted at the first
+/// hunt, a spear that broke there is still gone, and a Recruit who never took
+/// one arrives with bare hands (the poke).
+#[test]
+fn the_spears_wear_goes_to_the_first_hunt_and_an_empty_hand_stays_empty() {
+    let mut c = Carry::NONE;
+    c.take(Piece::Weapon(Weapon::Spear)).unwrap();
+    let blows = t::salvage_spear_blows();
+    for _ in 0..blows - 5 {
+        assert_eq!(c.landed_blow(), None);
+    }
+    let there = c.kept_through_death();
+    assert_eq!(there.weapon(), Some(Weapon::Spear), "it is carried");
+    assert_eq!(there, c, "and so is its wear: {} of {blows}", blows - 5);
+    let mut broke = None;
+    let mut left = 0;
+    let mut there = there;
+    while broke.is_none() {
+        broke = there.landed_blow();
+        left += 1;
+    }
+    assert_eq!(left, 5, "five blows are all it has left at Harrowgate");
+    assert_eq!(there.weapon(), None);
+    assert_eq!(
+        Carry::NONE.kept_through_death().weapon(),
+        None,
+        "nothing is given"
+    );
+}

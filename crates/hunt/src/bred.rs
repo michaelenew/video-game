@@ -168,6 +168,16 @@ pub struct BredPlan {
     /// Sidestep a marked charge on sight. Commit the attack after seeing
     /// recovery. A deliberately conservative comparison for the first hunt.
     pub counter: bool,
+    /// **The window pilot** (the simplest thing the ground marks teach): while
+    /// the animal is in the recovery of a move of its own, walk to reach and
+    /// thrust; the moment it is not, leave it the room it needs to be dodged
+    /// from, and wait.
+    pub window: bool,
+    /// **Stand off**: walk to this many metres from it (its edge) and stand
+    /// there, never dodging or swinging: what a fighter who hangs back draws.
+    pub hold: Option<i32>,
+    /// Where it stands off, once chosen: a point, not a distance it keeps.
+    held: Option<V3>,
     at: usize,
     filled: usize,
     intent: Intent,
@@ -198,6 +208,9 @@ impl BredPlan {
             crowd: false,
             walks: false,
             counter: false,
+            window: false,
+            hold: None,
+            held: None,
             at: 0,
             filled: 0,
             intent: WAIT,
@@ -452,6 +465,27 @@ impl BredPlan {
             return Input::aimed(keys, wire);
         }
 
+        if let Some(metres) = self.hold {
+            // A point `metres` off it, on the side the fighter came from, chosen
+            // once: a fighter who hangs back stays where it is.
+            let spot = *self.held.get_or_insert_with(|| {
+                let from = V3::new(me.pos.x.sub(near.x), Fx::ZERO, me.pos.z.sub(near.z));
+                near.add(
+                    from.normalized()
+                        .scale(Fx::from_int(metres).add(edge.min(Fx::from_int(3)))),
+                )
+            });
+            let (dir, aim, wire) = toward(spot);
+            let far = V3::new(spot.x.sub(me.pos.x), Fx::ZERO, spot.z.sub(me.pos.z)).flat_len();
+            self.intent = APPROACH;
+            let walk = if far > Fx::ratio(1, 2) {
+                steer(aim, dir)
+            } else {
+                0
+            };
+            let (_, _, face) = toward(near);
+            return Input::aimed(walk, if walk == 0 { face } else { wire });
+        }
         // 1. Out of the way, at the hit.
         if threatened
             && contact <= DODGE_LEAD
@@ -501,6 +535,7 @@ impl BredPlan {
         // A pillar stays where it was planted. Commit it after seeing
         // the frill fall, instead of spending the opening on cooldown.
         if self.counter
+            || self.window
             || (me.class == Class::Elementalist && self.kind == sim::breed::homes::FIRST_HUNT)
         {
             go &= recovering;
@@ -537,6 +572,20 @@ impl BredPlan {
 
         // 3. Otherwise walk at it; stay out of what is about to land.
         self.intent = APPROACH;
+        if self.window && !recovering {
+            // Not its window: keep the room a dodge needs, and wait.
+            let room = Fx::from_int(5);
+            // ...but a quarry that has gone home is walked up to: waiting
+            // for an opening it cannot make is not a hunt.
+            let walk = if edge < room {
+                steer(aim, dir.scale(Fx::ONE.neg()))
+            } else if edge > Fx::from_int(10) {
+                steer(aim, dir)
+            } else {
+                0
+            };
+            return Input::aimed(walk, wire);
+        }
         if !self.counter && threatened && contact > DODGE_LEAD && edge.raw() < reach.raw() {
             // Too close for what is coming: back off a step.
             return Input::aimed(steer(aim, dir.scale(Fx::ONE.neg())), wire);
@@ -586,6 +635,8 @@ pub struct How {
     pub walks: bool,
     /// Every other kind of the place is alive too, where it lives.
     pub crowd: bool,
+    pub window: bool,
+    pub hold: Option<i32>,
 }
 
 /// **Did the fighter die this frame?** Beside a bred creature a death is never
@@ -705,13 +756,23 @@ pub fn play_from(
     }
     if recruit {
         w.woken(0);
+        // Armed, as the crossing's Recruit is by the time it fights: the spear
+        // from the wreck (`HUNT_BARE=1` for bare hands, which the harness
+        // fought with until 2027-01-02, and which lands 5 a blow, not 10).
+        if std::env::var("HUNT_BARE").is_err() {
+            let _ = w.players[0]
+                .kit
+                .take(sim::salvage::Piece::Weapon(sim::salvage::Weapon::Spear));
+        }
     }
     for p in w.players.iter_mut().skip(1) {
         p.health = 0;
     }
     let (moves, count) = world::moves_of(kind);
     let mut plan = BredPlan::new(0, kind, seed);
-    (plan.knows, plan.walks, plan.crowd) = (how.knows, how.walks, how.crowd);
+    (plan.knows, plan.walks, plan.crowd, plan.window) =
+        (how.knows, how.walks, how.crowd, how.window);
+    plan.hold = how.hold;
     if let Some(skill) = by {
         plan = plan.played_by(skill, seed.wrapping_mul(1000).wrapping_add(standoff as u32));
     }
@@ -728,6 +789,9 @@ pub fn play_from(
     let mut open: Option<(usize, bool, i32, bool)> = None;
     let mut in_opening = false;
     let mut dead = 0u32;
+    // The fight has begun at its first warning or opening; the walk in before
+    // it is the approach, not a dead stretch.
+    let mut begun = false;
     let mut was_open = false;
     while w.frame < limit && matches!(w.phase, Phase::Fighting) {
         plan.watch(&w);
@@ -834,7 +898,24 @@ pub fn play_from(
             let warning = l.act == 3
                 && world::moves_of(kind).0[l.index as usize]
                     .is_some_and(|m| i32::from(l.act_a) < m.startup);
-            dead = if open || warning { 0 } else { dead + 1 };
+            begun |= open || warning;
+            dead = if open || warning || !begun {
+                0
+            } else {
+                dead + 1
+            };
+            if dead == 240 && std::env::var("HUNT_GAPS").is_ok() {
+                eprintln!(
+                    "gap over 4 s ends after f{} act {} index {} me ({:.1},{:.1}) it ({:.1},{:.1})",
+                    w.frame,
+                    l.act,
+                    l.index,
+                    w.players[0].pos.x.raw() as f32 / 65536.0,
+                    w.players[0].pos.z.raw() as f32 / 65536.0,
+                    l.x as f32 / 65536.0,
+                    l.z as f32 / 65536.0
+                );
+            }
             fight.longest_dead = fight.longest_dead.max(dead);
             if open && !was_open {
                 fight.offered += 1;

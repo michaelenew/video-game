@@ -549,12 +549,12 @@ fn the_gnawers_are_away_only_while_it_is_laid() {
 /// its mark.
 #[test]
 fn it_is_whole_and_home_again_after_a_knock_out() {
-    let mut w = met(Class::Champion, 6.0);
+    let mut w = met(Class::Champion, 5.0);
     let full = world::health_of(FIRST_HUNT) as i16;
     // Sprung at six metres, it comes off its mark after her, and she hurts it.
     for _ in 0..1200 {
         w.players[0].health = 1000;
-        stand(&mut w, mark().0, mark().1 + 6.0);
+        stand(&mut w, mark().0, mark().1 + 5.0);
         idle(&mut w, 1);
     }
     let slot = w.bred.slot_of(FIRST_HUNT).expect("awake");
