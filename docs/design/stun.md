@@ -244,3 +244,9 @@ the state hash.
   warming as it grows, is the view's to design.
 - **Stale moves**: weakening a move that was just used. The stun half of that
   is the string decay above; the damage half is not built.
+
+## A small animal wounds and flinches but does not floor
+
+A bred animal shorter than a fighter (`size_of` height under `body_height()`, 1.80 m) cannot throw one off their feet: `Hit::floors` is false for its blow and
+`Fall::from_hit` returns None; the wound, hitstun, freeze and shove are unchanged. Taller ones floor as before. Built 2027-01-02, see
+[knockdown by kind](../context/creatures/knockdown-by-kind.md).
