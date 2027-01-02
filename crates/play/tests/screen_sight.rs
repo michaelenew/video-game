@@ -280,6 +280,54 @@ fn each_disc_and_the_fan_are_told_at_first_sight_and_once_red() {
     }
 }
 
+/// The mark on the screen and the animal off it, then turned toward: its pose is new
+/// on the frame it comes into view, however long the mark has lain there.
+#[test]
+fn a_pose_first_seen_long_after_its_mark_is_waited_for() {
+    for (kind, off) in [(MoveKind::RearSlam, (8, 1)), (MoveKind::Charge, (10, 2))] {
+        let pose = Pose::Drawn(kind).sentence(Pose::Level).unwrap();
+        let mut late = 0;
+        for yaw in (0..360).step_by(15) {
+            let mut s = staged(true, "champion", kind, off);
+            let (i, q, me) = (
+                slot(&s),
+                s.world().bred.live[slot(&s)],
+                s.world().players[0],
+            );
+            s.world_mut().bred.live[i].act = 0;
+            s.run(&format!("look {yaw} -20"));
+            s.run("step 120");
+            s.world_mut().bred.live[i].act = 0;
+            s.run("step 1");
+            // Looking that way already as the move begins.
+            s.world_mut().bred.live[i] = q;
+            s.world_mut().players[0] = me;
+            let r = s.run("step 1");
+            if !r.contains("ev a violet ") || r.contains(pose) {
+                continue;
+            }
+            s.run("step 4");
+            s.run("look at b65");
+            for _ in 0..30 {
+                let from = s.world().frame;
+                let r = s.run("step 1");
+                if r.contains(pose) {
+                    let took = s.world().frame - from;
+                    assert!(
+                        took >= hunt::REACTION as u32,
+                        "{kind:?} looking {yaw}: back {took} frames after it came into view, \
+                         the mark {} old: {r}",
+                        s.world().bred.live[i].act_a
+                    );
+                    late += 1;
+                    break;
+                }
+            }
+        }
+        assert!(late > 0, "{kind:?}: never turned toward");
+    }
+}
+
 #[test]
 fn whether_you_stand_in_a_disc_or_the_fan_is_what_its_blow_can_reach() {
     let words = ", you are standing in it";

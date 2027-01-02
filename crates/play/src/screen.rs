@@ -113,6 +113,8 @@ pub(crate) struct Screen {
     gone: [bool; sim::breed::world::LIVE],
     /// The mark of each one's blow on the floor as last told: lying there, then red.
     floor: [Option<bool>; sim::breed::world::LIVE],
+    /// Its body has been on the screen on every frame since that mark was told.
+    kept: [bool; sim::breed::world::LIVE],
     /// The other bodies last seen winding up.
     winding: Vec<Ent>,
     /// Frames on which something new was first seen, and what: the last few.
@@ -148,6 +150,7 @@ impl Screen {
             going: [None; sim::breed::world::LIVE],
             gone: [true; sim::breed::world::LIVE],
             floor: [None; sim::breed::world::LIVE],
+            kept: [false; sim::breed::world::LIVE],
             winding: Vec::new(),
             fresh: Vec::new(),
             threats: Vec::new(),
@@ -753,6 +756,8 @@ impl Session {
                 Fx::from_raw(top.raw() / 2),
                 Fx::ZERO,
             ));
+            let in_view = self.visible(middle);
+            let marked = s.floor[i].is_some();
             // The floor first: it lies there from the move's first frame.
             match self.mark(l) {
                 None if first => s.floor[i] = None,
@@ -776,7 +781,7 @@ impl Session {
             if !first {
                 match self.stone_floor(l) {
                     None => s.floor[i] = None,
-                    Some(text) if s.floor[i].is_none() && self.visible(middle) => {
+                    Some(text) if s.floor[i].is_none() && in_view => {
                         s.floor[i] = Some(false);
                         s.sign(i, w.frame, "mark");
                         say(s, Some("mark"), text);
@@ -784,6 +789,7 @@ impl Session {
                     _ => {}
                 }
             }
+            s.kept[i] = (s.kept[i] || !marked) && in_view;
             s.going[i] = pose::going(was, l, w.players[0].pos);
             if l.act == 3 {
                 s.gone[i] = first && !pose::draws_breath(l);
@@ -795,7 +801,7 @@ impl Session {
                 && !s.gone[i]
                 && s.going[i] == Some("away from you")
                 && (!first || pose::steps_back(l, w.players[0].pos, w.map_origin()))
-                && self.visible(middle)
+                && in_view
             {
                 s.gone[i] = true;
                 let text = if first {
@@ -805,7 +811,7 @@ impl Session {
                 };
                 say(s, None, text.to_string());
             }
-            if pose == s.told[i] || !self.visible(middle) {
+            if pose == s.told[i] || !in_view {
                 continue;
             }
             let from = std::mem::replace(&mut s.told[i], pose);
@@ -813,8 +819,9 @@ impl Session {
             match new {
                 Some("sagging") => s.threat(w.frame, "sagging", false),
                 // The body gathering over a mark already told is the same warning:
-                // the time to take it in runs from the mark.
-                Some(of) if !s.sign(i, w.frame, of) && of == "drawn" => new = None,
+                // the time to take it in runs from the mark. Not where the body
+                // came into view after it: then its pose is a new thing to see.
+                Some(of) if !s.sign(i, w.frame, of) && of == "drawn" && s.kept[i] => new = None,
                 _ => {}
             }
             if let Some(text) = pose.said(kind, from) {
