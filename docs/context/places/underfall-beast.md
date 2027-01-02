@@ -32,8 +32,9 @@ in deep water." **BUILT in the simulation only** (no sound, no art, not yet seen
   **Kind 15 is laid only in the Underfall's arenas** (`kinds_of`; the lid's row went to kind 18), so its 5.5 m genome and lunge are by kind safely;
   `kind_15_is_laid_nowhere_but_the_underfall` holds it (a dry arena's hunt tool reading `genome_of(15)` gets the 5.5 m body, no water rule).
   It never gives up a swimmer (the brain's leash, stamina, ceiling and cool-down are off for it, `brain::pursue`). A swimmer it cannot
-  swim straight at (over 160 m, or shallows or a solid between, asked for a body's width, `beast::detour`) is gone for **round the loop,
-  the shorter way, to the loop's nearest point to him**, then straight. Its centre **holds to 1.6 m of water** (`actor::keep_to_water`: it
+  swim straight at (over 160 m, or shallows or a solid between, asked for a body's width, `beast::detour`) is gone for **by the shortest of the
+  water ways (2027-01-02: the loop plus 14 chords, `beast::CHORDS`, a Dijkstra over 28 waypoints in fixed arrays, `beast::route`) to the way's nearest point to him**, then straight.
+  (Before, it went round the loop the shorter way, which for a faller from the middle of the lake led west round the island, away first.) Its centre **holds to 1.6 m of water** (`actor::keep_to_water`: it
   had reached 1.35 m at the apron shore). Bite: `BeastBite` 3.12 makes **311 (a third)**; its lesser lash is 112; never instant death.
 - **The water (flood fill, `the_loop_is_deep_water_all_round_and_all_one_water`):** the lake south of z 390 (x -170 to 160) is 1.6 to
   5 m deep, the fall pool (x 0 to 50, z 595 to 660) 6 m and more; north of z 390 it is under 1 m, not the beast's. **4562 of the 4845
@@ -48,19 +49,21 @@ in deep water." **BUILT in the simulation only** (no sound, no art, not yet seen
   floating; beast at the nearest, middle and farthest place of its loop to the swimmer):** 20 m out from the apron and floating: **1.9, 43, 49 s**
   (before the short lunge: 4.2, 38, 44); 20 m out and straight back to the way: bitten only if the beast is nearest (1.9 s), otherwise **never**.
   A fall from the climb landing at x -24, -18, -12, -6, swimming for the apron at once: nearest none (x -18: a lash at 0.8 s), middle and farthest
-  **never bitten, out in 6 to 8 s**, at most two bites (622) asserted. **Is the faller seen chased?** Only where it lay nearest (within 10 m at landing, 4 to
-  14 m at getting out). Where it lay in the middle (91 to 99 m off) it did **not** come (gap 99 -> 77, 96 -> 80, **91 -> 97**: the way round to the
-  pocket leads away first): the scare in most falls is the swim, not the beast, **a finding for the owner/coordinator**, printed by the table, not asserted. From the far end of the lake it arrives in about 55 s. **Bites are 2 s apart at the least** (measured
+  **never bitten, out in 6 to 8 s**, at most two bites (622) asserted. **The beast closes on every faller (`the_beast_closes_on_a_faller_by_the_way_it_has_to_come`, 2027-01-02, route length -> seconds to within 10 m of a
+  floating faller, landing x -24/-18/-12/-6):** nearest 0 (first bite 0.8 to 5 s); **middle 98 to 176 m of way -> 22 to 29 s (bitten 24 to 30 s); farthest 312 to 327 m -> 47 to 68 s**
+  (it was 43/49 s at the apron before, and never for the middle-lake faller who swims off). A faller who swims **at once for the apron** is out in 5.7 to 8 s: from the
+  nearest it is on him at once (one lash at x -18), from the middle and farthest he is out long before it can close and not bitten (the way is 25+ s off). No closed
+  pocket: every start has a way; the lake is one water. The scary moment is the nearest-start swim and the wait for a floater; the far ones are a judgement. **Bites are 2 s apart at the least** (measured
   2.1 to 4.1 s; the rush's own recovery is 51 frames, `two_bites_are_at_least_a_second_apart`). A swimmer with its nose 5.5 m off (middle 8.25 m)
   makes the shallows unbitten; with its middle 5.5 m behind he is bitten.
 - **Knobs (2027-01-02, review):** `BeastLead` (12 m, how far ahead on the loop it aims and the step of its way round) and `BeastRejoin` (12 m, full pace
   from this far off the loop) are in the Oven. Geometry, exempt with reasons in `tests/knobs.rs`: `DIRECT_M` 160 m, the body's half width 3 m and the
   three lanes, the 40 m stretch; the 2 m on-loop margin and the 0.5 m probe height are geometry too. The loop's leg lengths are a compile-time table.
-- **Cost (`a_chasing_frame_fits_its_share`, release, prints a `TIMING:` line):** a frame with the beast going round to a far swimmer 91 us mean, 313 us
-  worst (budget of one `advance`: 347 us); cruising 28 us. The squared-distance `nearest` and the const leg table took out about 56 roots per
+- **Cost (`a_chasing_frame_fits_its_share`, release, prints a `TIMING:` line):** a frame with the beast going round to a far swimmer 104 us mean, 434 us
+  worst (Dijkstra over 28 nodes and 42 ways each chasing frame) (budget of one `advance`: 347 us); cruising 28 us. The squared-distance `nearest` and the const leg table took out about 56 roots per
   `on_loop_at`/`point_at` and 27 per `nearest`; `detour`'s `clear_to` remains (no state to cache it in).
 - **Climb-out:** `underfall_water` (water10): every deep cell within 12 m of a way (734) reaches the way; still passes.
-- **Checks:** `crates/sim/tests/underfall_beast.rs` (17 tests: the loop, seen, faster, the table, far tracking, shallows and land,
+- **Checks:** `crates/sim/tests/underfall_beast.rs` (19 tests: the loop, every chord deep and clear, the closing table, seen, faster, the table, far tracking, shallows and land,
   swims back, determinism and size, a bite a third, cold thread, no frame over a metre, the shallows a body ahead, bites a second apart). **Not verified:** the look of it in the water, a person's read of the
   lunge's tell (34-frame gather, then 3.5 m), the pool's effect on the apron being "quiet"
   ([Underfall fights](underfall.md#why-climb-before-the-fall)), a picture from the apron.

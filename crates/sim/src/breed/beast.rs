@@ -247,7 +247,9 @@ const DIRECT_M: i32 = 160;
 
 /// **The way round to a swimmer the beast cannot swim straight at**: the
 /// nearest of `subjects` is further than [`DIRECT_M`] or has shallows or land
-/// between; it goes along its loop, the shorter way, to the loop's nearest
+/// between; it goes by the **shortest way of the lake's water ways**
+/// ([`WAYS`]: the loop and the chords across its lobes, all deep water, a
+/// graph of 28 waypoints searched with fixed arrays) to the way's nearest
 /// point to him, at its full pace, and from there the ordinary chase takes
 /// over. `None` when it can go straight, or is already at that point.
 pub fn detour(
@@ -267,22 +269,192 @@ pub fn detour(
     if gap <= reach && clear_to(place, me.at, to, gap, need) {
         return None;
     }
-    let len = loop_cm().max(1);
-    let (here, _) = nearest(map_cm(me.at, map_origin));
-    let (there, _) = nearest(map_cm(prey.at, map_origin));
-    let ahead = (there - here).rem_euclid(len);
-    let left = ahead.min(len - ahead);
-    // At the loop's nearest point to him: from here it goes straight.
-    if left < lead_cm() / 2 {
+    let (from, goal) = (map_cm(me.at, map_origin), map_cm(prey.at, map_origin));
+    let (pts, n) = route(from, goal);
+    let total = (1..n).map(|i| flat_cm(pts[i - 1], pts[i])).sum::<i64>();
+    // At the way's nearest point to him: from here it goes straight.
+    if total < lead_cm() / 2 {
         return None;
     }
-    let step = if ahead <= len - ahead {
-        lead_cm()
-    } else {
-        -lead_cm()
-    };
-    let at = world_of(point_at(here + step), me.at.y, map_origin);
+    let at = world_of(along_route(&pts[..n], lead_cm()), me.at.y, map_origin);
     Some(brain.amble(me, at, Fx::ONE, place))
+}
+
+/// **The chords**: straight ways across the loop's lobes, between two of its
+/// waypoints (indices into [`LOOP`]), each deep water a body's width either
+/// side and nothing solid in it (`tests/underfall_beast.rs`). The beast
+/// wanders the loop alone; going for a swimmer it takes the shortest way over
+/// the loop and these, which is how it goes straight across the lake's mouth
+/// to the apron's pocket instead of round the island.
+pub const CHORDS: [(u8, u8); 14] = [
+    (24, 9),
+    (23, 10),
+    (22, 11),
+    (21, 12),
+    (20, 12),
+    (19, 13),
+    (18, 14),
+    (17, 15),
+    (9, 6),
+    (9, 7),
+    (8, 25),
+    (27, 8),
+    (25, 9),
+    (0, 8),
+];
+
+const NODES: usize = LOOP.len();
+/// Every way the beast may take: the loop's legs, then the chords.
+const WAYS: usize = NODES + CHORDS.len();
+
+/// The two waypoints a way joins.
+const fn ends(e: usize) -> (usize, usize) {
+    if e < NODES {
+        (e, (e + 1) % NODES)
+    } else {
+        (CHORDS[e - NODES].0 as usize, CHORDS[e - NODES].1 as usize)
+    }
+}
+
+/// Each way's length, centimetres.
+const WAY_LEN: [i64; WAYS] = {
+    let mut out = [0; WAYS];
+    let mut e = 0;
+    while e < WAYS {
+        let (a, b) = ends(e);
+        let (pa, pb) = (corner(a), corner(b));
+        let (dx, dz) = (pb.0 - pa.0, pb.1 - pa.1);
+        out[e] = isqrt(dx * dx + dz * dz);
+        e += 1;
+    }
+    out
+};
+
+fn flat_cm(a: (i64, i64), b: (i64, i64)) -> i64 {
+    let (dx, dz) = (b.0 - a.0, b.1 - a.1);
+    isqrt(dx * dx + dz * dz)
+}
+
+/// The nearest point of any way to a map point: which way, how far along it.
+fn nearest_way(p: (i64, i64)) -> (usize, i64) {
+    let (mut best, mut way, mut along) = (i64::MAX, 0, 0);
+    for e in 0..WAYS {
+        let (a, b) = ends(e);
+        let (a, b) = (corner(a), corner(b));
+        let len = WAY_LEN[e].max(1);
+        let (vx, vz) = (b.0 - a.0, b.1 - a.1);
+        let t = (((p.0 - a.0) * vx + (p.1 - a.1) * vz) / len).clamp(0, len);
+        let q = (a.0 + vx * t / len, a.1 + vz * t / len);
+        let d = (p.0 - q.0) * (p.0 - q.0) + (p.1 - q.1) * (p.1 - q.1);
+        if d < best {
+            (best, way, along) = (d, e, t);
+        }
+    }
+    (way, along)
+}
+
+fn way_point(e: usize, t: i64) -> (i64, i64) {
+    let (a, b) = ends(e);
+    let (a, b) = (corner(a), corner(b));
+    let len = WAY_LEN[e].max(1);
+    (a.0 + (b.0 - a.0) * t / len, a.1 + (b.1 - a.1) * t / len)
+}
+
+/// The longest route: every waypoint, and the two ends.
+const ROUTE_MAX: usize = NODES + 2;
+
+/// **The shortest way over the ways from one map point to another**, map
+/// centimetres: the points to pass, first and last being the two points
+/// projected on the nearest way, and how many. Dijkstra on [`NODES`]
+/// waypoints in fixed arrays.
+pub fn route(from: (i64, i64), to: (i64, i64)) -> ([(i64, i64); ROUTE_MAX], usize) {
+    let (e0, t0) = nearest_way(from);
+    let (e1, t1) = nearest_way(to);
+    let (s, g) = (way_point(e0, t0), way_point(e1, t1));
+    let mut out = [(0, 0); ROUTE_MAX];
+    out[0] = s;
+    if e0 == e1 {
+        out[1] = g;
+        return (out, 2);
+    }
+    let mut dist = [i64::MAX; NODES];
+    let mut pred = [u8::MAX; NODES];
+    let mut done = [false; NODES];
+    let (a, b) = ends(e0);
+    dist[a] = t0;
+    dist[b] = WAY_LEN[e0] - t0;
+    for _ in 0..NODES {
+        let mut u = usize::MAX;
+        for i in 0..NODES {
+            if !done[i] && dist[i] != i64::MAX && (u == usize::MAX || dist[i] < dist[u]) {
+                u = i;
+            }
+        }
+        if u == usize::MAX {
+            break;
+        }
+        done[u] = true;
+        for e in 0..WAYS {
+            let (p, q) = ends(e);
+            let v = if p == u {
+                q
+            } else if q == u {
+                p
+            } else {
+                continue;
+            };
+            let d = dist[u] + WAY_LEN[e];
+            if d < dist[v] {
+                dist[v] = d;
+                pred[v] = u as u8;
+            }
+        }
+    }
+    let (p, q) = ends(e1);
+    let (via_p, via_q) = (
+        dist[p].saturating_add(t1),
+        dist[q].saturating_add(WAY_LEN[e1] - t1),
+    );
+    let mut at = if via_p <= via_q { p } else { q };
+    if dist[at] == i64::MAX {
+        out[1] = g;
+        return (out, 2);
+    }
+    // Back from the goal's end to the start: pred is 255 at the start's ends.
+    let mut back = [0usize; NODES];
+    let mut k = 0;
+    loop {
+        back[k] = at;
+        k += 1;
+        if pred[at] == u8::MAX || k == NODES {
+            break;
+        }
+        at = pred[at] as usize;
+    }
+    let mut n = 1;
+    for i in (0..k).rev() {
+        let c = corner(back[i]);
+        out[n] = c;
+        n += 1;
+    }
+    out[n] = g;
+    (out, n + 1)
+}
+
+/// The point `d` centimetres along a route's points (its end if shorter).
+pub fn along_route(pts: &[(i64, i64)], d: i64) -> (i64, i64) {
+    let mut left = d;
+    for w in pts.windows(2) {
+        let len = flat_cm(w[0], w[1]).max(1);
+        if left <= len {
+            return (
+                w[0].0 + (w[1].0 - w[0].0) * left / len,
+                w[0].1 + (w[1].1 - w[0].1) * left / len,
+            );
+        }
+        left -= len;
+    }
+    pts[pts.len() - 1]
 }
 
 /// Is the way to `to` open for a body this wide, for `gap`: the line and one

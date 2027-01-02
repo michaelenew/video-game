@@ -580,6 +580,150 @@ fn the_seconds_a_swimmer_has_by_where_the_beast_is() {
     }
 }
 
+/// **Every chord the beast may take is deep water all along and clear of
+/// solids** (the loop's own test, asked of each chord every metre), and the
+/// route it picks is never longer than going round the loop the shorter way.
+#[test]
+fn every_chord_is_deep_and_clear_and_the_route_is_never_longer_than_the_loop() {
+    let w = world();
+    let (o, t) = (w.map_origin(), w.terrain());
+    let c = |v: i64| Fx::from_raw((v * 65536 / 100) as i32);
+    let depth = |xcm: i64, zcm: i64| -> f32 {
+        let (px, pz) = (c(xcm).sub(o.x), c(zcm).sub(o.z));
+        sim::water::column(&t, sim::atlas::lower_land(px, pz)).map_or(0.0, |(s, b)| f(s.sub(b)))
+    };
+    for &(a, b) in sim::breed::beast::CHORDS.iter() {
+        let (pa, pb) = (
+            sim::breed::beast::LOOP[a as usize],
+            sim::breed::beast::LOOP[b as usize],
+        );
+        let len = (((pb.0 - pa.0).pow(2) + (pb.1 - pa.1).pow(2)) as f32).sqrt();
+        let mut k = 0.0f32;
+        while k <= len {
+            let (x, z) = (
+                (pa.0 as f32 + (pb.0 - pa.0) as f32 * k / len) * 100.0,
+                (pa.1 as f32 + (pb.1 - pa.1) as f32 * k / len) * 100.0,
+            );
+            let (x, z) = (x as i64, z as i64);
+            let mut here = depth(x, z);
+            for d in 0..8 {
+                let an = d as f32 * std::f32::consts::FRAC_PI_4;
+                here = here.min(depth(
+                    x + (an.cos() * 400.0) as i64,
+                    z + (an.sin() * 400.0) as i64,
+                ));
+            }
+            assert!(
+                here >= 2.0,
+                "chord {a}-{b}: {here:.1} m of water at ({}, {})",
+                x / 100,
+                z / 100
+            );
+            let (cx, cz) = (c(x).sub(o.x), c(z).sub(o.z));
+            let (surface, _) = sim::water::column(&t, sim::atlas::lower_land(cx, cz)).unwrap();
+            let (lo, hi) = (
+                V3::new(cx.sub(m(3)), surface.sub(Fx::ratio(6, 5)), cz.sub(m(3))),
+                V3::new(cx.add(m(3)), surface.add(Fx::ratio(3, 2)), cz.add(m(3))),
+            );
+            for bx in t.near(lo, hi) {
+                assert!(
+                    !(bx.min.x < hi.x
+                        && bx.max.x > lo.x
+                        && bx.min.y < hi.y
+                        && bx.max.y > lo.y
+                        && bx.min.z < hi.z
+                        && bx.max.z > lo.z),
+                    "chord {a}-{b}: a solid at ({}, {})",
+                    x / 100,
+                    z / 100
+                );
+            }
+            k += 1.0;
+        }
+    }
+    // A route is never longer than the loop's shorter way between the points.
+    let len = sim::breed::beast::loop_cm();
+    for i in 0..40 {
+        for j in 0..40 {
+            let (sa, sb) = (i * len / 40, j * len / 40 + 137);
+            let (p, n) = sim::breed::beast::route(
+                sim::breed::beast::point_at(sa),
+                sim::breed::beast::point_at(sb),
+            );
+            let r: f32 = (1..n)
+                .map(|q| {
+                    (((p[q].0 - p[q - 1].0).pow(2) + (p[q].1 - p[q - 1].1).pow(2)) as f32).sqrt()
+                })
+                .sum();
+            let d = (sa - sb).rem_euclid(len);
+            assert!(
+                r <= d.min(len - d) as f32 + 200.0,
+                "{sa} -> {sb}: {r} > ring"
+            );
+        }
+    }
+}
+
+/// **The beast comes for a faller from wherever it lies**: for a fall pool
+/// landing at x -24, -18, -12, -6 and the beast at the nearest, middle and
+/// farthest place of its loop, the seconds until it is within 10 m of a faller
+/// who floats (about the way's length at 4.2 m/s), and of one who swims at once
+/// for the apron (from the nearest it closes within 6 s and he is not lost;
+/// from the middle and the farthest he is out before it can close, 25 to 75 s
+/// of swimming off). Printed with `--nocapture`.
+#[test]
+fn the_beast_closes_on_a_faller_by_the_way_it_has_to_come() {
+    println!(
+        "\nFaller into the fall pool: route length (m) from the beast's place, and seconds to within 10 m of a floating faller / of one swimming for the apron:"
+    );
+    let edge = APRON_EDGE;
+    for x in [-24, -18, -12, -6] {
+        for (name, s) in places((x, 574)) {
+            let from = sim::breed::beast::point_at(s);
+            let (p, n) = sim::breed::beast::route(from, (x as i64 * 100, 57_400));
+            let way: f32 = (1..n)
+                .map(|q| {
+                    (((p[q].0 - p[q - 1].0).pow(2) + (p[q].1 - p[q - 1].1).pow(2)) as f32).sqrt()
+                })
+                .sum::<f32>()
+                / 100.0;
+            let float = swim((x, 574), 20, Some(s), 7200, &|_, _| None);
+            let away = swim((x, 574), 20, Some(s), 1800, &toward(edge));
+            let secs = |v: Option<i32>| v.map(|f| f as f32 / 60.0);
+            println!(
+                "  x {x:>4} {name:<9} route {way:>5.0} m (= {:>5.1} s at 4.2)  floating: within 10 m at {:?} s, bitten at {:?} s  swimming off: within 10 m {:?} s, lost {}, out after {:?} s",
+                way / 4.2,
+                secs(float.near10_at),
+                secs(float.first_bite_at),
+                secs(away.near10_at),
+                away.lost,
+                secs(away.out_after)
+            );
+            // Anywhere on the lake it comes: within 10 m of a floater in about
+            // the time the way takes (the fall itself gives a second or two of it).
+            let at = float
+                .near10_at
+                .unwrap_or_else(|| panic!("x {x} {name}: never came: {float:?}"));
+            assert!(
+                at as f32 / 60.0 <= (way - 10.0).max(0.0) / 4.2 * 1.25 + 3.0,
+                "x {x} {name}: {at} frames for a way of {way} m"
+            );
+            assert!(away.lost <= 622, "x {x} {name}: {away:?}");
+            match name {
+                "nearest" => assert!(
+                    away.near10_at.is_some_and(|f| f <= 6 * 60),
+                    "x {x}: the nearest did not close in 6 s: {away:?}"
+                ),
+                // Out before it can close: a way of 40 m or more is ten seconds off.
+                _ => assert!(
+                    way < 100.0 || away.out_after.is_some() && away.first_bite_at.is_none(),
+                    "x {x} {name}: {away:?}"
+                ),
+            }
+        }
+    }
+}
+
 /// **Tracked from anywhere, and from the far end of the lake**: a swimmer in
 /// the fall's pool with the beast at the lake's other end is found.
 #[test]
