@@ -68,7 +68,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2027-01-02)
 - lives: `crates/game/src/voice.rs`; [voice README](../../world/voice/README.md); [offer 10](../../world/systems/offer-10.md)
-- needs: underfall-wake-ledge, reading-face
+- needs: underfall-summit-camp, reading-face
 - used by: intro-cutscene
 - try: `./scripts/cargo.sh run --release -p game -- --novice`
 
@@ -78,7 +78,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/game/src/tutorial.rs`; [tutorials design](../../design/tutorials.md)
-- needs: tutorial-halls, reading-face
+- needs: tutorial-halls
 - used by: 
 - try: the class halls from the front door (not verified)
 

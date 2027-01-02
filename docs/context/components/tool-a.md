@@ -13,13 +13,13 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - try: `./scripts/cargo.sh run --release -p sim --bin critcheck`
 
 ### movement-envelope
-- is: what each class can actually do with its feet, played rather than read off prose: a scripted pilot in the lab arena yields jump heights, reaches and timings that the jump courses and fight spaces are sized from
+- is: what each class can actually do with its feet, played rather than read off prose: a scripted pilot in the lab arena yields jump heights, reaches and timings that the jump courses are sized from (fight spaces measure their own `sim::fightspace::full_jump`, not this)
 - aka: sim::envelope, envelope.txt, the envelope fixture, full jump, class jump
 - kind: tool
-- state: BUILT (last touched 2026-12-31); a committed fixture `crates/sim/tests/fixtures/envelope.txt` pins it; `play::jump` is the tester's own measure of the same thing
+- state: BUILT (last touched 2026-12-31); a committed fixture `crates/sim/tests/fixtures/envelope.txt` pins it; `play::jump` (via `sim::fightspace::full_jump`) is a separate measure of the same thing
 - lives: `crates/sim/src/envelope.rs`; `crates/sim/src/bin/envelope.rs`; `crates/sim/tests/fixtures/envelope.txt`; [courses design](../../design/courses.md)
 - needs: move-tables, terrain-queries
-- used by: jump-courses, fight-space-measure, movement-check-tools, tell-verb-sheet, play-jump-measure
+- used by: jump-courses, movement-check-tools, tell-verb-sheet
 - try: `./scripts/cargo.sh run --release -p sim --bin envelope`
 
 ### net-load-tools

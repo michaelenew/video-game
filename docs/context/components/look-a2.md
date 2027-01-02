@@ -38,6 +38,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - kind: look
 - state: BUILT (last touched 2026-12-31); the water's rules are `water-beast` and the water bodies docs
 - lives: `crates/look/src/fall.rs`; `crates/look/src/river.rs`; `crates/eye/examples/fall.rs`
-- needs: underfall-bowl
+- needs: (nothing: base)
 - used by: underfall-lake-crossing, underfall-bowl
 - try: `cargo run --release -p eye --example fall`

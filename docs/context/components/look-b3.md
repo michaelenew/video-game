@@ -47,7 +47,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - aka: bear.rs, bear.wgsl, the Bear, Rush bear
 - kind: look
 - state: BUILT (last touched 2026-12-31)
-- lives: `crates/game/src/bear.rs`
+- lives: `crates/game/src/bear.rs`; `crates/game/src/bear.wgsl`
 - needs: kit-champion
 - used by: 
 - try: Champion's ability in game

@@ -158,8 +158,8 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2026-12-31); page cover lifts in 70 s on a machine with no graphics card (engine.md, 2026-12-27)
 - lives: `crates/game/src/stream.rs`; `crates/game/src/load.rs`; `crates/game/src/opening.rs`; [atlas](../../design/atlas.md); [engine](../engine.md); [0028 distant detail](../../design/exploration/0028_distant_detail.md)
-- needs: atlas-plan, terrain-queries, world-shift-rule
-- used by: land-drawn, valley, intro-scene-opening
+- needs: atlas-plan, terrain-queries, world-shift-rule, land-drawn
+- used by: valley, intro-scene-opening
 - try: `./scripts/cargo.sh run --release -p game -- --profile`
 
 ### land-drawn
@@ -168,7 +168,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2027-01-02; country 2027-01-02)
 - lives: `crates/game/src/land.rs`; `crates/game/src/country.rs`; `crates/game/src/storey.rs`; [atlas](../../design/atlas.md)
-- needs: atlas-plan, paint-material, distance-streaming, bowl-ground-colour
+- needs: atlas-plan, paint-material, bowl-ground-colour
 - used by: valley, underfall-bowl, harrowgate
 - try: `./scripts/cargo.sh run --release -p game --` the ordinary start
 

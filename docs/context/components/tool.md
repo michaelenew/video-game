@@ -54,7 +54,7 @@
 - is: the morph in the wreck as one thing the rig and the game both read (its recipe, meals, body); not a tool that makes anything.
 - aka: tend, the morph reader, systems morph cut N
 - kind: tool
-- state: BUILT (last touched 2027-01-02)
+- state: BUILT (last touched 2027-01-02, `crates/tend` as a whole)
 - lives: `crates/tend/src/lib.rs`; [morph in play](../../world/systems/morph-in-play.md)
 - needs: none
 - used by: play-text-game, morph-companion

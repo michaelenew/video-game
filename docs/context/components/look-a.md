@@ -39,7 +39,7 @@ Each `look` module is a pure function from a few numbers to a colour, with no en
 - state: BUILT (last touched 2026-12-31); the Bulwark has none (not a mover, `kit-bulwark`)
 - lives: `crates/look/src/class.rs`; `crates/look/src/marks.rs`; `crates/look/src/introcast.rs`; `crates/look/src/hunter.rs`; [0040](../../design/exploration/0040_reaver_setups_and_cash_ins.md)
 - needs: move-tables, kit-reaver
-- used by: intro-cutscene, underfall-wake-ledge, floor-signs-telegraphs, eye-draws-things
+- used by: intro-cutscene, dying-hunter-drawn, class-advancement, camp-drawn, eye-draws-things
 - try: `cargo run -p look --example palettes`
 
 ### look-targets

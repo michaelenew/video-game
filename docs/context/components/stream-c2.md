@@ -26,7 +26,7 @@ Workstreams the owner asked for or floated that had no entry of their own. Sourc
 - is: groups of individuals of one kind with after-generation variation (size, sex, young) that feel alike and fight together, in species clusters with open ground between them, with more than four awake at once.
 - aka: packs, species clusters, knots, groups feel like one kind, more than four animals live, a monster every couple of metres
 - kind: stream
-- state: PARTLY: eight awake is built (was four) and one pack row (`PACKS`, plumbing only, no behaviour: `crates/sim/src/breed/homes.rs`); the knots are ON BRANCH `wt/clusters` (creatures.md); a group fighting together, the draw cost of eight animals and re-choosing members by body plan are OWED; not this week (focus week)
+- state: PARTLY: eight awake is built (was four) and one pack row (`PACKS`, plumbing only, no behaviour: `crates/sim/src/breed/homes.rs`); the knots (`homes::KNOTS`, `KNOT_HOMES`, six knots, `tests/ecology.rs`) are in the code (creatures.md still says ON BRANCH `wt/clusters`, which no longer exists); a group fighting together, the draw cost of eight animals and re-choosing members by body plan are OWED; not this week (focus week)
 - lives: [creatures](../creatures.md); [late December](../intent/late-december.md); [engine](../engine.md); [streams](../streams.md)
 - uses: bred-creatures, bred-record-and-body-rule, bred-homes-ecology, critters-and-packs, creature-generator, bred-moves-and-brain, perception-filter, frame-budget-rule, distant-creatures-drawn
 - used by: underfall-onboarding, refilling-animal-pool

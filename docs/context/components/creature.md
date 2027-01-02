@@ -99,7 +99,7 @@ Format and rules: [README](README.md). Naming traps first: **"quarry" means two 
 - state: BUILT (code map; critters.md design)
 - lives: `crates/sim/src/critter.rs`; `crates/sim/src/pack.rs`; `crates/sim/src/meadow.rs`; `crates/sim/tests/critters.rs`; `crates/sim/tests/meadow.rs`; [critters design](../../design/critters.md); [exploration 0039](../../design/exploration/0039_many_lives.md)
 - needs: terrain-queries, world-snapshot
-- used by: hand-built-monsters (Gnawers), first-hunt-rules (aim reaches critters / inferred)
+- used by: hand-built-monsters (Gnawers), first-hunt-rules (aim reaches critters / inferred), eye-draws-things
 - try: `cargo run -p sim --bin critcheck`
 
 ### water-beast

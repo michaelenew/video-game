@@ -47,7 +47,7 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - aka: no floats, determinism, fixed point, Fx, rollback, snapshot, GGRS synctest
 - kind: rule
 - state: BUILT (last touched 2026-12-31); enforced by `no_floats.rs` and `determinism.rs`
-- lives: `crates/sim/src/fixed.rs`; `crates/sim/tests/no_floats.rs`; `crates/sim/tests/determinism.rs`; [architecture](../../design/architecture.md)
+- lives: `crates/sim/src/fixed.rs`; `crates/sim/tests/no_floats.rs`; `crates/sim/tests/determinism.rs`; `crates/sim/tests/budget.rs` (no allocation); [architecture](../../design/architecture.md)
 - needs: none
 - used by: heave-plates, bred-creatures, aiming
 - try: `./scripts/test-all.py -p sim --only no_floats,determinism`
@@ -119,7 +119,7 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - state: BUILT 2026-11-02 (module doc); enforced for every versus stage by `fight_space.rs`
 - lives: `crates/sim/src/fightspace.rs`; `crates/sim/tests/fight_space.rs`; [fight spaces](../../design/fight-spaces.md); [0036 spreading people out](../../design/exploration/0036_spreading_people_out.md)
 - needs: bulwark-not-a-mover-rule, fight-space-measure
-- used by: versus-stages, place-generator
+- used by: versus-stages, place-generator, play-jump-measure
 - try: `cargo run --release -p sim --bin fightspace`
 
 ### bred-record-and-body-rule
