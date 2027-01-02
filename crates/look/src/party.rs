@@ -2,13 +2,13 @@
 //! camp`): what the people hold and the captain's coat. sRGB albedos and
 //! glows, each channel at or under one.
 
-/// The captain's coat, where brightest and in its creases: a pale fawn greatcoat,
+/// The captain's coat, where brightest and in its creases: a vermilion greatcoat with a cream sash (2027-01-02: the fawn one was lost among dark tents at 8 m),
 /// so nobody takes him for one of the five.
-pub const COAT_LIGHT: [f32; 3] = [0.66, 0.55, 0.36];
-pub const COAT_DARK: [f32; 3] = [0.22, 0.17, 0.10];
+pub const COAT_LIGHT: [f32; 3] = [1.0, 0.36, 0.12];
+pub const COAT_DARK: [f32; 3] = [0.96, 0.24, 0.08];
 /// His sash, and its creases.
-pub const SASH_LIGHT: [f32; 3] = [0.56, 0.12, 0.10];
-pub const SASH_DARK: [f32; 3] = [0.24, 0.05, 0.04];
+pub const SASH_LIGHT: [f32; 3] = [0.96, 0.90, 0.70];
+pub const SASH_DARK: [f32; 3] = [0.60, 0.52, 0.34];
 /// How bright, linear luminance, a texel of the cloth is where it is dyed to
 /// the light colour.
 pub const DYE_FULL: f32 = 0.085;

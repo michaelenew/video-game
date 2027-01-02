@@ -296,6 +296,16 @@ const VETERANS: [Skin; 5] = [
 ];
 /// Within this, metres, what a veteran holds is told.
 const NEAR_FIGURE: f32 = 40.0;
+/// A veteran's class move shown to a Recruit within `game::camp::show::REACH`
+/// (7 m): the game draws a brief set piece (2.5 s, once per approach, drawn
+/// only, `Held::Fx`). The tester's picture has no clock for it, so it is
+/// marked while the Recruit stands within reach: a flourish above the veteran.
+const SHOW: Skin = (
+    "a bright set piece thrown by the veteran: their class move, shown to you (it lasts a couple of seconds)",
+    [1.0, 0.95, 0.75],
+);
+/// Within this, metres, a Recruit is shown a veteran's move (`camp::show::REACH`).
+const SHOW_REACH: f32 = 7.0;
 const LESSON_RING: Skin = (
     "a blue ring floating over the captain's board: a lesson to take there",
     [0.43, 0.88, 1.0],
@@ -343,6 +353,7 @@ fn camp(b: &mut Brush, w: &World) {
         )
     };
     b.column(board, r, Fx::ZERO, tall, captain);
+    let above = |at: V3, up: f32| at.add(V3::new(Fx::ZERO, fx(up), Fx::ZERO));
     for (h, skin) in sim::harrow::camp::HUNTERS.iter().zip(VETERANS) {
         let at = on(h.body.0, h.body.1);
         let skin = if near(at) {
@@ -351,8 +362,12 @@ fn camp(b: &mut Brush, w: &World) {
             ("a hunter in a cloak and scarf standing still", skin.1)
         };
         b.column(at, r, Fx::ZERO, tall, skin);
+        if w.players[me].class == sim::Class::Recruit
+            && at.sub(here).flat_len().to_f32_for_render() < SHOW_REACH
+        {
+            b.ball(above(at, 1.6), fx(0.6), SHOW);
+        }
     }
-    let above = |at: V3, up: f32| at.add(V3::new(Fx::ZERO, fx(up), Fx::ZERO));
     // The hunt's own markers are scaled by distance in the game; the size
     // here is the same: 0.75 + 0.028 per metre beyond eight, lifted 0.1 a metre.
     let mark = |b: &mut Brush, at: V3, height: f32, big: f32, skin: Skin| {

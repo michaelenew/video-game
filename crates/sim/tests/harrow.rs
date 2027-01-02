@@ -625,3 +625,91 @@ fn the_arrival_is_inside_the_edge_and_stable_and_the_rise_is_no_way_out() {
         assert!(!past(&w));
     }
 }
+
+/// **The captain is walked up to from the through road** (the four blind
+/// walks, 2027-01-02: "stood 3 m from the captain and nothing happened ... he
+/// was behind a fence"): from the road's own points abreast of him, a Recruit
+/// holding W and looking at him walks into the teacher's marked spot (the box his X works in, so the captain
+/// is 1.2 m from its edge) with no sidestep and no jump: the fence does not stand between.
+#[test]
+fn a_recruit_on_the_through_road_walks_straight_up_to_the_captain() {
+    let mark = (
+        f64::from(harrow::TEACHER.x) / 100.0,
+        f64::from(harrow::TEACHER.z) / 100.0,
+    );
+    let inside = |p: P| (p.0 - mark.0).abs() <= 2.0 && (p.1 - mark.1).abs() <= 2.0;
+    // The road's points between the yard's corner and its mouth.
+    let mut starts: Vec<P> = land::road()
+        .map(|(x, z)| (f64::from(x) / 100.0, f64::from(z) / 100.0))
+        .filter(|&(x, z)| (-34.0..-31.0).contains(&x) && (-12.0..-3.0).contains(&z))
+        .collect();
+    starts.push((-33.0, -8.5));
+    starts.push((-33.0, -4.0));
+    for class in [Class::Recruit, Class::Champion] {
+        for &from in &starts {
+            let mut w = world(class);
+            put(&mut w, from, 0.0);
+            for _ in 0..10 * 60 {
+                let here = feet(&w).0;
+                if inside(here) {
+                    break;
+                }
+                w.advance([
+                    Input::looking_at(Input::W, heading(here, mark), 0),
+                    Input::default(),
+                ]);
+            }
+            assert!(
+                inside(feet(&w).0),
+                "{class:?} from {from:?} held at {:?}",
+                feet(&w)
+            );
+        }
+    }
+}
+
+/// **Nothing stands between the road and the captain's head**: from the
+/// road's own points from the yard's corner down to its mouth, within ten metres of him, with the eye at a
+/// fighter's height, the line to the captain's head meets no solid (the time
+/// board at the mouth's edge once stood in it from the north).
+#[test]
+fn nothing_hides_the_captain_from_the_through_road() {
+    let w = world(Class::Recruit);
+    let captain = (
+        f64::from(harrow::CAPTAIN.x) / 100.0,
+        f64::from(harrow::CAPTAIN.z) / 100.0,
+    );
+    let at = |p: P, up: f64| {
+        let mut v = V3::new(q(p.0), Fx::from_int(30), q(p.1));
+        v.y = w.terrain().ground_under(v).add(q(up));
+        v
+    };
+    let road: Vec<(i32, i32)> = land::road().collect();
+    let mut seen = 0;
+    for pair in road.windows(2) {
+        // The road's line a metre at a time.
+        let ((x0, z0), (x1, z1)) = (pair[0], pair[1]);
+        let long = f64::from(x1 - x0).hypot(f64::from(z1 - z0)) / 100.0;
+        for k in 0..long as i32 {
+            let t = f64::from(k) / long;
+            let x = (f64::from(x0) + f64::from(x1 - x0) * t) / 100.0;
+            let z = (f64::from(z0) + f64::from(z1 - z0) * t) / 100.0;
+            if !(-34.0..-31.0).contains(&x)
+                || !(-16.0..-2.5).contains(&z)
+                || far((x, z), captain) > 10.0
+            {
+                continue;
+            }
+            let (eye, head) = (at((x, z), 1.6), at(captain, 1.6));
+            let d = head.sub(eye);
+            let room = sim::aim::room_along(eye, d.normalized(), d.len(), &w.terrain());
+            assert!(
+                f(room) >= f(d.len()) - 0.05,
+                "from the road at ({x}, {z}) a solid stops the sight {:.2} m short",
+                f(d.len()) - f(room)
+            );
+            seen += 1;
+        }
+    }
+    assert!(seen >= 10, "the road's points near the corner: {seen}");
+}

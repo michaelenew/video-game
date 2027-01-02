@@ -2226,7 +2226,7 @@ impl Session {
 
     fn at_teacher(&self) -> bool {
         sim::targets::near_teacher(&self.w, 0)
-            && !self.is_recruit()
+            && sim::targets::has_lesson(&self.w, 0)
             && self.w.players[0].health > 0
             && self.w.standing_course().is_none()
     }

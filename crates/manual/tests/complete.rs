@@ -327,6 +327,10 @@ fn every_binary_and_script_in_the_repository_is_listed() {
     for f in std::fs::read_dir(&scripts).expect("scripts is readable") {
         let p = f.expect("dir entry").path();
         let name = p.file_name().unwrap().to_string_lossy().to_string();
+        // Python's bytecode cache is a gitignored build artefact, not a tool.
+        if name == "__pycache__" {
+            continue;
+        }
         if !text.contains(&name) {
             missing.push(name);
         }

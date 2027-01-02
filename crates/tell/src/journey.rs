@@ -914,7 +914,7 @@ pub fn travel(
         .unwrap();
         r.claim(&mut save)?;
         r.choose(&mut save)?;
-        // The teacher has nothing for a Recruit: the lesson is the class's.
+        // This lesson is the new class's (a Recruit's `first_cuts` is not run here).
         if train {
             r.lesson()?;
         }

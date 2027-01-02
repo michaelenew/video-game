@@ -35,3 +35,20 @@ as "paused" on a scene never hides a working system inside it.
 
 Scope: the Underfall's deep-water animal. State: its picture was its box body with no grown skin;
 a finned body is owed before it is shown again.
+
+## Keep it light: descriptions first, links are an admin tool (the owner, 2027-01-02, later)
+
+> Don't over rotate on the index. It needs to demonstrably solve today's issue and be maintainable.
+> Modules should be added much more frequently than they are modified, and generally these should be
+> high level and conceptual - this is what X does. The explanation of a module should make relatively
+> clear what it could support, or at least that it is worth looking into. The links themselves are not
+> incredibly important, they are an admin tool so that when we pick up a high level workstream we can
+> say "oh yeah so let's build X then Y then Z". Dependencies wouldn't have helped today, only clear
+> centralized descriptions of each module would have, because we need to be able to make the link where
+> there was none from reading the modules list.
+
+Scope: the component catalogue, standing. What follows from it (the coordinator's reading): the
+catalogue is judged by one thing, whether a reader who has only the list finds the piece they should
+build on; an entry is a plain, high-level line of what the piece does and what it could support; an
+entry is written when the piece is made and seldom touched after; links are optional notes for planning
+a workstream and no check fails on them.

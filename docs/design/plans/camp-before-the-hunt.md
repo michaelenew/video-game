@@ -211,3 +211,38 @@ standing on a shoulder looking down a slope at the camp, not as an aerial view.
 **Not done / left**: the picture above (section 5) and `scripts/camp-plan-picture.py` still draw the plan's
 (72, -20) and label the arrival "today's"; `tell/src/journey.rs:134` (the Evidence lead's) stands at
 `ARRIVAL` and now starts on the rise; play/tend/hunt/rig hold no `ARRIVAL` (grep); the Span, courses, trainees.
+
+## 8. First-view study
+
+2027-01-02, pictures only, nothing moved (placeholder boxes and a lift edit were tried locally and reverted).
+The owner: "From the east over the ridge, looking down on the camp". All from the player's camera, 1280x760,
+one start each: [the sheet](../../world/first-hour/east/study_sheet.jpg); full size `east/study_a.jpg`..`study_d_b.jpg`.
+
+| | Where, look | Judged on the picture |
+| --- | --- | --- |
+| A | today: (86,-17), 8.7 m up, pitch -0.22, yaw 3.09 | fails: the yard's boxes and the 28 m tower are nearest; tents and five veterans are 10 px, dark, behind the yard; the Span's ground is empty grass |
+| B | (66,-32), on the grass between the Span site and the wall, pitch -0.15, yaw 2.86 | the best of the four: the yard lies in front of the camp with its floor seen, the tents beyond it, grass and the Span's site in the foreground, the wall on the right. Still about 100 m off and the yard still stands in front of the tents |
+| C | (86,-17), pitch -0.30, yaw 3.00 (fire) | worse: steeper only adds road and grass; the camp drops to the top third and shrinks. A pitch cannot fix a 130 m distance |
+| D | A and B plus a placeholder Span (D1 7.0 m, D2 9.0 m, 12 m gap, two stand-ins) | from A it sits right of the road and reads as a bridge, a real landmark: the first thing "up" to do. From B it stands between the eye and the camp and hides it: the Span must not be 7 m high in front of the arrival's line |
+
+Other spots tried (`target/st1`, `st2`, not kept): (100,-12) has a grass bank hiding the chase camera; (90,-36) and
+(96,-28) stand on a slope hard under the wall; (72,-22) is the plan's own start, good, but the Span's east end is
+then at the player's feet (by the plan's numbers; not shot with the Span).
+
+**Why the yard's boxes draw near-black from the east: shade, not a bug.** `look::skies::CAMP_SUN` is (-9, 14.4, 10.6):
+from the west. Looking west from the rise, every face seen points east, away from the sun. `camp_things::lift_shade`
+(`crates/game/src/camp_things.rs:74`) gives a face whose normal has `dot(sun) < 0.15` a vertex alpha of 2.0, which
+`paint.wgsl` reads as a lift of the ambient diffuse alone (`shade_lift`); the sun and the fill are never lifted. The
+tower's boards are also laid on a dark backing (`col::MOUTH`). Measured on the same tower: lit west face sRGB
+about (136,124,104), shaded east face (43,41,27). The same boxes from the camp side
+([west](../../world/first-hour/east/study_shade_west.jpg), [east](../../world/first-hour/east/study_shade_east.jpg)).
+**Smallest fix**: the lift's `2.0` in that one line. Tried locally: 5.0 gives (61,57,38), 10.0 gives (79,74,51), a
+readable dark olive, [picture](../../world/first-hour/east/study_shade_fix10.jpg); not applied, because the yard's
+other looks (the lit side, the fire's light) were not re-judged.
+The veterans (cape, dulled colour) are small dark figures at that distance: shade and 130 m together.
+
+**Recommendation.** A first view from the east will not read as looking down on the camp by pitch or by a
+sideways step: the camp is 130 m off at the arrival, and only nearness makes tents and people legible. Use B's
+place or a little nearer, with the look on the tents (B), raise the shade lift (10.0), and build the Span beside the
+road where the plan has it, north of the road (D1), and keep B off its line of sight. What still fails in B: the camp is a
+strip on the horizon and the Recruit fills the lower third.

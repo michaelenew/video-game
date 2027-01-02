@@ -2,14 +2,16 @@
 //! What a body meets is one thin wall along each run, not drawn
 //! (`Plan::hidden`); what is drawn is the posts and the two rails inside it.
 //! Centimetres. Its inner faces are where the yard's edge always was; the
-//! west end is open, toward the camp.
+//! west end is open, toward the camp: a mouth 14 m wide, z -9 to 5, whose
+//! north edge is the time board's south post (the captain stands in it, 3 m south of it, so
+//! the through road's first sight of him is across open ground).
 
 use crate::arena::{Material, Solid};
 use crate::harrow::{Kind, Row};
 
 /// The runs, `(x0, z0, x1, z1)`: each a box this thin, along one axis.
 pub const RUNS: [(i32, i32, i32, i32); 5] = [
-    (-3020, -1520, -3000, -500),
+    (-3020, -1520, -3000, -910),
     (-3020, 500, -3000, 1520),
     (3000, -1520, 3020, 1520),
     (-3000, -1520, 3000, -1500),

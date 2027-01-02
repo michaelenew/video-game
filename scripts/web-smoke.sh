@@ -57,6 +57,9 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 cd "${WEB_SMOKE_TREE:-$here}"
 
 FULL="${WEB_FULL:-0}"
+# The two tabs by the menu and the diagnosis assert rooms, buttons and text, not pixels, and drawn they took 1,306 s and 77 s
+# against 298 s and 26 s (2027-01-02): undrawn unless WEB_UNDRAWN says otherwise (WEB_UNDRAWN= draws every step).
+WEB_UNDRAWN="${WEB_UNDRAWN-menu,diag}"
 AT="${WEB_AT:-}"
 HERE=0
 while [ $# -gt 0 ]; do
@@ -187,12 +190,22 @@ finish() {
     ahead=$(git -C "$WEB_SMOKE_ASKED_FROM" rev-list --count "$tested..HEAD" 2>/dev/null || echo '?')
     echo "THE CHECKOUT THAT ASKED is $ahead commits past it (information: this result is of $tested only)"
   fi
+  echo "LOAD while it ran: $(cut -d' ' -f1-3 /proc/loadavg 2>/dev/null) on $(nproc) cores$([ -z "${WEB_PATIENCE:-}" ] || echo '; MACHINE WAS BUSY, so a failure is not a result')"
   echo "FORM $FORM"
   echo "web-smoke: exit $status"
   exit "$status"
 }
 trap finish EXIT
 
+# **A result under load is not a result.** The page test passes on an idle machine: beside a test run on all four cores
+# it failed in two steps on 2027-01-02 (the front menu's 18 minute limit, two tabs that never met). So the load is
+# read before the build (the build itself would raise it), the patience limits are stretched when it is high, and the last lines say so.
+cores=$(nproc)
+load_at_start=$(awk '{ print int($1 + 0.5) }' /proc/loadavg 2>/dev/null || echo 0)
+if [ "$load_at_start" -ge $((cores / 2)) ]; then
+  export WEB_PATIENCE=2
+  echo "web-smoke: MACHINE BUSY: load $load_at_start on $cores cores before the steps; limits doubled (WEB_PATIENCE=2). A failure now is not a result: run again when idle"
+fi
 if [ ! -f target/web/game_bg.wasm ] || [ "${WEB_REBUILD:-0}" = 1 ] || [ "$(built_from)" != "$(./crates/web/build-game.sh --from)$quick" ]; then
   echo "web-smoke: building the page: the one here is from $(built_from)"
   step "the page built" ./crates/web/build-game.sh ${quick:+--quick}

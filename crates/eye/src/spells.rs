@@ -461,7 +461,9 @@ fn effect(b: &mut Brush, e: &Effect, ground: &sim::arena::Terrain) {
     }
 }
 
-/// Those that fill most of the screen, in words: one line a kind, the nearest
+/// Those that fill most of the screen, in words (at most nine: the camp alone
+/// has six people, and the banner over the hunters was crowded out at six): one
+/// line a kind, the nearest
 /// of it, and how many there are.
 pub(crate) fn describe(seen: &[Bright], w: usize) -> Vec<String> {
     let mut lines: Vec<(&Bright, usize)> = Vec::new();
@@ -478,7 +480,7 @@ pub(crate) fn describe(seen: &[Bright], w: usize) -> Vec<String> {
     }
     lines
         .iter()
-        .take(6)
+        .take(9)
         .map(|(s, n)| {
             let x = s.x / w as f32;
             let side = if x < 0.35 {

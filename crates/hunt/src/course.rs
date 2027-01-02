@@ -126,7 +126,25 @@ pub struct Runner {
     /// new part, or a send-back, starts that part's script again.
     played: u16,
     part: (u8, u16),
+    /// Where the Recruit's `first_cuts` run has got to.
+    cuts: Cuts,
 }
+
+/// **The Recruit's run of `first_cuts`**, played off the course's own script
+/// (`sim::targetcourses::FIRST_CUTS_BARE`: the yard's Recruit is bare-handed),
+/// which reacts to where the runner is and so is a small driver rather than a
+/// list of legs: the target it is on, the frame it jumped and the frame it
+/// struck.
+#[derive(Clone, Copy, Default)]
+struct Cuts {
+    target: usize,
+    jumped: Option<u16>,
+    struck: Option<u16>,
+}
+
+/// The most the look turns in a frame, the wire's units: what a flick of a
+/// mouse is (the same bound `tests/first_cuts.rs` holds the script to).
+const CUTS_TURN: i32 = 1400;
 
 /// Where target `i` is aimed at: its middle.
 fn middle(w: &World, i: usize) -> V3 {
@@ -181,7 +199,66 @@ impl Runner {
             at: usize::MAX,
             played: 0,
             part: (0, 0),
+            cuts: Cuts::default(),
         }
+    }
+
+    /// This frame of the Recruit's `first_cuts` script: walk at the target,
+    /// jump and strike as its cut says.
+    fn first_cuts(&mut self, w: &World) -> Input {
+        let now = self.played;
+        self.played += 1;
+        let who = self.who;
+        let course = w.standing_course().expect("a course stands").course;
+        let mut cuts = self.cuts;
+        while cuts.target < course.targets.len() && !w.critters[cuts.target].alive() {
+            cuts = Cuts {
+                target: cuts.target + 1,
+                ..Cuts::default()
+            };
+        }
+        let Some(target) = course.targets.get(cuts.target) else {
+            self.cuts = cuts;
+            return Input::default();
+        };
+        let cut = sim::targetcourses::FIRST_CUTS_BARE[cuts.target];
+        let p = &w.players[who];
+        let cm = |v: i32| Fx::ratio(v, 100);
+        let [tx, ty, tz] = target.at;
+        let (dx, dz) = (cm(tx).sub(p.pos.x), cm(tz).sub(p.pos.z));
+        let apart = dx
+            .mul(dx)
+            .add(dz.mul(dz))
+            .sqrt()
+            .mul(Fx::from_int(100))
+            .to_int();
+        let mut bits = Input::W;
+        if cut.after > 0 && apart <= cut.jump && cuts.jumped.is_none() {
+            cuts.jumped = Some(now);
+        }
+        if let Some(j) = cuts.jumped
+            && u32::from(now - j) < cut.hold
+        {
+            bits |= Input::SPACE;
+        }
+        let due = match (cut.after, cuts.jumped) {
+            (0, _) => apart <= cut.swing,
+            (after, Some(j)) => u32::from(now - j) >= after,
+            (_, None) => false,
+        };
+        if due && cuts.struck.is_none_or(|s| now - s >= 30) {
+            cuts.struck = Some(now);
+            bits |= Input::LEFT;
+        }
+        let want = crate::turns_to_aim(sim::math::atan2_turns(dz, dx));
+        let off = want.wrapping_sub(self.aim) as i16 as i32;
+        self.aim = self
+            .aim
+            .wrapping_add(off.clamp(-CUTS_TURN, CUTS_TURN) as u16);
+        let mid = V3::new(cm(tx), cm(ty + target.size[1] / 2), cm(tz));
+        let pitch = sim::aim::look_onto_closely(p.pos, self.aim, p.aloft, p.clear, mid);
+        self.cuts = cuts;
+        Input::looking_at(bits, self.aim, pitch)
     }
 
     fn roll(&mut self, n: u32) -> u32 {
@@ -457,6 +534,10 @@ impl Runner {
             let input = crate::course_plans::play(script, self.played as u32, w, self.who);
             self.played += 1;
             return input;
+        }
+        // The Recruit's first course is played off the course's own script.
+        if self.skill == Skill::Good && now.course.slug == "first_cuts" {
+            return self.first_cuts(w);
         }
         // The good runner of a course with a script plays the script.
         if self.skill == Skill::Good
