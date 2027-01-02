@@ -103,6 +103,12 @@ fn the_games_camp_marks_are_the_ones_the_picture_knows() {
         guide.contains("fn signals(w: &World, me: usize) -> [Option<Transform>; 2]"),
         "{note}"
     );
+    // The way has two looks (lit stakes, or lozenges; the owner is choosing):
+    // the picture draws the stakes, so the game must be showing them.
+    assert!(
+        guide.contains("pub(crate) const WAY_LOOK: WayLook = WayLook::Stakes;"),
+        "the game's lit way is not the stakes any more: draw the other look in eye::marks::lit_way"
+    );
     assert!(
         guide.contains("fn way(w: &World, me: usize) -> [Option<Transform>; SLOTS]"),
         "{note}"
@@ -112,7 +118,8 @@ fn the_games_camp_marks_are_the_ones_the_picture_knows() {
         .filter(|l| l.contains("fn ") && l.contains("-> [Option<Transform>"))
         .collect();
     makers.sort();
-    assert_eq!(makers.len(), 2, "{note}: {makers:?}");
+    // `signals`, `way`, and the two that take a look (`signals_in`, `way_in`).
+    assert_eq!(makers.len(), 4, "{note}: {makers:?}");
     // The things the camp's update shows and hides by name.
     for field in ["here.guides", "here.way", "here.plate", "here.fire"] {
         assert!(camp.contains(field), "{note}: {field}");
