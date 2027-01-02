@@ -25,7 +25,7 @@ Scope: `crates/play`, `crates/tell`, `crates/tend` tests and `rig/`.
 | `harrowgate <class>`, `harrowgate_hunt <class>` | unchanged: graduated starts, for a class's own fight |
 
 `recruit_camp` and `recruit_hunt` also take the word `recruit`, so `walks.py ready recruit_hunt recruit` pins one.
-**All three are bare-handed:** a camp start does not save the wreck loot, so a hunt from `recruit_hunt` is not the armed Recruit of the [fight sheet](../creatures/fight-sheet.md). For that, walk from `underfall novice` or `underfall top novice` with a spear, until a start can carry the kit.
+**All three were bare-handed** (recorded before 2027-01-02's kit save): `recruit_camp_start()` now holds the spear and a camp line carries the kit (`recruit_camp_start_bare()` for the old start), so a new hunt from it is the armed Recruit of the [fight sheet](../creatures/fight-sheet.md).
 
 **Trap found (2027-01-02):** `harrowgate_hunt` set the body facing west but the look east (321 degrees, toward the teacher), so the three [placed walks](evidence-placed-hunt.md) did not begin looking over the rise. Fixed for both placed starts and held by `play/tests/first_hunt_proof.rs`.
 
