@@ -35,6 +35,9 @@ fn the_recruits_best_crossing_of_a_gap_two_metres_up_is_no_more_than_eight_point
     assert!(landed <= 700, "lands across {landed} cm");
     assert!(caught <= 820, "caught across {caught} cm");
     // The apex of a full jump off the runway's edge.
-    let apex = e::to_cm(e::path_apex(&e::off_the_edge(Class::Recruit, Extra::Nothing)));
+    let apex = e::to_cm(e::path_apex(&e::off_the_edge(
+        Class::Recruit,
+        Extra::Nothing,
+    )));
     assert!((380..=400).contains(&apex), "apex {apex} cm");
 }
