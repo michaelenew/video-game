@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""walk-ledger.py: where the first hour's minutes went, for blind walks, from the run logs.
+
+    python3 rig/walk-ledger.py <run log> [<run log> ...] [--md]
+
+One row a log, the minutes of game time (frames / 60, as the rig counts them) spent in each
+stretch of the first hour, from events the log shows. A stretch not reached is "-". A walk that
+starts in the camp (`start harrowgate ...`) has no stretches before the camp. The same stretches
+are printed for the scripted pilot by `tell journey <class>` (its "LEDGER" block), so a change to
+the first hour is read against the owner's 45-55 minutes to the class advancement (docs/context/intent/
+first-hour-length.md).
+
+Stretches (each ends at the event named):
+  wreck      wake -> first frame more than 40 m from where it woke (the wagon and its loot)
+  walk       -> first frame 530 m or more along the fall's approach (z >= 530)
+  climb      -> first frame at the top of the fall (y >= 188): the lifts and the stones
+  summit     -> the class taken ("You travel with the hunters to Harrowgate")
+  camp       -> the first sight of the quarry (b65) in camp: lessons, wandering, finding it
+  hunt       -> the quarry plate lifted
+  plate      -> the hunter's notch ("cuts a notch")
+Also counted: deaths (`ev dead` / 'you died'), and the first frame of a lesson ("(N left)").
+A walk is the game time of its log; a frame counter that rewinds (`fork`) is not handled.
+"""
+import re
+import sys
+
+STATUS = re.compile(r"^\s+t=(\d+) \S.*? @(-?[\d.]+),(-?[\d.]+) y(-?[\d.]+)")
+HEADER = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z (\S+)")
+NAMES = ["wreck", "walk", "climb", "summit", "camp", "hunt", "plate"]
+
+
+def mmss(frames):
+    if frames is None:
+        return "-"
+    s = int(round(frames / 60))
+    return "%d:%02d" % (s // 60, s % 60)
+
+
+def ledger(path):
+    kind = None
+    frame, pos = 0, None
+    in_camp = False
+    wake = None
+    ev = {}
+    deaths = 0
+    lesson = None
+    started = False
+    last = 0
+    pending = []  # events printed above their reply's own status line: dated by that line
+    lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+    for line in lines:
+        m = HEADER.match(line)
+        if m:
+            kind = m.group(1)
+            continue
+        if kind == "CALL" and line.strip().startswith("start ") and not started:
+            started = True
+            if "harrowgate" in line:
+                in_camp = True
+                ev["__camp_from_start"] = True
+            continue
+        if kind not in ("REPLY", "GREETING"):
+            continue
+        s = STATUS.match(line)
+        if s:
+            frame = int(s.group(1))
+            x, z, y = float(s.group(2)), float(s.group(3)), float(s.group(4))
+            last = max(last, frame)
+            for name in pending:
+                ev[name] = frame
+            pending = []
+            if not in_camp:
+                if wake is None:
+                    wake = (x, z)
+                if "wreck" not in ev and ((x - wake[0]) ** 2 + (z - wake[1]) ** 2) ** 0.5 > 40:
+                    ev["wreck"] = frame
+                if "walk" not in ev and z >= 530:
+                    ev["walk"] = frame
+                if "climb" not in ev and y >= 188:
+                    ev["climb"] = frame
+        if "travel with the hunters to Harrowgate" in line and "summit" not in ev:
+            pending.append("summit")
+            ev["summit"] = frame
+            in_camp = True
+        if in_camp:
+            if "camp" not in ev and re.search(r"\bb65\b", line):
+                ev["camp"] = frame
+            if lesson is None and re.search(r"\(\d+ left\)", line):
+                lesson = frame
+            if "You lift the quarry plate" in line and "hunt" not in ev:
+                pending.append("hunt")
+                ev["hunt"] = frame
+            if "cuts a notch" in line and "plate" not in ev:
+                pending.append("plate")
+                ev["plate"] = frame
+        if re.search(r"ev dead\b|you died", line):
+            deaths += 1
+    return ev, lesson, deaths, last
+
+
+def rows(path):
+    ev, lesson, deaths, last = ledger(path)
+    camp_start = ev.get("__camp_from_start")
+    prev = 0
+    out = []
+    for n in NAMES:
+        if n in ("wreck", "walk", "climb", "summit") and camp_start:
+            out.append(None)
+            continue
+        f = ev.get(n)
+        if f is None:
+            out.append(None)
+            continue
+        out.append(f - prev)
+        prev = f
+    return out, lesson, deaths, last, camp_start
+
+
+def main(argv):
+    md = "--md" in argv
+    paths = [a for a in argv if not a.startswith("--")]
+    if not paths:
+        sys.stderr.write(__doc__)
+        return 2
+    head = ["walk"] + NAMES + ["played", "lesson@", "deaths"]
+    table = [head]
+    for p in paths:
+        r, lesson, deaths, last, camp = rows(p)
+        name = re.sub(r"^.*/", "", p)
+        table.append([name] + [mmss(v) for v in r] + [mmss(last), mmss(lesson) if lesson is not None else "-", str(deaths)])
+    if md:
+        print("| " + " | ".join(head) + " |")
+        print("|" + " --- |" * len(head))
+        for row in table[1:]:
+            print("| " + " | ".join(row) + " |")
+    else:
+        w = [max(len(row[i]) for row in table) for i in range(len(head))]
+        for row in table:
+            print("  ".join(c.ljust(w[i]) for i, c in enumerate(row)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
