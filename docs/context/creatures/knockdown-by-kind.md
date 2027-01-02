@@ -146,6 +146,16 @@ Layout, no new `Live` byte (`world::THROWN`, `Live::tumble`): `act` 4; `index` b
 A thrown record is stepped by `tumble` alone (no brain, no body, no flinch); `load` reads it as a body standing where it is; `may_rest` says no; a flinch cannot touch it; at the
 end of the rise it is an ordinary creature with the flinch's grace. Test: `crates/sim/tests/thrown_animals.rs`. Table: `cargo run --release -p hunt --example thrown_by_kind`.
 
+**Falling off a ledge** (2027-01-02, for the Underfall ledge fight; the owner: "a well timed dodge near the edge is a way to beat the fight"). Any bred body of any size
+that is on the floor (not a clinger, swimmer, ball, or one burrowed), awake and alive, and whose body goes over ground more than `StepUp` (2 m) below where it stood
+(`Actor::fell`, set in `settle`; sampled under the **posed root**, so a Rush going over is caught mid-lunge, not when it ends) becomes a thrown record in its **Air** phase
+(`world::fall_from`): position where the body went over, velocity its last root step capped at its own run (a Rush is several times that), no strength (the shortest lie), no damage.
+It falls under the fighter gravity, lands, lies, rises and stands as a thrown animal does. A land body the fall (or any throw) brings to a water surface over a column at
+least its draught deep is **swept out of the fight**: the record is freed, `Pool::swept` gets its bit (a `u32` in the struct's padding, so no byte anywhere; hashed only when set), nothing else: not slain, no
+carcass, no reward, no death. It does not wake again while a fighter is within `bred_far` of its home, and the bit clears as soon as none is (`tend`), so it is at home afresh when they return.
+`keep_to_water` no longer stops a land body at a lake it would fall into from a drop over `StepUp`. Not falling: swarms, herds, the quarry, the first hunt's kinds, the run's kept ones.
+Test: `crates/sim/tests/ledge_fall.rs` (a synthetic ledge place; charge dodged at the lip, dry landing, shallow water, flat and 0.5 m and exactly `StepUp` controls, rollback); net `ggrs_synctest`.
+
 **Drawn** (2027-01-02): `view::wild::fall` also poses a thrown record (`thrown`, a pure function of `Live::tumble`, `wall` and `act_b`): Air pitches the body by its vertical speed and turns it with the strength, eased to level over its own height off the floor; Floor is the death's `lay_down` in the death's mass-scaled time (afloat on its side in water); Rise runs that back to exactly standing over `ImpactRise`. No fade, no sink; a thrown record is `Act::Stand`, so no gait clock fights it. `lying_frames` repeats `thrown_lying`'s sum (the view cannot call `impact`); `crates/view/tests/thrown.rs` pins it and the continuity. Film: `--bred-hunt KIND` (game dev flag) with `SHOT_PRESS`. Finding: the Recruit's spear in the Underfall did not throw kinds 17 or 21 in a walked fight (only `Pool::throw` and the Champion hammer did).
 
 **A knockdown is the answer to a heavy blow** (coordinator's ruling, 2027-01-02: "thrust, it is on the floor, thrust again" is not the fight; the owner's model for

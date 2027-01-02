@@ -281,6 +281,50 @@ fn ggrs_synctest_finds_no_desync_across_a_thrown_animals_fall() {
     assert!(w.bred.stirring());
 }
 
+/// **A bred animal that has gone over an edge** is the thrown record in its Air
+/// phase (`world::fall_from`), carrying its run, and one swept into deep water
+/// is a bit of the pool (`Pool::swept`) that keeps it from waking while the
+/// fighters stay: SyncTest's rollbacks across the whole of a fall, and across a
+/// swept pool, must agree each time. (The Underfall has no lip a charge runs
+/// off that a random fight finds: the record is put over one by hand, as
+/// `tests/ledge_fall.rs` walks a real charge over a synthetic one.)
+#[test]
+fn ggrs_synctest_finds_no_desync_across_a_fall_and_a_swept_kind() {
+    use sim::breed::world::{THROWN, Tumble, swept_bit};
+    let mut w = World::bred_hunt([Class::Champion, Class::DualMage], 22, 6);
+    for _ in 0..90 {
+        w.advance([Input::default(); 2]);
+    }
+    let slot = w.bred.slot_of(22).expect("the small one woke");
+    w.frame = 0;
+    {
+        // Twenty metres up, running east at a few metres a second, as a body
+        // that has gone over a lip is.
+        let l = &mut w.bred.live[slot];
+        l.y += sim::Fx::from_int(20).raw();
+        l.act = THROWN;
+        l.index = 1;
+        l.act_a = 0;
+        l.act_b = 0;
+        l.roll = [4 * 512, 0];
+        l.wall = 0;
+        l.stun = 0;
+    }
+    assert!(matches!(w.bred.live[slot].tumble(), Some(Tumble::Air(_))));
+    // And another kind swept from the pool, by a fighter's side.
+    w.bred.swept = swept_bit(9);
+    let fighting = |frame: u32, roll: &mut dyn FnMut() -> u64| {
+        let random = roll() as u16 & (Input::LEFT | Input::MIDDLE | Input::SPACE | Input::SHIFT);
+        Input::looking_at(
+            if frame % 60 < 30 { Input::W } else { Input::S } | random,
+            (roll() % 400) as u16,
+            -300,
+        )
+    };
+    let w = synctest_with(w, "a fall and a swept kind", 300, fighting);
+    assert!(w.bred.stirring());
+}
+
 /// **The first small hunt, on the valley's map**: two fighters beside its
 /// animal, walking round it and swinging at it, so that it wakes, flashes and
 /// is struck under rollback.

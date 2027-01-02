@@ -598,6 +598,25 @@ pub struct Pool {
     /// kind's own `slain` bit is set when the last of them is). Hashed only
     /// when set.
     pub pack_dead: [u8; homes::PACKS.len()],
+    /// **Swept out of the fight** (`tumble`): a bit a kind (`swept_bit`), set when a land
+    /// animal that fell or was thrown landed in water deeper than it can
+    /// stand in. Gone, not dead: not slain, no reward, no carcass. It does not
+    /// wake again while a fighter stays within the waking distance of its
+    /// home, and the bit clears as the rest of the awake ones are put back
+    /// (`tend`: nobody within `bred_far` of its home), so it is there again
+    /// when the fighters come back. Hashed only when set.
+    ///
+    /// **No byte**: thirty-two bits in the four the struct is padded by. The
+    /// bit is `kind % 32`, so the Underfall's last row shares one with its
+    /// first, which is a swarm and is never swept; the Wood's rows are never
+    /// awake with the Underfall's. `tests/ledge_fall.rs` holds the rows that
+    /// can be swept to a bit each in their place.
+    pub swept: u32,
+}
+
+/// The bit of [`Pool::swept`] that is a kind's.
+pub const fn swept_bit(kind: usize) -> u32 {
+    1 << (kind % 32)
 }
 
 impl Pool {
@@ -605,6 +624,7 @@ impl Pool {
         live: [Live::EMPTY; LIVE],
         slain: 0,
         pack_dead: [0; homes::PACKS.len()],
+        swept: 0,
         wounds: [0; 2],
         carcasses: [Carcass::NONE; CARCASSES],
         on: false,
@@ -619,6 +639,7 @@ impl Pool {
             || self.first_small != 0
             || self.slain != 0
             || self.pack_dead != [0; homes::PACKS.len()]
+            || self.swept != 0
             || self.wounds != [0; 2]
             || self.live.iter().any(Live::here)
     }
@@ -678,6 +699,7 @@ impl Pool {
     pub(crate) fn forget(&mut self, kind: usize, map_origin: V3) {
         if kind < ALL {
             self.slain &= !(1u64 << kind);
+            self.swept &= !swept_bit(kind);
         }
         for c in self.carcasses.iter_mut() {
             if c.kind != NONE && (c.kind & 0x7F) as usize == kind {
@@ -1008,6 +1030,10 @@ impl Pool {
             for (i, d) in self.pack_dead.iter().enumerate() {
                 put(0xF1259 | (i as u64) << 8 | (*d as u64) << 32);
             }
+        }
+        if self.swept != 0 {
+            put(0xF125B);
+            put(self.swept as u64);
         }
         // A pool nobody has hurt and sent to rest hashes as it did.
         if self.wounds != [0; 2] {
@@ -2315,7 +2341,13 @@ impl Pool {
             };
             // Thrown: no brain and no moves, the floor and the air alone.
             if l.act == THROWN {
-                tumble(l, place);
+                if tumble(l, place) {
+                    // Into water it cannot stand in: gone from the fight, for
+                    // as long as a fighter stays by its home.
+                    let kind = l.kind as usize;
+                    *l = Live::EMPTY;
+                    self.swept |= swept_bit(kind);
+                }
                 continue;
             }
             let around = Surroundings { place, mates: &[] };
@@ -2539,6 +2571,21 @@ impl Pool {
                         l.dist = run.bits();
                     }
                 }
+                // **Over an edge it falls** (`Actor::fell`): a thrown animal
+                // from where its body went over, at the speed it was going.
+                if let Some(from) = k.actor.fell
+                    && l.alive()
+                    && !herd
+                    && part.is_none()
+                    && l.surface & 3 == 0
+                    && !quarry::is(l)
+                    && !homes::is_first_hunt_kind(kind)
+                    && k.actor.genome.mind.swarm.count == 0
+                {
+                    let run =
+                        super::locomotion::at(&k.actor.genome, &k.actor.posture, Fx::ONE).speed;
+                    fall_from(l, from, k.actor.velocity, run);
+                }
                 // The blow knows which move: stored just above.
                 blow.map(|b| Blow {
                     index: l.index,
@@ -2671,6 +2718,23 @@ impl Pool {
                 *home = send(&l, true);
             }
         }
+        // **Those swept away come back to their homes** once every fighter
+        // has left them, as the awake are rested: they wake there afresh.
+        // (The place's own rows, and not a swarm's, which is never swept and
+        // shares its bit with the row thirty-two on.)
+        for kind in kinds.clone() {
+            if self.swept & swept_bit(kind) == 0 || is_swarm(kind) {
+                continue;
+            }
+            let near_home = |at: V3| fighters.iter().any(|f| gap(f.at, at) <= far);
+            let here = near_home(home_flat_in(kind, map_origin, arena))
+                || lid_home(kind, hour, map_origin).is_some_and(|(at, seen)| {
+                    fighters.iter().any(|f| gap(f.at, at) <= far.mul(seen))
+                });
+            if !here {
+                self.swept &= !swept_bit(kind);
+            }
+        }
         // Which sleepers a fighter is within reach of, and how far the nearest
         // fighter is from each: once a frame (a swap changes who is awake, not
         // where a home is). A home that is further than `near` along either
@@ -2679,7 +2743,11 @@ impl Pool {
         for (kind, r) in reach.iter_mut().enumerate() {
             let here = kinds.contains(&kind)
                 || (homes::is_first_hunt_kind(kind) && self.first_hunt != FirstHunt::Off);
-            if !here || self.is_slain(kind) || (kind < KINDS && RELICTS >> kind & 1 != 0) {
+            if !here
+                || self.is_slain(kind)
+                || (kind < ALL && self.swept & swept_bit(kind) != 0)
+                || (kind < KINDS && RELICTS >> kind & 1 != 0)
+            {
                 continue;
             }
             let both = [
@@ -3079,12 +3147,46 @@ fn born(
     })
 }
 
+/// **A creature that has gone over an edge** becomes a thrown one in its Air
+/// phase ([`THROWN`]): from `from` (where its body went over, at the height it
+/// was standing at), carrying the flat step it was taking (`velocity`, metres
+/// a frame, at the most `run` metres a second) and no upward speed, and with no strength, so it lies as briefly
+/// as a fall allows. The fall costs time, not health.
+fn fall_from(l: &mut Live, from: V3, velocity: V3, run: Fx) {
+    // Metres a second, the direction kept, at the most its run: a rush is a
+    // lunge of several times that, and carrying it over an edge would throw
+    // the body tens of metres (and more than `pack_speed` holds).
+    let hz = Fx::from_int(crate::TICK_HZ as i32);
+    let (mut vx, mut vz) = (velocity.x.mul(hz), velocity.z.mul(hz));
+    let most = run.max(Fx::ONE).min(unpack_speed(i16::MAX));
+    let speed = V3::new(vx, Fx::ZERO, vz).flat_len();
+    if speed > most {
+        (vx, vz) = (vx.mul(most).div(speed), vz.mul(most).div(speed));
+    }
+    let bearing = if velocity.flat_len() > Fx::ZERO {
+        crate::math::atan2_turns(vz, vx)
+    } else {
+        l.facing()
+    };
+    (l.x, l.y, l.z) = (from.x.raw(), from.y.raw(), from.z.raw());
+    l.act = THROWN;
+    l.index = TOSS_AIR;
+    l.act_a = 0;
+    l.act_b = bearing.raw().clamp(i16::MIN as i32, i16::MAX as i32) as i16;
+    l.roll = [pack_speed(vx), pack_speed(vz)];
+    l.wall = 0;
+    l.dist = 0;
+    l.surface &= !0x83;
+    l.stun = 0;
+    l.struck = 0;
+}
+
 /// **One frame of a thrown animal** ([`THROWN`]): carried by its velocity under
 /// gravity over the floor the place has under it, stopped sideways by anything
 /// solid; down, it lies for the fighter's prone window, and stands in the
 /// fighter's time. Back on its feet it is a creature again, and cannot be
 /// flinched for the flinch's own grace.
-fn tumble(l: &mut Live, place: &dyn Place) {
+fn tumble(l: &mut Live, place: &dyn Place) -> bool {
     l.age = l.age.wrapping_add(1);
     l.stun = 0;
     let strength = l.index >> 2;
@@ -3119,6 +3221,20 @@ fn tumble(l: &mut Live, place: &dyn Place) {
             l.act_a += 1;
             let floor = place.floor(at);
             let falling = unpack_speed(l.wall as i16) <= Fx::ZERO;
+            // **Into deep water**: a land body that reaches a surface it cannot
+            // stand in is swept out of the fight.
+            if falling
+                && let Some((surface, bed)) = place.water_column(at)
+                && at.y <= surface
+                && surface.sub(bed) > Fx::ZERO
+                && with_kind(l.kind as usize, |k| {
+                    !k.actor.caps.swims
+                        && k.actor.genome.form.medium == super::Medium::Land
+                        && surface.sub(bed) >= crate::water::draught(k.actor.height())
+                })
+            {
+                return true;
+            }
             if at.y <= floor && falling || l.act_a >= AIR_MOST {
                 at.y = floor;
                 let (lying, _) = crate::state::impact::thrown_lying(strength);
@@ -3150,6 +3266,7 @@ fn tumble(l: &mut Live, place: &dyn Place) {
             }
         }
     }
+    false
 }
 
 /// Metres between two points, as the crow flies: the Lip over a creature is
