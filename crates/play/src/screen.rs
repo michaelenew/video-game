@@ -45,7 +45,8 @@ SEE     obs (o) | eye [WxH]
 TIME    step <n|2s> [wake]        wait, no buttons (n is sixtieths of a second)
         raw <keys> <n|2s> [wake]  hold keys, e.g. raw w+lmb 30 ; raw w+dodge 6
         `wake` stops it when something happens. When something new shows, the reply
-        comes back once a person could have taken it in, which can be a little after you asked.
+        comes back once a person could have taken it in, which can be a little after you asked:
+        a direction key you were holding stays down until then, and nothing else does.
 LOOK    look <yaw> [pitch] (deg; yaw 0=+x, 90=+z, clockwise from above; pitch<0 = down)
         look +20 (turn right 20) | look -20 | look at <id|near|landmark> | look at <x> <z> | look round
         a hand turns over time, so a look arrives over the next moments (an attack in `raw` waits for it)
@@ -85,6 +86,22 @@ pub struct Early {
     pub of: &'static str,
 }
 
+/// **One thing to answer**: a blow coming, by whatever sign of it was first on the
+/// screen, or an opening. Each is answered once by a button and once by the feet.
+#[derive(Clone, Copy, Debug)]
+struct Threat {
+    at: u32,
+    of: &'static str,
+    /// A blow coming (dodged, jumped or stepped out of), or an opening (struck).
+    coming: bool,
+    /// When its lane was first seen, if it has one.
+    lane: Option<u32>,
+    /// The command line it was first seen in.
+    line: u32,
+    pressed: bool,
+    stepped: bool,
+}
+
 /// What the mode remembers.
 pub(crate) struct Screen {
     /// The pose last told of each live slot, and when the move it is in shows.
@@ -99,6 +116,14 @@ pub(crate) struct Screen {
     winding: Vec<Ent>,
     /// Frames on which something new was first seen, and what: the last few.
     fresh: Vec<(u32, &'static str)>,
+    /// What there is to answer, oldest first: the last few.
+    threats: Vec<Threat>,
+    /// This slot's move has had its warning counted.
+    warned: [bool; sim::breed::world::LIVE],
+    /// Command lines run.
+    line: u32,
+    /// The direction keys the command running holds down.
+    pub(crate) ways: u16,
     /// The last sign of a fight, and with whom.
     fight: Option<(u32, Option<Ent>)>,
     /// The buttons the world was last sent.
@@ -108,6 +133,8 @@ pub(crate) struct Screen {
     /// Presses of a dodge, an attack or a jump, and those that were early.
     presses: u32,
     pub(crate) early: Vec<Early>,
+    /// Presses begun in the very command line their threat first showed in.
+    chained: u32,
     /// The HUD's numbers: what a run of blows adds up to.
     hits: Box<view::hits::Hits>,
 }
@@ -122,11 +149,16 @@ impl Screen {
             lane: [None; sim::breed::world::LIVE],
             winding: Vec::new(),
             fresh: Vec::new(),
+            threats: Vec::new(),
+            warned: [false; sim::breed::world::LIVE],
+            line: 0,
+            ways: 0,
             fight: None,
             bits: 0,
             walked: false,
             presses: 0,
             early: Vec::new(),
+            chained: 0,
             hits: Box::default(),
         }
     }
@@ -135,6 +167,34 @@ impl Screen {
         self.fresh.push((frame, what));
         if self.fresh.len() > 32 {
             self.fresh.drain(..16);
+        }
+    }
+
+    /// The first sign of a blow coming, or an opening, to be answered.
+    fn threat(&mut self, at: u32, of: &'static str, coming: bool) {
+        self.threats.push(Threat {
+            at,
+            of,
+            coming,
+            lane: (of == "mark").then_some(at),
+            line: self.line,
+            pressed: false,
+            stepped: false,
+        });
+        if self.threats.len() > 32 {
+            self.threats.drain(..16);
+        }
+    }
+
+    /// A sign of this slot's blow: a threat the first time, and its lane whenever
+    /// that is first seen.
+    fn sign(&mut self, slot: usize, at: u32, of: &'static str) {
+        if !std::mem::replace(&mut self.warned[slot], true) {
+            self.threat(at, of, true);
+        } else if of == "mark"
+            && let Some(t) = self.threats.iter_mut().rev().find(|t| t.coming)
+        {
+            t.lane.get_or_insert(at);
         }
     }
 }
@@ -209,31 +269,98 @@ fn sound(name: &str) -> String {
     }
 }
 
+/// The words the Brackenmaw's wounds are shown in (`brackenmaw::wounds`).
+const WOUNDS: [&str; 3] = [
+    "bleeding, favouring a foreleg",
+    "badly hurt, sagging",
+    "nearly done, dragging itself",
+];
+
+/// What the default mode says of a body that a screen shows as it is said: whole,
+/// or the start of it.
+const SHOWN: [&str; 26] = [
+    "prowl",
+    "running",
+    "walking",
+    "standing",
+    "scattering",
+    "parting round you",
+    "under the ground",
+    "crowded over a dead body",
+    "head-down",
+    "head-up",
+    "head-low-over-the-fallen",
+    "frozen flat",
+    "stalking low",
+    "rushing",
+    "dragging its kill",
+    "feeding",
+    "head up, facing you",
+    "limping away, bleeding",
+    "lying still, flank heaving",
+    "left button lit",
+    "middle button lit",
+    "right button lit",
+    "straw",
+    "crossed",
+    "(last seen)",
+    "far (",
+];
+/// The starts of `Session::stalk_text`'s sentences.
+const STALKS: [&str; 4] = [
+    "head down on the ground",
+    "creeping",
+    "standing still",
+    "walking at",
+];
+
+/// **A body's state in the mode's words, or nothing.** A word this does not know is
+/// the simulation's, and is dropped: never passed through.
+fn state_words(doing: &str) -> Option<String> {
+    let base = doing.split(" -- ").next().unwrap_or(doing);
+    let wound = WOUNDS.into_iter().find(|w| base.contains(w));
+    let marks = base.rsplit(", ").next().filter(|p| {
+        p.strip_suffix(" marks")
+            .is_some_and(|n| n.parse::<u8>().is_ok())
+    });
+    let mut body = base;
+    if let Some(marks) = marks {
+        body = body.trim_end_matches(marks).trim_end_matches(", ");
+    }
+    if let Some(wound) = wound {
+        body = body.trim_end_matches(wound).trim_end_matches(", ");
+    }
+    let body = match body.split_whitespace().next().unwrap_or("") {
+        "WINDUP" => "winding up",
+        "STRIKING" => "striking",
+        "recovering" => "still, after a blow",
+        "flinch" => "flinching",
+        "STUMBLED" => "stumbling",
+        "TOPPLED" => "down on its side",
+        "climb" => "climbing",
+        _ if SHOWN.contains(&body)
+            || body.starts_with("far (")
+            || STALKS.iter().any(|s| body.starts_with(s)) =>
+        {
+            body
+        }
+        _ => "",
+    };
+    let said: Vec<&str> = [Some(body).filter(|b| !b.is_empty()), wound, marks]
+        .into_iter()
+        .flatten()
+        .collect();
+    (!said.is_empty()).then(|| said.join(", "))
+}
+
 /// What the other creatures do, without the names and the counts the default
 /// mode gives.
 fn plain(doing: &str) -> String {
-    let (base, floor) = doing
-        .split_once(" -- ")
-        .map_or((doing, None), |(a, b)| (a, Some(b)));
-    let (body, rest) = base
-        .split_once(", ")
-        .map_or((base, None), |(a, b)| (a, Some(b)));
-    let mut out = match body.split_whitespace().next().unwrap_or("") {
-        "WINDUP" => "winding up".to_string(),
-        "STRIKING" => "striking".to_string(),
-        "recovering" => "still, after a blow".to_string(),
-        "flinch" => "flinching".to_string(),
-        "STUMBLED" => "stumbling".to_string(),
-        "TOPPLED" => "down on its side".to_string(),
-        // A state's own fields are the game's, not the screen's.
-        _ => body.split('{').next().unwrap_or(body).trim().to_string(),
-    };
-    if let Some(rest) = rest.filter(|_| !body.contains('{')) {
-        out.push_str(", ");
-        out.push_str(rest);
-    }
-    if let Some(floor) = floor {
-        out.push_str("; ");
+    let mut out = state_words(doing).unwrap_or_default();
+    if let Some((_, floor)) = doing.split_once(" -- ") {
+        if !out.is_empty() {
+            out.push_str("; ");
+        }
         out.push_str(match floor.split_whitespace().nth(1) {
             Some("floor") => "the floor shivers in a ring",
             Some("line") => "a line churns along the floor from it",
@@ -247,15 +374,42 @@ fn plain(doing: &str) -> String {
     out
 }
 
+/// What a fighter's own body is seen doing.
+fn action_word(a: sim::state::Action) -> &'static str {
+    use sim::state::Action;
+    match a {
+        Action::Free => "free",
+        Action::Startup { .. } => "drawing back a blow",
+        Action::Active { .. } => "striking",
+        Action::Recovery { .. } => "following through",
+        Action::Guard { .. } => "guarding",
+        Action::BlockStun { .. } => "rocked behind your guard",
+        Action::HitStun { .. } => "reeling",
+        Action::Stagger { .. } => "staggering",
+        Action::Dodge { .. } => "rolling",
+        Action::Held { .. } => "held fast",
+        Action::Channel { .. } => "holding a blow back",
+    }
+}
+
 fn key_name(bit: u16) -> &'static str {
     match bit {
         Input::SHIFT => "dodge",
         Input::SPACE => "jump",
         Input::LEFT => "lmb",
         Input::RIGHT => "rmb",
-        _ => "mmb",
+        Input::MIDDLE => "mmb",
+        Input::W => "w",
+        Input::A => "a",
+        Input::S => "s",
+        _ => "d",
     }
 }
+
+/// The direction keys: what a reply held back keeps down.
+const WAYS: [u16; 4] = [Input::W, Input::A, Input::S, Input::D];
+const ALL_WAYS: u16 = Input::W | Input::A | Input::S | Input::D;
+const EVADES: u16 = Input::SHIFT | Input::SPACE;
 
 const PRESSES: [u16; 5] = [
     Input::SHIFT,
@@ -329,6 +483,13 @@ impl Session {
                 return Some(err("screen_only", "not in this mode", "`help`"));
             }
             "fight" | "flee" | "get" => true,
+            "do" | "d" if args.is_empty() => {
+                return Some(err(
+                    "usage",
+                    "do what?",
+                    "do goto <x> <z> [60s] | do approach <id> [8s]",
+                ));
+            }
             "do" | "d" => !matches!(
                 args.first(),
                 None | Some(&("goto" | "approach" | "wait" | "next" | "prev"))
@@ -347,10 +508,15 @@ impl Session {
     pub(crate) fn screen_walked(&mut self, by_bot: bool) {
         if let Some(s) = self.screen.as_mut() {
             s.walked = by_bot;
+            s.ways = 0;
         }
     }
 
-    /// Note the presses this frame's input begins, before the world has it.
+    /// **Note what this frame's presses answer**, before the world has them. A
+    /// dodge or a jump answers the last blow coming that no button has answered;
+    /// an attack the last opening; a direction key the last lane no step has.
+    /// Early: begun sooner than [`REACTION`] after that first showed. Chained:
+    /// begun in the command line it first showed in, so it was never read.
     pub(crate) fn screen_press(&mut self, bits: u16) {
         let now = self.w.frame;
         let Some(s) = self.screen.as_mut() else {
@@ -361,24 +527,67 @@ impl Session {
         if s.walked {
             return;
         }
-        let starts: Vec<u32> = s.fresh.iter().map(|f| f.0).collect();
+        let mut answered: Vec<(u16, u32, &'static str, u32)> = Vec::new();
         for bit in PRESSES.into_iter().filter(|b| begun & b != 0) {
             s.presses += 1;
-            let Some(start) = hunt::hand::too_soon(now, &starts) else {
-                continue;
-            };
-            let of = s.fresh.iter().find(|f| f.0 == start).map_or("", |f| f.1);
-            let e = Early {
-                frame: now,
-                key: key_name(bit),
-                after: now - start,
-                of,
-            };
-            s.early.push(e);
-            self.side.push(format!(
-                "REACTION early press frame={} key={} after={} of={} limit={REACTION}",
-                e.frame, e.key, e.after, e.of
-            ));
+            let coming = bit & EVADES != 0;
+            let t = s
+                .threats
+                .iter_mut()
+                .rev()
+                .find(|t| t.coming == coming && !t.pressed);
+            if let Some(t) = t {
+                t.pressed = true;
+                answered.push((bit, t.at, t.of, t.line));
+            }
+        }
+        // With a dodge the keys are its direction, not a step.
+        if begun & EVADES == 0
+            && let Some(bit) = WAYS.into_iter().find(|b| begun & b != 0)
+            && let Some(t) = s.threats.iter_mut().rev().find(|t| t.coming)
+            && let Some(lane) = t.lane
+            && !t.stepped
+        {
+            t.stepped = true;
+            if hunt::hand::too_soon(now, &[lane]).is_some() || t.line == s.line {
+                s.presses += 1;
+                answered.push((bit, lane, "mark", t.line));
+            }
+        }
+        for (bit, at, of, line) in answered {
+            let (key, after) = (key_name(bit), now - at);
+            if line == s.line {
+                s.chained += 1;
+                self.side.push(format!(
+                    "REACTION chained answer frame={now} key={key} after={after} of={of}"
+                ));
+            }
+            if hunt::hand::too_soon(now, &[at]).is_some() {
+                s.early.push(Early {
+                    frame: now,
+                    key,
+                    after,
+                    of,
+                });
+                self.side.push(format!(
+                    "REACTION early press frame={now} key={key} after={after} of={of} limit={REACTION}"
+                ));
+            }
+        }
+    }
+
+    /// A command line begins.
+    pub(crate) fn screen_line(&mut self) {
+        if let Some(s) = self.screen.as_mut() {
+            s.line += 1;
+            s.ways = 0;
+        }
+    }
+
+    /// The direction keys `bits` holds, for the reply that follows.
+    pub(crate) fn screen_ways(&mut self, bits: u16) {
+        if let Some(s) = self.screen.as_mut() {
+            s.ways = bits & ALL_WAYS;
         }
     }
 
@@ -391,7 +600,8 @@ impl Session {
     }
 
     /// **Hold the reply back** until what has just shown could have been taken
-    /// in: time runs with no buttons down. What happened in it, and whether any did.
+    /// in. **It is the reply that waits, not the body**: the direction keys the last
+    /// command held stay down. What happened in it, and whether any time did.
     pub(crate) fn screen_hold(&mut self) -> (Vec<Ev>, bool) {
         let from = self.stepped;
         let out = self.held_back();
@@ -407,7 +617,8 @@ impl Session {
             if self.w.frame >= self.taken_in() {
                 break;
             }
-            let evs = self.frame(Input::looking_at(0, self.want.0, self.want.1));
+            let ways = self.screen.as_ref().map_or(0, |s| s.ways);
+            let evs = self.frame(Input::looking_at(ways, self.want.0, self.want.1));
             let end = evs.iter().any(|e| matches!(e.kind, Kind::Dead | Kind::Won));
             out.extend(evs);
             if end || self.over.is_some() {
@@ -483,6 +694,7 @@ impl Session {
         for (i, l) in w.bred.live.iter().enumerate() {
             if l.kind as usize != sim::breed::homes::FIRST_HUNT || !l.alive() {
                 (s.told[i], s.seen[i], s.lane[i]) = (Pose::Level, None, None);
+                s.warned[i] = false;
                 continue;
             }
             let was = &before.bred.live[i];
@@ -496,6 +708,7 @@ impl Session {
             } else if !same || s.seen[i].is_none() {
                 s.seen[i] = Seen::of(l);
             }
+            s.warned[i] &= l.act == 3 && same;
             let (_, top) = sim::breed::world::size_of(l.kind as usize);
             let middle = sim::breed::world::stands(l).add(V3::new(
                 Fx::ZERO,
@@ -509,6 +722,7 @@ impl Session {
                 None => s.lane[i] = None,
                 Some((live, on, shown)) if shown && told != Some(live) => {
                     s.lane[i] = Some(live);
+                    s.sign(i, w.frame, "mark");
                     let text = if live && told.is_some() {
                         "the lane on the floor turns red".to_string()
                     } else {
@@ -535,6 +749,11 @@ impl Session {
                 continue;
             }
             let from = std::mem::replace(&mut s.told[i], pose);
+            match pose.to_answer() {
+                Some("sagging") => s.threat(w.frame, "sagging", false),
+                Some(of) => s.sign(i, w.frame, of),
+                None => {}
+            }
             if let Some(text) = pose.sentence(from) {
                 say(s, pose.to_answer(), text.to_string());
             }
@@ -605,6 +824,7 @@ impl Session {
         for e in &now {
             if !s.winding.contains(e) {
                 s.show(w.frame, "windup");
+                s.threat(w.frame, "windup", true);
             }
         }
         s.winding = now;
@@ -734,7 +954,27 @@ impl Session {
             }
             return out;
         }
+        if let Ent::Fighter(i) = v.ent {
+            let p = &self.w.players[i];
+            let word = action_word(p.action).to_string();
+            return match p.marks {
+                0 => word,
+                n => format!("{word}, {n} marks"),
+            };
+        }
         plain(&v.doing)
+    }
+
+    /// What a walk's passage says a body was doing: the same words, without the
+    /// floor, and nothing for one that only stood about.
+    pub(crate) fn screen_passed(&self, v: &View) -> Option<String> {
+        let all = self.screen_doing(v);
+        let first = all.split('\n').next().unwrap_or("").split("; ").next()?;
+        let body = match first.rsplit_once(", ") {
+            Some((body, last)) if last.ends_with(" marks") => body,
+            _ => first,
+        };
+        (!matches!(body, "" | "prowl" | "free")).then(|| body.to_string())
     }
 
     /// `its bar about half, `: for a body whose whole health is known.
@@ -769,20 +1009,7 @@ impl Session {
 
     /// What you are doing, as your own body shows it.
     pub(crate) fn screen_action(&self) -> &'static str {
-        use sim::state::Action;
-        match self.w.players[0].action {
-            Action::Free => "free",
-            Action::Startup { .. } => "drawing back a blow",
-            Action::Active { .. } => "striking",
-            Action::Recovery { .. } => "following through",
-            Action::Guard { .. } => "guarding",
-            Action::BlockStun { .. } => "rocked behind your guard",
-            Action::HitStun { .. } => "reeling",
-            Action::Stagger { .. } => "staggering",
-            Action::Dodge { .. } => "rolling",
-            Action::Held { .. } => "held fast",
-            Action::Channel { .. } => "holding a blow back",
-        }
+        action_word(self.w.players[0].action)
     }
 
     /// A sound in the world, in the mode's words: what, how near, from where.
@@ -853,11 +1080,12 @@ impl Session {
     /// `score` in this mode: the judge's page is for the log, and this for the
     /// tester.
     pub(crate) fn screen_score(&mut self, page: String) -> String {
-        let (early, presses) = self
+        let (early, presses, chained) = self
             .screen
             .as_ref()
-            .map_or((0, 0), |s| (s.early.len(), s.presses));
-        let line = format!("REACTION early presses: {early} of {presses}");
+            .map_or((0, 0, 0), |s| (s.early.len(), s.presses, s.chained));
+        let line =
+            format!("REACTION early presses: {early} of {presses}; chained answers: {chained}");
         self.side.extend(page.lines().map(|l| format!("SCORE {l}")));
         self.side.push(line.clone());
         format!("score: kept with your run.\n{line}")
@@ -921,4 +1149,45 @@ pub(crate) fn meters(p: &sim::state::Player) -> String {
         })
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{plain, state_words};
+
+    #[test]
+    fn a_state_is_said_in_the_modes_words_or_not_at_all() {
+        for (raw, said) in [
+            ("WINDUP raptorial strike, held 26/26f", "winding up"),
+            (
+                "recovering raptorial strike, held 10f (open)",
+                "still, after a blow",
+            ),
+            ("TOPPLED (open!)", "down on its side"),
+            ("flinch (open), 2 marks", "flinching, 2 marks"),
+            (
+                "WINDUP bite 3/20f, badly hurt, sagging",
+                "winding up, badly hurt, sagging",
+            ),
+            ("climb { left: 8, total: 29, rise: -150 }", "climbing"),
+            ("head up, facing you", "head up, facing you"),
+        ] {
+            assert_eq!(state_words(raw).as_deref(), Some(said), "{raw}");
+        }
+        for raw in [
+            "dead",
+            "a state { left: 3 }",
+            "HITSTUN 5f",
+            "stance broken (open)",
+            "",
+        ] {
+            assert_eq!(state_words(raw), None, "{raw}");
+        }
+        assert_eq!(
+            plain(
+                "WINDUP stamp 9/40f -- the floor shivers in a ring 4 m across, its middle 1 m from you, you are on it"
+            ),
+            "winding up; the floor shivers in a ring, you are on it"
+        );
+    }
 }

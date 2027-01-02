@@ -447,12 +447,12 @@ impl Walk {
                         down.retain(|e| *e != v.ent);
                         *raised += 1;
                     }
-                    let word = doing_word(&v.doing).map(|d| match d.split_once(' ') {
-                        // `--sight screen` names no move.
-                        Some(("winding", _)) if s.screen_on() => "winding up".to_string(),
-                        Some(("striking", _)) if s.screen_on() => "striking".to_string(),
-                        _ => d,
-                    });
+                    // `--sight screen` has its own words, and drops what it has none for.
+                    let word = if s.screen_on() {
+                        s.screen_passed(v)
+                    } else {
+                        doing_word(&v.doing)
+                    };
                     if let Some(d) = word
                         && !doings.contains(&d)
                         && doings.len() < 3

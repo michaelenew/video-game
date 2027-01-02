@@ -762,14 +762,20 @@ impl Session {
             })
             .collect();
         out.push_str(&fights.join(" "));
-        out.push_str("\nspecies (id name, * = has a hunter plan for `do auto`): ");
+        // No scripted hunter plays in `--sight screen`.
+        let screen = self.screen_on();
+        out.push_str(if screen {
+            "\nspecies (id name): "
+        } else {
+            "\nspecies (id name, * = has a hunter plan for `do auto`): "
+        });
         let species: Vec<String> = sim::species::all()
             .map(|s| {
                 format!(
                     "{} {}{}",
                     s.id.0,
                     s.slug(),
-                    if hunt::plans::card(s.id).is_some() {
+                    if !screen && hunt::plans::card(s.id).is_some() {
                         "*"
                     } else {
                         ""
@@ -1682,6 +1688,7 @@ impl Session {
         let mut all = Vec::new();
         let mut ran = 0;
         self.ran = 0;
+        self.screen_ways(bits);
         // **Turn, then click**: a hand still on its way to where it was told
         // to look finishes the turn before an attack is pressed (a few
         // frames, counted in what ran). Pressed at once, `look at m0; raw
@@ -1889,6 +1896,7 @@ impl Session {
     pub fn run(&mut self, line: &str) -> String {
         self.chain = Chain::default();
         let stepped0 = self.stepped;
+        self.screen_line();
         let practising = self.w.standing_course().is_some() && self.in_yard();
         let mut out = Vec::new();
         for part in line.split(';') {
@@ -2418,7 +2426,11 @@ impl Session {
                     return err(
                         "no_event",
                         format!("no event `{name}`"),
-                        "hit cost windup new seen dealt kill fell dead task (done/cap/won always wake)",
+                        if self.screen_on() {
+                            "hit seen heard new kill fell dead dealt cost loot task"
+                        } else {
+                            "hit cost windup new seen dealt kill fell dead task (done/cap/won always wake)"
+                        },
                     );
                 }
             }

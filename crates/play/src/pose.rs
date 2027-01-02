@@ -100,7 +100,7 @@ fn loosed(k: MoveKind) -> Option<Words> {
             "it springs up and its head and tail whip round to the other side",
             "up on its feet, head thrown to one side",
         ),
-        MoveKind::SpikeSpray => ("its tail comes down and quills fly out from it", "tail low"),
+        MoveKind::SpikeSpray => ("quills fly out from it", "tail swinging down"),
         _ => return None,
     })
 }
@@ -210,7 +210,8 @@ fn shows(k: MoveKind, struck: bool, now: &Joints, rest: &Joints, cocked: &Joints
         (MoveKind::Shake, false) => shoulders < -0.2 && haunch < -0.2,
         (MoveKind::Shake, true) => up(now.shoulders, cocked.shoulders) > 0.4,
         (MoveKind::SpikeSpray, false) => tail > 1.0,
-        (MoveKind::SpikeSpray, true) => tail < 0.5,
+        // Drawn from the first live frame (`view::spoor`, `Sign::Flight`).
+        (MoveKind::SpikeSpray, true) => true,
         _ => false,
     }
 }
