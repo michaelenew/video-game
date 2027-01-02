@@ -205,7 +205,15 @@ pub(super) fn signals(w: &World, me: usize) -> [Option<Transform>; 2] {
         // them: the new class after the notch, never a Recruit.
         && sim::targets::has_lesson(w, me)
         && !sim::targets::near_teacher(w, me))
-    .then(|| marker(teacher(w), 2.65));
+    .then(|| {
+        // After the notch it is the one thing to do: drawn big enough to
+        // pick out of the wall it stands against from the hunters' ring.
+        let mut mark = marker(teacher(w), 2.65);
+        if phase == Hunt::HarrowNotched {
+            mark.scale *= 3.;
+        }
+        mark
+    });
     let hunt = match phase {
         Hunt::HarrowLaid => {
             let player = w.players[me].pos;

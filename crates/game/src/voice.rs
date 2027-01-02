@@ -296,7 +296,10 @@ pub fn update(
         .iter()
         .any(|(text, _, _, prompt, _)| !prompt && !text.0.is_empty());
     let leave = says.is_none() && camp.is_some_and(|c| c.prompt(&sim.cur).is_some());
-    let Held { speaking, said: lines } = held(says.is_some(), due && worded, leave);
+    let Held {
+        speaking,
+        said: lines,
+    } = held(says.is_some(), due && worded, leave);
     let level = step(voice.level, speaking, time.delta_secs());
     voice.level = level;
     let quiet = !speaking && !due && level <= 0.0;
