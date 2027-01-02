@@ -459,6 +459,11 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
                 // And the whole body crouches, so that the silhouette reads
                 // at nineteen metres where a head going down does not.
                 c.lift = h.mul(fx(-1, 7));
+                // Seen head-on, which is how the charge is met: the chest swells
+                // wider behind the frill and the head is thrust out low from
+                // it, so the animal grows and its horns come at the eye.
+                c.swell = fx(1, 5);
+                c.neck_reach = fx(1, 4);
             }
             for side in 0..2 {
                 swing_foot(&mut c, STATIONS - 1, side, fx(-1, 5), Fx::ZERO);

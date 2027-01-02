@@ -356,9 +356,51 @@ fn charge_cue(a: &Actor, place: &dyn Place) -> Option<Cue> {
     })
 }
 
+/// **The first hunt's other heavy moves, told on the floor as the charge is**:
+/// a disc where each will land, violet through the windup and red while it is
+/// out. The slam lands ahead of it, the stamp at the forefoot, and the tail
+/// and the back kick behind it. One language for every heavy move of the
+/// animal; the bite is a reach of the jaw and is not marked.
+fn blow_cue(a: &Actor) -> Option<Cue> {
+    if !super::homes::is_first_quarry(&a.genome) || !matches!(a.surface, Surface::Floor) {
+        return None;
+    }
+    let (spec, frame, _) = a.striking()?;
+    if frame >= spec.startup + spec.active {
+        return None;
+    }
+    let p = proportions(&a.genome);
+    // Where along its body, in its own lengths from the middle, and how wide.
+    let (along, wide) = match spec.kind {
+        MoveKind::RearSlam | MoveKind::Stomp => (p.front, spec.reach),
+        MoveKind::TailSweep | MoveKind::BackKick => (p.front.neg(), spec.reach),
+        _ => return None,
+    };
+    let centre = a.to_world(V3::new(along, Fx::ZERO, Fx::ZERO));
+    let live = frame >= spec.startup;
+    let progress = if live {
+        Fx::ONE
+    } else {
+        Fx::ratio(frame, spec.startup.max(1))
+    };
+    Some(Cue {
+        attack: Attack::Stamp,
+        frame,
+        progress,
+        live,
+        field: Some((centre, wide)),
+        core: None,
+        line: None,
+        slab: None,
+    })
+}
+
 /// **The cue of a stone move being played**, or none when it is not one.
 pub fn cue(a: &Actor, place: &dyn Place) -> Option<Cue> {
     if let Some(c) = charge_cue(a, place) {
+        return Some(c);
+    }
+    if let Some(c) = blow_cue(a) {
         return Some(c);
     }
     let (spec, frame, m) = playing(a)?;
