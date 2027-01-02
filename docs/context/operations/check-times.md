@@ -123,6 +123,14 @@ shorter; halving each saves 136 s.
 5. The ten-slowest list the gate prints carries no dates; the seat compares it with this table each day the line moves
    (rule 6, [code-health.md](../code-health.md#operational-efficiency)).
 
+## Results under load are not results (2027-01-02)
+
+The page test passes on an idle machine. On the coordinator's, with `test-all.py -p play -p tell` using all four cores
+beside it, two steps failed: the front menu finished every way in and then hit its own 18 minute limit; two tabs never
+met. So `web-smoke.sh` reads the load before its build, doubles its patience limits (`WEB_PATIENCE=2`) when it is high and
+says `MACHINE BUSY` at the start and in its last lines; the front menu's limit is now let go of when the step ends. **A
+failure printed with MACHINE BUSY is not a result: run it again when the machine is idle.** Do not run a cargo test beside it.
+
 ## Not done because it was measured not to help
 
 A shared browser profile, a smaller window: see above.

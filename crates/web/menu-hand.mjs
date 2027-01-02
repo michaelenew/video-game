@@ -18,11 +18,15 @@ export const launch = async (minutes) => {
   const errors = [];
   let browser;
   const stop = (code) => stopWith(browser, code);
-  setTimeout(async () => {
-    console.error(`gave up after ${minutes} minutes, while: ${at.step}`);
+  // A limit about the machine's speed is stretched on a busy one (WEB_PATIENCE, set by scripts/web-smoke.sh), and
+  // let go of when the run has ended: it fired after the front menu's work was done (2027-01-02).
+  const patience = Number(process.env.WEB_PATIENCE || 1);
+  const limit = setTimeout(async () => {
+    console.error(`gave up after ${minutes * patience} minutes, while: ${at.step}`);
     for (const e of errors.slice(0, 10)) console.error(`  ${e}`);
     await stop(1);
-  }, minutes * 60_000).unref();
+  }, minutes * patience * 60_000);
+  limit.unref();
   browser = await chromium.launch({
     args: [
       '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
@@ -30,6 +34,7 @@ export const launch = async (minutes) => {
     ],
   });
   const finish = async (well) => {
+    clearTimeout(limit);
     if (errors.length) {
       console.error(`${errors.length} problem(s):`);
       for (const e of errors.slice(0, 10)) console.error(`  ${e}`);
