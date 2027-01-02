@@ -13,14 +13,16 @@
 //!    its strike, and whether it landed;
 //! 3. **the recovery as an opening**: the frames it cannot act (`MoveSpec::recovery`,
 //!    counted as observed) and whether the fighter's blow landed inside them;
-//! 4. **the outcome**: taken in full, turned by armour (how much), dodged, guarded
-//!    or out of reach, with the fighter's hp before and after.
+//! 4. **the outcome**: taken in full, what armour took of it, dodged, guarded
+//!    or out of reach, with the fighter's hp before and after;
+//! 5. **the fall**, when the blow threw the fighter: thrown, floored, and how and
+//!    when they got up ([`crate::fall`]).
 //!
 //! Every fact is read from the snapshots a frame apart; the few that are not are
-//! named in [`INFERRED`]. The sim exposes no knockdown state apart from the first
-//! hunt's defeat (the fighter stood up at the gate), so a hit-stun or stagger is
-//! told as that, never as a knockdown. `tell` may use floats; the sim it reads
-//! does not.
+//! named in [`INFERRED`]. A blow that stuns without throwing is told as its
+//! hit-stun or stagger; one that leaves no health has no fall in the sim (the
+//! fighter is stood up at the gate in the same frame), so it is told as felled.
+//! `tell` may use floats; the sim it reads does not.
 
 use std::collections::BTreeMap;
 use std::fmt::Write;
@@ -33,6 +35,8 @@ use sim::replay::Tape;
 use sim::state::Action;
 use sim::{Fx, Input, V3, World, aim};
 
+use crate::fall::{self, Fall, Falls};
+
 /// A creature further than this (metres, along the floor) on the first frame of
 /// its windup is not in the fight.
 const IN_FIGHT: f32 = 40.0;
@@ -41,13 +45,18 @@ const IN_FIGHT: f32 = 40.0;
 const LATE: i32 = 6;
 
 /// What the report reads by inference, not off a field; printed under the summary.
-pub const INFERRED: [&str; 5] = [
+pub const INFERRED: [&str; 7] = [
     "reach vs gap: MoveSpec::reach is printed beside the flat gap to the creature's middle (world::stands); reach is measured from its body, not its middle, so a gap over the reach still lands (stomp 1.9 m reach landed at 3.2 m). The sim's own hit volume (blow_out) is not intersected, so 'why it missed' is told only by dodge, guard or its floor mark",
-    "landed: the fighter lost hp, or armour turned some, between the warning and LATE frames after the strike; the Live::struck bit is not read",
+    "landed: the fighter lost hp, or armour took some, between the warning and LATE frames after the strike; the Live::struck bit is read only to say whose blow threw you",
     "on your screen: the look is the recorded input's aim and pitch, not the folded-in creature turning; the point asked is the creature's middle",
     "floor mark colour (amber, red, purple) is not in the sim: only which mark (ring, line, mark) and whether the fighter stands on it",
     "opening: the move's recovery frames from its spec; for the first quarry this is world::spent_cue's window, for any other kind it is the same arithmetic, not a brain flag",
+    "the fall: whose blow threw you is the creature whose struck bit was set on that frame, else the one in its strike; how you got up is read from the state it left and the state it entered, not from the key",
+    "early and late: a jump or roll off the floor in the first or the second half of the window; the sim has no such words. A press too soon is a jump, or a roll with a direction, first pressed while neither was allowed",
 ];
+
+/// What a creature's record does not hold, said once a summary.
+const ITS_FALL: &str = "not exposed (its record holds a flinch and no fall)";
 
 fn m(x: Fx) -> f32 {
     x.to_f32_for_render()
@@ -99,7 +108,11 @@ pub struct Exchange {
     pub guarded: bool,
     /// The hit-stun or stagger the fighter was put in, frames.
     pub stun: Option<(&'static str, u16)>,
-    /// The fighter fell (or was stood up at the gate).
+    /// What the blow did to the fighter's feet, if it threw them.
+    pub fall: Option<Fall>,
+    /// The longest flinch a blow of the fighter's put it in, frames.
+    pub flinch: u8,
+    /// The fighter had no health left (and was stood up at the gate).
     pub felled: bool,
     /// Frames of recovery observed before it could act again.
     pub open_seen: i32,
@@ -216,19 +229,25 @@ impl Exchange {
             )
             .unwrap();
         }
+        if self.flinch > 0 {
+            write!(s, ", your blow flinched it for {} f", self.flinch).unwrap();
+        }
         // 4. the outcome.
         let lost = self.lost();
-        let armour = self.armour.as_deref().unwrap_or("armour");
+        let worn = self
+            .armour
+            .as_ref()
+            .map_or(String::new(), |a| format!(" ({a})"));
         let out = if self.felled {
             "blow felled you".to_string()
         } else if self.landed && self.turned > 0 && lost == 0 {
             format!(
-                "blow turned wholly by your {armour}: {} of {} turned",
+                "your armour{worn} took {} of {}, all of it",
                 self.turned, self.turned
             )
         } else if self.landed && self.turned > 0 {
             format!(
-                "blow partly turned by your {armour}: {} of {} turned, {lost} taken",
+                "your armour{worn} took {} of {}, {lost} reached you",
                 self.turned,
                 self.turned + lost
             )
@@ -250,11 +269,15 @@ impl Exchange {
             self.hp_before, self.hp_after
         )
         .unwrap();
-        if let Some((what, left)) = self.stun {
-            write!(s, ", {what} {left} f (no knockdown state is exposed)").unwrap();
+        if let (Some((what, left)), None) = (self.stun, self.fall) {
+            write!(s, ", {what} {left} f (you kept your feet)").unwrap();
         }
         if self.felled {
             s.push_str(", stood up again at the gate");
+        }
+        // 5. the fall.
+        if let Some(fall) = &self.fall {
+            write!(s, "; {}", fall.text()).unwrap();
         }
         s
     }
@@ -269,6 +292,8 @@ struct Fight {
     dealt: i32,
     outside: (u32, i32),
     exchanges: Vec<Exchange>,
+    /// The fall each exchange began, by its place in the reader's list.
+    falls: Vec<Option<usize>>,
     died: Option<u32>,
     /// Which try at it this was (a felled fighter starts over), from 1.
     attempt: u32,
@@ -283,6 +308,8 @@ struct Open {
     index: u8,
     late: i32,
     lane: bool,
+    /// Which of the reader's falls this blow began.
+    fall: Option<usize>,
 }
 
 /// Reads a run frame by frame, as `Tape::play` shows it.
@@ -293,6 +320,16 @@ pub struct Reader {
     /// Fights ended by the fighter being felled: each attempt is its own.
     done: Vec<Fight>,
     attempt: u32,
+    falls: Falls,
+    /// Falls no exchange began: another sort of blow.
+    stray: Vec<usize>,
+}
+
+impl Fight {
+    fn close(&mut self, o: Open) {
+        self.exchanges.push(o.ex);
+        self.falls.push(o.fall);
+    }
 }
 
 fn on_screen(w: &World, input: Input, point: V3) -> bool {
@@ -364,12 +401,21 @@ impl Reader {
     ) {
         let (me_b, me_a) = (&before.players[0], &after.players[0]);
         let lost = (me_b.health - me_a.health).max(0);
+        let felled = me_a.health <= 0 || hunt::bred::stood_up(me_b, me_a);
+        // What the armour took, and only that: a coat lost with the fighter
+        // at the gate took nothing.
         let back = match (me_b.kit.armour(), me_a.kit.armour()) {
             (Some(_), Some(_)) => (me_a.kit.turned() - me_b.kit.turned()).max(0),
-            (Some(_), None) => me_b.kit.left().1.unwrap_or(0),
+            (Some(_), None) if !felled => me_b.kit.left().1.unwrap_or(0),
             _ => 0,
         };
-        let felled = me_a.health <= 0 || hunt::bred::stood_up(me_b, me_a);
+        let thrown = self.falls.observe(before, inputs[0], after, felled);
+        if let Some(i) = thrown {
+            match self.thrower(before, after) {
+                Some(kind) => self.open.get_mut(&kind).unwrap().fall = Some(i),
+                None => self.stray.push(i),
+            }
+        }
         let kinds: Vec<usize> = after.bred.drawn(after.arena).collect();
         for kind in kinds {
             let Some(s) = after.bred.slot_of(kind) else {
@@ -426,6 +472,9 @@ impl Reader {
                 if let (Some(ph), Some(o)) = (phase, self.open.get_mut(&kind)) {
                     o.ex.blows[ph].0 += 1;
                     o.ex.blows[ph].1 += dealt;
+                    if prev.is_some_and(|p| p.stun == 0) {
+                        o.ex.flinch = o.ex.flinch.max(l.stun);
+                    }
                 }
             }
             // An open exchange: what this frame did to the fighter.
@@ -497,7 +546,7 @@ impl Reader {
                     if o.peak < o.ex.startup {
                         o.ex.gap = None;
                     }
-                    self.fights.get_mut(&kind).unwrap().exchanges.push(o.ex);
+                    self.fights.get_mut(&kind).unwrap().close(o);
                 }
             }
             if !l.alive() {
@@ -568,17 +617,18 @@ impl Reader {
                         peak: a,
                         index: l.index,
                         late: 0,
+                        fall: None,
                     },
                 );
             }
         }
-        // A fall ends every fight there was: the next try is a new one.
+        // Being felled ends every fight there was: the next try is a new one.
         if felled {
             for (kind, o) in std::mem::take(&mut self.open) {
-                let mut ex = o.ex;
-                ex.end_frame = after.frame;
+                let mut o = o;
+                o.ex.end_frame = after.frame;
                 if let Some(f) = self.fights.get_mut(&kind) {
-                    f.exchanges.push(ex);
+                    f.close(o);
                 }
             }
             for mut f in std::mem::take(&mut self.fights).into_values() {
@@ -589,29 +639,65 @@ impl Reader {
         }
     }
 
+    /// Whose move threw the fighter this frame: the creature whose blow is newly
+    /// marked as landed on them, else the one in its strike.
+    fn thrower(&self, before: &World, after: &World) -> Option<usize> {
+        let live = |w: &World, kind| w.bred.slot_of(kind).map(|s| w.bred.live[s]);
+        let marked = |kind: &usize| {
+            let was = live(before, *kind).map_or(0, |l| l.struck);
+            live(after, *kind).is_some_and(|l| l.struck & !was & 1 != 0)
+        };
+        let striking = |(kind, o): (&usize, &Open)| {
+            let a = live(after, *kind).filter(|l| l.act == 3 && l.index == o.index)?;
+            let (a, from) = (i32::from(a.act_a), o.ex.startup);
+            (a >= from && a < from + o.ex.active + LATE).then_some(*kind)
+        };
+        self.open
+            .keys()
+            .copied()
+            .find(marked)
+            .or_else(|| self.open.iter().find_map(striking))
+    }
+
     /// Everything the run held, told.
     pub fn finish(mut self, end: &World) -> String {
         for (kind, o) in std::mem::take(&mut self.open) {
-            let mut ex = o.ex;
-            ex.end_frame = end.frame;
-            self.fights.get_mut(&kind).unwrap().exchanges.push(ex);
+            let mut o = o;
+            o.ex.end_frame = end.frame;
+            self.fights.get_mut(&kind).unwrap().close(o);
         }
         let mut all = self.done;
         all.extend(self.fights.into_values());
-        report(all)
+        // A fall outlasts the move that began it, so it is joined on here.
+        for f in &mut all {
+            for (ex, i) in f.exchanges.iter_mut().zip(&f.falls) {
+                ex.fall = i.map(|i| self.falls.all[i]);
+            }
+        }
+        let stray: Vec<Fall> = self.stray.iter().map(|i| self.falls.all[*i]).collect();
+        report(all, &stray)
     }
 }
 
-fn report(mut fights: Vec<Fight>) -> String {
+fn report(mut fights: Vec<Fight>, stray: &[Fall]) -> String {
     let mut out = String::new();
     fights.retain(|f| !f.exchanges.is_empty());
-    if fights.is_empty() {
+    if fights.is_empty() && stray.is_empty() {
         return "No creature made a damaging move within 40 m of the fighter in this run.\n".into();
     }
     let mut all: Vec<&Exchange> = fights.iter().flat_map(|f| f.exchanges.iter()).collect();
     all.sort_by_key(|e| e.warn_frame);
     for e in &all {
         writeln!(out, "{}", e.line()).unwrap();
+    }
+    for f in stray {
+        writeln!(
+            out,
+            "{:6.1}s  a blow outside every exchange above: {}",
+            f.at as f32 / 60.0,
+            f.text()
+        )
+        .unwrap();
     }
     for f in &fights {
         let n = f.exchanges.len();
@@ -626,13 +712,21 @@ fn report(mut fights: Vec<Fight>) -> String {
         let used = openings.iter().filter(|e| e.opening_used()).count();
         write!(
             out,
-            "\nSUMMARY {} (try {}{}): {n} exchange{}, you were hit {hit} time{} ({lost} hp lost, {turned} turned by armour); openings used {used} of {}",
+            "\nSUMMARY {} (try {}{}): {n} exchange{}, you were hit {hit} time{} ({lost} hp lost, armour took {turned}); openings used {used} of {}",
             f.name,
             f.attempt,
-            if f.felled { ", ended by your fall" } else { "" },
+            if f.felled { ", ended when you were felled" } else { "" },
             if n == 1 { "" } else { "s" },
             if hit == 1 { "" } else { "s" },
             openings.len(),
+        )
+        .unwrap();
+        let falls = f.exchanges.iter().filter_map(|e| e.fall.as_ref());
+        write!(out, "; {}", fall::tally(falls)).unwrap();
+        let flinches = f.exchanges.iter().filter(|e| e.flinch > 0).count();
+        write!(
+            out,
+            "; your blows flinched it in {flinches}; whether they threw or floored it: {ITS_FALL}"
         )
         .unwrap();
         write!(
@@ -724,20 +818,20 @@ mod tests {
     }
 
     #[test]
-    fn a_turned_blow_says_how_much_was_turned() {
+    fn a_blow_on_armour_says_how_much_the_armour_took() {
         let mut e = charge();
         e.hp_after = 88;
         e.turned = 12;
         e.armour = Some("mail".into());
         assert!(
             e.line()
-                .contains("partly turned by your mail: 12 of 24 turned, 12 taken")
+                .contains("your armour (mail) took 12 of 24, 12 reached you")
         );
         e.hp_after = 100;
         e.turned = 24;
         assert!(
             e.line()
-                .contains("turned wholly by your mail: 24 of 24 turned")
+                .contains("your armour (mail) took 24 of 24, all of it")
         );
     }
 

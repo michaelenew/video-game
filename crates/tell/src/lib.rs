@@ -5,6 +5,7 @@ pub mod body;
 pub mod checklist;
 pub mod exchange;
 pub mod fair;
+pub mod fall;
 pub mod feel;
 pub mod first_hour;
 pub mod hooks;
