@@ -21,9 +21,9 @@ pub(super) fn teacher(w: &World) -> Vec3 {
     crate::fx3(p)
 }
 
-/// A loaded camp and direct practice should frame the same training
-/// ground as the first visit. A defeated hunter already knows the captain.
-/// Give them the road back to the hunt instead, through the lookout.
+/// The old opening look, for where there is no world to ask: the teacher's
+/// board from the road's turn. A defeated hunter already knows the captain, so
+/// `retry` gives the road back to the hunt, through the lookout.
 pub(crate) fn road_yaw(retry: bool) -> f32 {
     let road = sim::harrow::ARRIVAL;
     let (target, offset) = if retry {
@@ -34,14 +34,54 @@ pub(crate) fn road_yaw(retry: bool) -> f32 {
     ((target.z - road.z) as f32).atan2((target.x - offset - road.x) as f32)
 }
 
-/// A live graduate first sees the training ground, whichever way they
-/// faced the hunter at the summit. Recorded looks remain authoritative.
+/// How far the opening look is turned off the lit way toward the camp, so the
+/// hunters and tents are the first sight beside it (radians).
+pub(crate) const CAMP_BIAS: f32 = 0.60;
+
+/// **The way first** (the owner, 2027-01-02: "the mainline path needs to be
+/// blindingly obvious"): the bearing from the seat to the third light of the
+/// lit way, turned a little toward the camp's hunters. `None` when nothing is lit.
+pub(crate) fn way_yaw(w: &World, me: usize) -> Option<f32> {
+    let lit = w.harrow_hunt_way(me);
+    let at = lit.iter().flatten().take(3).last()?;
+    let d = crate::fx3(*at) - crate::fx3(w.players[me].pos);
+    let way = d.z.atan2(d.x);
+    let c = camp_hunters(w) - crate::fx3(w.players[me].pos);
+    let camp = c.z.atan2(c.x);
+    // Toward the camp by the shorter way round.
+    let off = (camp - way + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+        - std::f32::consts::PI;
+    Some(way + off.clamp(-CAMP_BIAS, CAMP_BIAS))
+}
+
+/// The middle of the camp's five hunters, on the ground.
+fn camp_hunters(w: &World) -> Vec3 {
+    let n = sim::harrow::camp::HUNTERS.len() as i32;
+    let (x, z) = sim::harrow::camp::HUNTERS
+        .iter()
+        .fold((0, 0), |(x, z), h| (x + h.mark.x, z + h.mark.z));
+    let mut p = sim::V3::new(sim::arena::cm(x / n), sim::Fx::ZERO, sim::arena::cm(z / n))
+        .sub(w.map_origin());
+    p.y = w.terrain().ground_under(p);
+    crate::fx3(p)
+}
+
+/// A fresh arrival, a loaded camp and direct practice open looking along the
+/// lit way to the hunt; with nothing lit, at the captain's board as before.
+pub(crate) fn opening_yaw(w: &World) -> f32 {
+    way_yaw(w, 0).unwrap_or_else(|| {
+        let d = teacher(w) - crate::fx3(w.players[0].pos);
+        d.z.atan2(d.x)
+    })
+}
+
+/// A live graduate sees the way to the hunt, whichever way they faced the
+/// hunter at the summit. Recorded looks remain authoritative.
 pub(crate) fn graduation_yaw(from: sim::arena::ArenaId, w: &World, playback: bool) -> Option<f32> {
     if playback || !sim::underfall::is(from) || !w.harrow_hunt_laid() {
         return None;
     }
-    let d = teacher(w) - crate::fx3(w.players[0].pos);
-    Some(d.z.atan2(d.x))
+    Some(opening_yaw(w))
 }
 
 fn field(w: &World, me: usize) -> bool {
@@ -258,15 +298,26 @@ mod tests {
     }
 
     #[test]
-    fn only_live_graduation_turns_the_view_to_the_captain() {
+    fn the_opening_look_and_live_graduation_face_the_lit_way() {
         let under = sim::arena::ArenaId::UNDERFALL;
         let w = arrival(Hunt::HarrowLaid);
         let yaw = graduation_yaw(under, &w, false).unwrap();
-        let to = (teacher(&w) - crate::fx3(w.players[0].pos))
-            .xz()
-            .normalize();
-        assert!(Vec2::from_angle(yaw).dot(to) > 0.999);
-        assert!((road_yaw(false) - yaw).abs() < 0.001);
+        assert!((opening_yaw(&w) - yaw).abs() < 0.001);
+        // The lit way's first lights are on screen at the opening look (the
+        // camera rides behind the seat, so from the seat's own feet the near
+        // one may stand well off the look), and the third
+        // within the camera's half field.
+        let look = Vec2::from_angle(yaw);
+        let me = crate::fx3(w.players[0].pos);
+        let lit: Vec<_> = w.harrow_hunt_way(0).into_iter().flatten().collect();
+        assert!(lit.len() >= 3);
+        for at in &lit[..3] {
+            let to = (crate::fx3(*at) - me).xz().normalize();
+            assert!(look.dot(to) > 60f32.to_radians().cos(), "{at:?}");
+        }
+        let third = (crate::fx3(lit[2]) - me).xz().normalize();
+        assert!(look.dot(third) > 38f32.to_radians().cos());
+        assert!(w.harrow_hunt_way(0).iter().flatten().count() > 0);
         let back = (crate::fx3(w.harrow_witness()) - crate::fx3(w.players[0].pos))
             .xz()
             .normalize();
