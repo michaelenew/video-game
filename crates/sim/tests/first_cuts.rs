@@ -276,19 +276,60 @@ fn every_target_can_be_broken_by_the_recruits_one_stroke_in_any_hand() {
 
 #[test]
 fn the_hung_ones_cannot_be_reached_from_the_floor() {
-    // Struck from the ground the spear's stroke ends at 4.75 m under a target
+    // Struck from the ground the spear's stroke ends at 4.85 m under a target
     // (bare hands and maul at 3.25), and in the air it reaches past 6 m: the
-    // two at 5.2 m need the jump, and the jump is enough.
+    // two at 5.0 m need the jump, and the jump is enough. 5.0 is the lowest
+    // they can hang (`explore_the_lowest_unreachable_foot`: 4.8 is struck).
     let hung: Vec<_> = course().targets.iter().filter(|t| t.at[1] > 400).collect();
     assert_eq!(hung.len(), 2);
     for t in hung {
-        assert!(t.at[1] > 475 && t.at[1] < 600, "{} cm", t.at[1]);
+        assert!(t.at[1] >= 490 && t.at[1] < 600, "{} cm", t.at[1]);
     }
     for kit in [0u8, 1, 2] {
         let ok = (50..=500)
             .step_by(25)
-            .any(|from| floor_reach(kit, 520, from));
-        assert!(!ok, "kit {kit} strikes 5.2 m up from the floor");
+            .any(|from| floor_reach(kit, 500, from));
+        assert!(!ok, "kit {kit} strikes 5.0 m up from the floor");
+    }
+}
+
+/// **The first course is reachable with a plain jump and a swing** (the owner,
+/// 2027-01-02: two of four blind Recruits could not reach the two hung
+/// targets, with the wreck's spear in hand, jump and left click in one press
+/// doing nothing). The window is measured in (stand-off 0..=6 m by 25 cm, click
+/// 0..=40 frames after the jump by 2) cells, for each hand, of a held jump
+/// (35 frames) and of a tap (8), standing and walking in:
+///
+/// | hung | spear held | bare held | maul held | spear tap | bare tap | maul tap |
+/// | --- | --- | --- | --- | --- | --- | --- |
+/// | 5.2 m, standing | 38 % | 32 % | 23 % | 24 % | 9 % | 0 % |
+/// | 5.2 m, walking in | 15 % | 30 % | 13 % | 0 | 0 | 0 |
+/// | 5.0 m, standing | 45 % | 33 % | 26 % | 24 % | 12 % | 0 % |
+/// | 5.0 m, walking in | 16-22 % | 30 % | 13-14 % | 0 | 0 | 0 |
+///
+/// The hung ones cannot go lower: the spear's stroke from the floor reaches
+/// 4.85 m, so 5.0 m is the lowest that still needs the jump (above). What
+/// this holds is that a held jump with a click in the air breaks them from
+/// a wide window; a tapped one is what the course's line does not ask for.
+#[test]
+fn a_held_jump_then_a_click_reaches_the_hung_ones_from_a_wide_window() {
+    for k in [4usize, 6] {
+        for (kit, name) in [(1u8, "spear"), (0, "bare"), (2, "maul")] {
+            for walk in [false, true] {
+                let mut hits = 0;
+                let mut cells = 0;
+                for from in (0..=600).step_by(25) {
+                    for after in (0..=40).step_by(2) {
+                        cells += 1;
+                        hits += plain_try(kit, k, from, 35, after, walk) as u32;
+                    }
+                }
+                assert!(
+                    hits * 100 >= cells * 10,
+                    "target {k} {name} walk {walk}: {hits} of {cells} tries"
+                );
+            }
+        }
     }
 }
 
@@ -404,9 +445,12 @@ fn the_low_top_is_well_inside_the_recruits_jump() {
 #[test]
 #[ignore = "explores"]
 fn explore_script() {
-    for kit in [1u8, 0] {
+    for kit in [1u8, 0, 2] {
         let mut hows = first_try().to_vec();
         hows[1] = hang(330.0, 30, 18);
+        if kit == 2 {
+            hows = maul_script().to_vec();
+        }
         let mut best = silent(kit, &hows).unwrap_or(9999);
         println!("kit {kit} start {best}");
         for _round in 0..3 {
@@ -495,4 +539,99 @@ fn explore_camp_line() {
         "LINE {}",
         sim::harrow::start::recruit_camp_start().to_line()
     );
+}
+
+/// A newcomer's plain try at hung target `k` of the course: stand `from` cm
+/// short of it on the yard's own ground (or the top under it), press jump
+/// (held `hold` frames), and click `after` frames after the jump, once
+/// (`walk` holds W through the first 30 frames as well).
+fn plain_try(kit: u8, k: usize, from: i32, hold: u32, after: u32, walk: bool) -> bool {
+    let mut w = World::yard([Class::Recruit], number());
+    w.players[0].kit = Carry::restored(kit, 0).unwrap();
+    let [tx, ty, tz] = course().targets[k].at;
+    let size = course().targets[k].size;
+    let p = &mut w.players[0];
+    let at = V3::new(cm(tx - from), Fx::from_int(12), cm(tz));
+    let floor = sim::arena::ArenaId::YARD.get().ground_under(at);
+    p.pos = V3::new(at.x, floor, at.z);
+    for _ in 0..3 {
+        w.advance([Input::looking_at(0, 0, 0)]);
+    }
+    for n in 0..120u32 {
+        let p = &w.players[0];
+        let mid = V3::new(cm(tx), cm(ty + size[1] / 2), cm(tz));
+        let pitch = sim::aim::look_onto_closely(p.pos, 0, p.aloft, p.clear, mid);
+        let mut bits = 0;
+        if n < hold {
+            bits |= SPACE;
+        }
+        if walk && n < 30 {
+            bits |= W;
+        }
+        if n == after {
+            bits |= L;
+        }
+        w.advance([Input::looking_at(bits, 0, pitch)]);
+        if w.critters[k].state == sim::critter::is::DEAD {
+            return true;
+        }
+    }
+    false
+}
+
+/// How wide is the window for a plain jump then a click at a target `up` cm
+/// hung: the share of (stand-off 0..=600 cm by 25, click 0..=40 frames after
+/// the jump) that breaks it, for each of a held jump (35 frames) and a tap
+/// (8), standing and walking in. Prints the grid.
+#[test]
+#[ignore = "measures"]
+fn explore_the_plain_jump_window() {
+    let k: usize = std::env::var("K")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(4);
+    let up = course().targets[k].at[1];
+    for kit in [1u8, 0, 2] {
+        for (name, hold) in [("held", 35u32), ("tap", 8)] {
+            for walk in [false, true] {
+                let (mut hits, mut cells) = (0, 0);
+                let (mut froms, mut afters) = (vec![], vec![]);
+                for from in (0..=600).step_by(25) {
+                    let mut row = String::new();
+                    for after in (0..=40).step_by(2) {
+                        cells += 1;
+                        let hit = plain_try(kit, k, from, hold, after, walk);
+                        if hit {
+                            hits += 1;
+                            froms.push(from);
+                            afters.push(after);
+                        }
+                        row.push(if hit { '#' } else { '.' });
+                    }
+                    if std::env::var("GRID").is_ok() {
+                        println!("  kit {kit} {name} walk {walk} from {from:3} {row}");
+                    }
+                }
+                println!(
+                    "K {k} UP {up} kit {kit} {name} walk {walk}: {hits}/{cells} cells; stand-off {:?}..{:?} cm, click {:?}..{:?} frames",
+                    froms.iter().min(),
+                    froms.iter().max(),
+                    afters.iter().min(),
+                    afters.iter().max()
+                );
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "measures"]
+fn explore_the_lowest_unreachable_foot() {
+    for up in (440..=520).step_by(10) {
+        let hit: Vec<u8> = [0u8, 1, 2]
+            .into_iter()
+            .filter(|&kit| (25..=500).step_by(25).any(|from| floor_reach(kit, up, from)))
+            .collect();
+        println!("FOOT {up}: struck from the floor by kits {hit:?}");
+    }
 }

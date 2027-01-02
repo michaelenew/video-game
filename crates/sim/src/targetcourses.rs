@@ -229,9 +229,9 @@ pub const FIRST_CUTS_SPEAR: [Cut; 7] = [
     hung(450, 10, 18),
     floor(250),
     floor(250),
-    hung(630, 35, 8),
+    hung(610, 15, 12),
     floor(250),
-    hung(630, 35, 8),
+    hung(630, 35, 12),
 ];
 /// The same run with bare hands: the air swing lunges, so it jumps later.
 pub const FIRST_CUTS_BARE: [Cut; 7] = [
@@ -239,19 +239,19 @@ pub const FIRST_CUTS_BARE: [Cut; 7] = [
     hung(470, 10, 6),
     floor(250),
     floor(250),
-    hung(350, 35, 8),
+    hung(510, 35, 12),
     floor(250),
-    hung(490, 35, 8),
+    hung(530, 35, 12),
 ];
 /// And with the maul (the shortest reach, 2.75 m on the floor).
 pub const FIRST_CUTS_MAUL: [Cut; 7] = [
     floor(250),
-    hung(470, 10, 6),
+    hung(330, 30, 6),
     floor(250),
     floor(250),
-    hung(300, 15, 13),
+    hung(650, 25, 16),
     floor(250),
-    hung(300, 15, 13),
+    hung(650, 25, 16),
 ];
 
 /// **The Recruit's `up`, struck** (`tests/recruit_up.rs`): the fence jumped and
@@ -1485,7 +1485,7 @@ pub static COURSES: [Course; 34] = [
         slug: "first_cuts",
         name: "First cuts",
         class: Class::Recruit,
-        line: "Break every target with the left button. Jump to reach the high ones.",
+        line: "Break every target with the left button. For the high ones, hold jump, then click in the air.",
         start: (-2700, 0),
         face: (0, 0),
         // The script (`tests/first_cuts.rs`): a Recruit with the wreck's spear
@@ -1499,13 +1499,16 @@ pub static COURSES: [Course; 34] = [
             one(&[STROKE], -900, 150, 850),
             one(&[STROKE], -50, 0, -350),
             one(&[STROKE], 500, 0, 500),
-            // Hung 5.2 m up: the spear's reach from the floor ends at 4.75.
-            one(&[STROKE], 1000, 520, -700),
+            // Hung 5.0 m up: the spear's reach from the floor ends at 4.85
+            // (`tests/first_cuts.rs`, `explore_the_lowest_unreachable_foot`:
+            // 4.8 is struck, 4.9 is not), so this is the lowest a hung
+            // target can go and still need the jump. It was 5.2 m.
+            one(&[STROKE], 1000, 500, -700),
             one(&[STROKE], 1800, 0, 500),
-            one(&[STROKE], 2700, 520, -300),
+            one(&[STROKE], 2700, 500, -300),
         ],
         sections: &[],
-        measured: 765,
+        measured: 764,
     },
     Course {
         slug: "up",

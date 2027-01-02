@@ -39,7 +39,7 @@
 - try: `./scripts/versus-check.sh`
 
 ### first-cuts-course
-- is: the Recruit's own timed course `first_cuts` ("First cuts", class Recruit, seven targets, 765 measured): break every target with the left button, jumping for the high ones; the script is walk, hop, one stroke, in legs that turn each way and never back
+- is: the Recruit's own timed course `first_cuts` ("First cuts", class Recruit, seven targets, 764 measured): break every target with the left button, jumping for the high ones; the script is walk, hop, one stroke, in legs that turn each way and never back
 - aka: first_cuts, the Recruit course, the Recruit's first course, recruit lesson
 - kind: data
 - state: BUILT 2027-01-02 (its `up` sibling is OWED, see camp-span-and-trainees); the teacher offers it to a Recruit because `sim::targets::has_lesson` is true for any class with a course
