@@ -81,7 +81,7 @@ const text = await page.evaluate(() => document.body.innerText);
 // The controls panel is generated from the manual, so a binding the game has
 // and the page does not describe is a build that did not run the manual.
 // The player's help is the three-click kit (manual's `complete` test names
-// the same entries); the side buttons and F and R left it on 2026-12-31.
+// the same entries); the side buttons and F and R left it on 2026-12-30.
 const expected = ['J or left click', 'K or right click', 'U or middle click', 'Fissure', 'Updraft'];
 const missing = expected.filter((k) => !text.includes(k));
 if (!canvas) errors.push('no canvas on the page');
