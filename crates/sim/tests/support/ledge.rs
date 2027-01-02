@@ -53,7 +53,10 @@ pub struct LedgeCase {
     pub water_m: f32,
     /// The charging bred kind.
     pub kind: usize,
-    /// A fighter who stands in the lane's line and steps aside.
+    /// A fighter who stands in the lane's line and steps aside (`true`), or
+    /// one who STANDS there and takes the hit (`false`): the harness then
+    /// does what the world's trade does, sets the animal's `struck` bit and
+    /// counts the fighter hurt (`Fight::hurt`).
     pub dodge: bool,
     /// The fighter is still by when it lands. False: it leaves the whole
     /// place the frame the animal goes over, so nobody is there to have
@@ -170,6 +173,8 @@ pub struct Fight {
     pub aside: bool,
     /// The fighter has left the whole place.
     pub gone: bool,
+    /// The fighter standing in the lane was hit.
+    pub hurt: bool,
     lane_x: Fx,
     side_z: Fx,
 }
@@ -188,6 +193,7 @@ impl Fight {
             dodges: case.dodge,
             aside: false,
             gone: false,
+            hurt: false,
             // Six metres along a ten metre top; on a longer one, four short
             // of the lip, so the Rush is aimed to run the whole way.
             lane_x: m((case.box_m * 6 / 10).max(case.box_m - 4)),
@@ -210,7 +216,7 @@ impl Fight {
     pub fn step(&mut self) {
         let f = self.fighter();
         let seen = |_: V3, _: Fx| false;
-        self.pool.step(
+        let stepped = self.pool.step(
             self.now,
             &[f],
             &self.place,
@@ -220,6 +226,23 @@ impl Fight {
             &CartPull::default(),
         );
         self.now += 1;
+        // The world's trade, for a fighter who stood: a blow that reaches
+        // them lands once and is written in the animal's own record.
+        if !self.dodges && !self.gone {
+            for blow in stepped.blows.iter().flatten() {
+                let at = self.fighter().at;
+                let slot = blow.slot;
+                if self.pool.live[slot].struck & 1 == 0
+                    && blow
+                        .hit
+                        .iter()
+                        .any(|s| world::reaches(s, at, m(2), Fx::ratio(1, 2)))
+                {
+                    self.pool.live[slot].struck |= 1;
+                    self.hurt = true;
+                }
+            }
+        }
         // The fighter steps out of the lane the frame the Rush starts.
         if self.dodges
             && let Some(s) = self.pool.slot_of(self.kind)

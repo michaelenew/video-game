@@ -2070,6 +2070,7 @@ fn load(k: &mut Kind, l: &Live, now: i32, origin: V3) {
         && run::part(kind).filter(|_| up(l)).is_none()
         && !homes::is_first_hunt_kind(kind)
         && a.genome.mind.swarm.count == 0;
+    a.connected = l.struck != 0;
     a.feeding = if l.alive() && l.act == 0 { l.act_a } else { 0 };
     a.velocity = V3::ZERO;
     a.act = match l.act {
@@ -3499,6 +3500,17 @@ pub fn back_under(l: &Live, place: &dyn Place) -> Option<Fx> {
     let (surface, bed) = place.water_column(at)?;
     let height = with_kind(l.kind as usize, |k| k.actor.height());
     (bed < surface).then(|| surface.sub(at.y.add(height)))
+}
+
+/// **Where a creature's body is this frame**, its posed root: the record's
+/// position plus the travel its move has reached (`Actor::root`), which is
+/// what `boxes` draws. For the tests and the play tool.
+pub fn root_of(l: &Live, now: i32, map_origin: V3) -> V3 {
+    let origin = origin_of(l, map_origin);
+    with_kind(l.kind as usize, |k| {
+        load(k, l, now, origin);
+        k.actor.root()
+    })
 }
 
 /// **A creature's boxes as it stands this frame**, posed by its own drive: the
