@@ -1,0 +1,64 @@
+REPORT
+
+1. What I did, in order
+   frame 0: `start underfall recruit` was refused ("this slot plays only start recruit_arrival recruit"). I started recruit_arrival. I was on an east rise at 86,-17. The view showed big grey cliffs, a blue ring over the captain's board about 113 m away, and a hunter.
+   frame 22: `go captain` failed (not a valid name). `look round` showed "Training teacher" at -27.5,-6. `do goto 0 -17` said a 9 m face blocked the way.
+   frame 1347: `do goto -27 -6` worked and I arrived beside the captain. He offered a practice course.
+   frame 1348: `take` started "First cuts (7 left)", a course of orange and red cubes to break with the left button.
+   frames 1438-1468: walked to a cube and hit it with `raw lmb`. The reply said "you killed c0 target".
+   frames 1723-3380: I killed c0, c2, c3, c1 and c5 by `go <id>`, `look at <id>`, then `raw w+lmb`. I could not reach the high cubes c4 and c6. Jump-plus-hit did nothing, and the cubes were about 5 m up on a ledge. I tried about eight jump variants.
+   frame 1938: `take` again reset the course to 7 left.
+   frame 3379: `take previous` sent me back to camp at -62,24.
+   frame 4431: `do goto -200 30` walked me 100 m west over turf. A herd of four-legged creatures appeared (b65 to b68) and a gold diamond floated over the big one.
+   frames 4638-4994: approached them. The big one (b65, about 5 m) drew a violet lane on the floor, raked its foot, then charged along the lane. I dodged sideways with `a+dodge` and it ran past. It then lowered its head with its frill down.
+   frames 5034-5126: ran in and hit the big one for 15 ("dealt you hit b65 ... 15"). Its head came back up after about one second. It crouched and whipped its head and tail round. I dodged back.
+   frames 5500-5600: it lifted its tail with the quills up, then quills flew out. I was behind it and was not hit.
+   frames 6222-6280: it twisted its hips and a violet fan appeared behind it. I was standing in the fan and rolled out with `s+dodge`. The fan turned red (its tail-spin swing) and I took no damage.
+   frame 6810: hit the small one b66 for 10 twice (bar to about eight tenths). It then ran and circled me.
+   frames 8430-10454: ran away from the herd. `go 0 0` worked once I was clear and walked me back to the practice yard (about 1600 frames).
+   frames 10674-10909: visited the camp. I saw the Blood mage, Shadow Reaver, Elementalist and Dual mage, and a veteran with a long bright sword beside a training post. `take` there said "nothing_near".
+   frames 13951-14999: went to the east rise. `climb` stopped with "slow ... hands catch an edge up to 6.2 m". Jumping up the slope only slid me back. `goto 100 100` gave "stuck".
+   frame 19892: `goto -300 60` pulled me into the herd again. All their bars were back to full.
+   frames 20000-23500: fought the big one in cycles. Lane: dodge sideways. After the charge, quills or tail-spin it tires (head hangs). Run in and hit 1-2 times. Its head then comes up and I back off. Its bar only went from full to about seven tenths.
+   frame 21760: got hit once. It reared up, a violet disc showed under me, then it dropped forward. I was thrown and the bar fell to about eight tenths.
+   frame 26194: I typed `take` beside the captain. The reply said "you died -- you stand up on the camp road, whole", with the text "Dodge its charge, then strike while it is spent." My bar had been about eight tenths, not empty.
+   frame 27827: walked to the east rise and looked straight up. Only sky.
+   frames 30333-33274: swam and waded west into a lake. Ahead was a steep wall that I could not climb. In the picture at frame 32669 there were orange dots on a mountain, which were not in the text list.
+   frames 33494-36058: met the herd again and ran the same fight cycle. At 35779 I was hit by nothing. At t=36058 (10:00) I stopped.
+
+2. The moments
+   Arrival: I expected an open camp. I saw a huge grey cliff wall and a tiny captain 113 m away, with the screen tilted (frame 0).
+   First sight: the blue ring over the captain's board and a hunter in a cloak (frame 0). Later the herd with a gold diamond (frame 4638).
+   First fight: the big four-legged b65 (frames 4884-5126). I expected it to just rush me. It showed a violet lane first, and the violet lane turned red when it charged. I dodged and hit it when its head hung.
+   First death: the game said "you died" at frame 26195 when I pressed `take`. I was standing beside the captain with no enemy near and my bar about eight tenths. I don't know why it counted as death. Earlier, the slam at frame 21760 took my bar from full to about eight tenths and knocked me down.
+
+3. Where I was lost, bored or stuck
+   - frames 1768-3380: the high cubes. I could not hit them with jump+lmb or with a jump followed by lmb. `raw jump 4; raw - 14; raw lmb 20` did nothing. I gave up.
+   - frame 17053: `goto` stuck 112 m short of the goal.
+   - frames 5000-23500: the big creature has a lot of health. Bar about nine tenths after 20+ hits (15, then 8 when it moved), and it mends while I'm away. It felt like a slog.
+   - Many times `go` refused ("screen_only: a fight is fought with your own presses") because I was still in "fight" state after the herd was far away (frames 8600-8820).
+   - The steps waited until "woke" events every few frames, so I could not easily skip time during the fight.
+   - frame 26195: the unexplained "died" message.
+   - Orange dots on a mountain (frame 32669) that I could not look at in text.
+
+3b. Where I was when I stopped
+   frame 36058: out on the green slope at about -223,51 beside the big creature (b65, bar about eight tenths), with my bar full. It was running along a red lane and I was off the lane. It was nothing left I wanted to do, because I had passed 10:00 and over 300 commands. I still wanted to kill the big creature, climb to the ledge of the high practice cubes, and see the orange dots on the mountain. Nothing stopped me except my decision to stop.
+
+4. I wish I could
+   - see a target's bar numbers so I knew how much damage the big creature had left (frame 5100).
+   - hit the high cubes with a reliable jump-attack (frame 1768).
+   - use `go` inside a fight state when the enemy is far (frame 8600).
+   - press lmb in the air after a jump in one command (frame 1808).
+   - look at the orange dots on the mountain (frame 32669).
+   - know what made me "die" at frame 26195.
+
+5. It would be cool if
+   - the captain's course said what it counts as done.
+   - the herd didn't mend to full while I was away.
+   - the violet lane, fan and disc were listed with the direction they point.
+
+6. Would I go on?
+   Yes, for the dodge-then-strike rhythm: lane, rear-up disc, tail fan, quills. Each had a tell I could read, and I got better at it. The grinding health bar and the cube I couldn't reach were the parts I'd stop for.
+
+7. Answers at pauses
+   The game asked no questions at any pause.

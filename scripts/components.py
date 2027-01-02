@@ -2,11 +2,11 @@
 """The component catalogue (docs/context/components/): look up, trace, generate, check.
 
     python3 scripts/components.py find <word>...   # what already exists? (id, aka, what it is, lives)
-    python3 scripts/components.py why <id>         # what it needs, what uses it, in both directions
+    python3 scripts/components.py why <id>         # what it consists of, and what it is part of
+    python3 scripts/components.py parts <id>       # the tree down: its pieces, their pieces
     python3 scripts/components.py gen              # rewrite docs/context/components/README.md
     python3 scripts/components.py check            # the catalogue's hard rules (check-context.py runs this)
     python3 scripts/components.py uncovered [crate...]   # top-level modules no entry covers yet
-    python3 scripts/components.py links            # optional report: needs notes that do not hold
 
 One entry per component, a markdown block in docs/context/components/<kind>.md:
 
@@ -16,7 +16,7 @@ One entry per component, a markdown block in docs/context/components/<kind>.md:
     - kind: system            (system creature place scene tool look sound rule data stream)
     - state: BUILT 2026-12-26 ...   (BUILT, PARTLY, ON BRANCH, PAUSED, OWED, PROPOSED, SCRAP, STALE)
     - lives: `crates/sim/src/heave.rs`; [design](../../design/x.md)
-    - needs: terrain, aim               (optional planning note; a stream writes `uses:`)
+    - consists of: terrain, aim         (the smaller pieces it is made of)
     - try: `cargo run -p game -- --heave`
 
 Read docs/context/components/README.md first. The rules are in MAINTAINING.md.
@@ -175,8 +175,12 @@ def check(quiet=False):
         for l in links:
             if not re.match(r"[a-z]+:", l) and not os.path.exists(os.path.normpath(os.path.join(DIR, l))) and not excused:
                 bad.append(f"{where}: lives link leads nowhere: {l}")
-        if "used by" in e:
-            bad.append(f"{where}: no hand-written `used by`: `needs`/`uses` are optional planning notes written on the user; `why {e['id']}` shows who names it")
+        for field in ("used by", "needs", "uses", "via"):
+            if field in e:
+                bad.append(f"{where}: no `{field}` line: the one relationship an entry carries is `consists of:` (the smaller pieces it is made of); `why {e['id']}` shows what it is part of")
+        for i in parts_of(e):
+            if i not in entries:
+                bad.append(f"{where}: `consists of` names {i!r}, which has no entry")
     if entries:
         want = generated(entries)
         for name, text in want.items():
@@ -212,8 +216,9 @@ words, what it does, where it lives). The list is one page a kind, read top to b
 [look](index-look.md), [sound](index-sound.md), [rule](index-rule.md), [data](index-data.md),
 [stream](index-stream.md). **When you make a piece, add its entry in the same commit:** what it does and what it could
 support, in plain high-level words. The owner (2027-01-02): modules are added far more often than they are changed, an entry
-should seldom need touching, and the links are only an admin tool; "clear centralized descriptions of each module" are what
-solve the problem. See [the owner's direction](../intent/components.md), [the proposal](../intent/components-proposal.md) and
+should seldom need touching, and "clear centralized descriptions of each module" are what solve the problem. The one
+relationship an entry carries is **consists of** (the owner): "we make good decisions about atomic components, then stack
+those into bigger features. We should never need to rediscover that one large thing consists of several small things." See [the owner's direction](../intent/components.md), [the proposal](../intent/components-proposal.md) and
 [MAINTAINING.md](../MAINTAINING.md#the-component-catalogue).
 
 **One entry** (a block in `components/<kind>.md`, one line per field, ids lowercase-with-hyphens):
@@ -224,16 +229,16 @@ solve the problem. See [the owner's direction](../intent/components.md), [the pr
     - kind: system
     - state: BUILT (the word, and one short clause only if it saves a search: a branch, what is owed)
     - lives: `crates/sim/src/heave.rs`; [design](../../design/exploration/0046_ground_that_breaks.md)
-    - needs: terrain-queries   (optional planning note: what to know exists before building on it; never checked)
-    - via: (optional) a name code reaches it by, for the `links` report
+    - consists of: heave-plates-drawn, heave-scenery   (the smaller pieces it is made of, OWED ones included; only for a thing that is made of parts)
+    - also: (optional) any other note worth a line (a tool it is checked with); nothing checks it
     - try: the command or test that shows it
 
 **Kinds:** system (rules and machinery), creature, place, scene (a staged sequence or film), tool (something that makes or
 checks other things), look (how something is drawn), sound, rule (a standing constraint with a test), data (tables and
 baked sets), stream (a workstream: a player outcome). **States:** BUILT, PARTLY, ON BRANCH, PAUSED, OWED, PROPOSED, SCRAP,
 STALE. **What fails the gate:** an entry with no id, kind, state or `is`; a `lives` pointer that leads nowhere; a top-level
-module (`crates/*/src/<name>`) with no entry; a hand-written `used by`. Links never fail it; `python3 scripts/components.py
-links` reports the ones that do not hold, and `why <id>` shows who names an entry.
+module (`crates/*/src/<name>`) with no entry; a `consists of` id with no entry. `python3 scripts/components.py parts <id>`
+prints the tree down (a thing, its parts, their parts); `why <id>` prints what it is part of and what it consists of.
 """
 
 
@@ -272,12 +277,20 @@ def cmd_gen():
     return 0
 
 
-def users(entries, i):
-    inv = []
-    for o in entries.values():
-        if i in ids(o.get("needs", "")) + ids(o.get("uses", "")):
-            inv.append((o["id"], "needs it"))
-    return inv
+def parts_of(e):
+    return [i for i in ids(e.get("consists of", "")) if i and i not in ("none", "nothing", "-")]
+
+
+def part_of(entries, i):
+    """The entries that name `i` among the smaller pieces they consist of."""
+    return [o["id"] for o in entries.values() if i in parts_of(o)]
+
+
+def first_sentence(text, n=110):
+    t = (text or "").strip()
+    cut = t.find(". ")
+    t = t[: cut + 1] if 0 <= cut < n + 40 else t
+    return t if len(t) <= n else t[: n - 1].rstrip() + "..."
 
 
 def cmd_find(words):
@@ -302,9 +315,38 @@ def cmd_why(i):
         return 1
     e = entries[i]
     print(f"{i} [{e.get('kind')}] {e.get('state', '')}\n  is: {e.get('is', '')}")
-    print("  needs: " + (", ".join(ids(e.get("needs", "")) + ids(e.get("uses", ""))) or "nothing"))
-    u = users(entries, i)
-    print("  used by: " + (", ".join(f"{x}" + ("" if how == "needs it" else " (declared)") for x, how in u) or "nothing listed"))
+    kids = parts_of(e)
+    print("  consists of: " + (", ".join(kids) or "nothing listed"))
+    print("  part of: " + (", ".join(part_of(entries, i)) or "nothing listed"))
+    if e.get("also"):
+        print("  also: " + e["also"])
+    return 0
+
+
+def cmd_parts(i):
+    """The tree down: a thing, the smaller pieces it consists of, and theirs."""
+    entries, _ = parse()
+    if i not in entries:
+        print(f"no entry {i}")
+        return 1
+
+    shown = set()
+
+    def walk(x, depth, seen):
+        e = entries.get(x)
+        if e is None:
+            print("  " * depth + f"{x} (no entry)")
+            return
+        st = e.get("state", "").split(" ")[0].split(":")[0].rstrip(";,")
+        again = x in shown
+        print("  " * depth + f"{x} ({st})" + (" (shown above)" if again and parts_of(e) else f": {first_sentence(e.get('is', ''))}"))
+        if again or x in seen:
+            return
+        shown.add(x)
+        for k in parts_of(e):
+            walk(k, depth + 1, seen | {x})
+
+    walk(i, 0, frozenset())
     return 0
 
 
@@ -331,101 +373,6 @@ def mod_names(e):
     return names
 
 
-_BODY = {}
-
-
-def body(path):
-    if path not in _BODY:
-        try:
-            _BODY[path] = open(os.path.join(ROOT, path), encoding="utf-8").read()
-        except OSError:
-            _BODY[path] = ""
-    return _BODY[path]
-
-
-def reach_keys(e):
-    """How other code names this entry's module: ('one', stem) or ('two', a, b), from its `lives` .rs paths (the
-    deepest path under src/ they name) and its `via:` hints (`stem` or `a::b`: for a name the paths do not give)."""
-    keys = set()
-    for p in pointers(e.get("lives", ""))[0]:
-        parts = p.split("/")
-        if len(parts) >= 4 and parts[0] == "crates" and parts[2] == "src" and (p.endswith(".rs") or os.path.isdir(os.path.join(ROOT, p))):
-            path = [norm(x) for x in parts[3:] if norm(x) != "mod"]
-            if len(path) == 1:
-                keys.add(("one", path[0]))
-            elif len(path) >= 2:
-                keys.add(("two", path[0], path[1]))
-    for h in re.split(r"[;,]", e.get("via", "")):
-        h = h.strip().strip("`")
-        if "::" in h:
-            x, y = h.split("::")[:2]
-            keys.add(("two", x, y))
-        elif h:
-            keys.add(("one", h))
-    return keys
-
-
-_TOK = {}
-
-
-def tokens(path):
-    """Names a file reaches for: every `a::b` pair, every first `a::`, every `use a`."""
-    if path not in _TOK:
-        t = body(path)
-        pairs = set(re.findall(r"\b(\w+)::(?=(\w+))", t))
-        _TOK[path] = (pairs, {a for a, _ in pairs}, set(re.findall(r"\buse\s+(?:\w+::)?(\w+)", t)))
-    return _TOK[path]
-
-
-def has_evidence(u, p):
-    """True / False: the user's .rs files name the provider's module; None: nothing to judge (no code on the user's
-    side, or the two share files)."""
-    fu, fp = rs_files(u), rs_files(p)
-    if not fu or set(fu) & set(fp):
-        return None
-    keys = reach_keys(p)
-    if not keys:
-        return False
-    for f in fu:
-        pairs, firsts, uses = tokens(f)
-        for k in keys:
-            if (k[0] == "one" and (k[1] in firsts or k[1] in uses)) or (k[0] == "two" and (k[1], k[2]) in pairs):
-                return True
-    return False
-
-
-def evidence_faults(entries):
-    """A bare `needs`/`uses` id on an entry with code must be a link the code shows; else it is a design link, or
-    the entry names how the code reaches it (`via:`)."""
-    bad = []
-    for u in entries.values():
-        for field in ("needs", "uses"):
-            for i, note in notes(u.get(field, "")):
-                p = entries.get(i)
-                if p is not None and not note and has_evidence(u, p) is False:
-                    bad.append(f"{u['rel']}:{u['line']} {u['id']}: `{field}` {i} is a code link but the code never names it: "
-                               f"write `{i} (design: why; source)`, drop it, or add `- via: crate::module` to {i}'s entry")
-    return bad
-
-
-def cmd_links():
-    """The optional report on `needs`/`uses` notes: a bare id the code never names, an id with no entry, a design note
-    with no source. Links are planning notes for picking up a workstream; nothing here fails the gate."""
-    entries, _ = parse()
-    bad = evidence_faults(entries)
-    for e in entries.values():
-        for field in ("needs", "uses"):
-            for i, note in notes(e.get(field, "")):
-                if i and i not in entries and i not in ("none", "nothing", "-"):
-                    bad.append(f"{e['rel']}:{e['line']} {e['id']}: `{field}` names {i!r}, which has no entry")
-                elif note.startswith("design") and ";" not in note:
-                    bad.append(f"{e['rel']}:{e['line']} {e['id']}: `{field}` {i}: a design note names its source")
-    for b in bad:
-        print(b)
-    print(f"components: {len(bad)} link notes that do not hold (optional planning notes: a report, never a failure)")
-    return 0
-
-
 def main(argv):
     if argv and argv[0] == "uncovered":
         entries, _ = parse()
@@ -433,9 +380,7 @@ def main(argv):
             if not argv[1:] or any(m.startswith(f"crates/{c}/") for c in argv[1:]):
                 print(m)
         return 0
-    if argv and argv[0] == "links":
-        return cmd_links()
-    if not argv or argv[0] not in ("find", "why", "gen", "check"):
+    if not argv or argv[0] not in ("find", "why", "parts", "gen", "check"):
         sys.stdout.write(__doc__)
         return 2
     cmd, rest = argv[0], argv[1:]
@@ -445,6 +390,8 @@ def main(argv):
         return cmd_find(rest)
     if cmd == "why" and len(rest) == 1:
         return cmd_why(rest[0])
+    if cmd == "parts" and len(rest) == 1:
+        return cmd_parts(rest[0])
     if cmd == "check":
         bad, n = check()
         for b in bad:

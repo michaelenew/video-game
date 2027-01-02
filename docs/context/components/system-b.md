@@ -8,7 +8,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: system
 - state: BUILT
 - lives: `crates/game/src/settings.rs`
-- needs: one-platform-rule
 - try: `cargo test -p game settings`
 
 ### online-play
@@ -17,7 +16,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: system
 - state: BUILT; a planned rework of rooms is NOT BUILT
 - lives: `crates/game/src/online.rs`; [web design](../../design/web.md)
-- needs: one-platform-rule, net-rollback-session, net-meeting-lines, net-lobby-drop-in
+- consists of: net-rollback-session, net-meeting-lines, net-lobby-drop-in
 - try: `./scripts/room-desktop.sh`, `./scripts/web-smoke.sh`
 
 ### keep-bag-and-heel
@@ -26,7 +25,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: system
 - state: BUILT
 - lives: `crates/game/src/keep.rs`; `crates/game/src/bag.rs`; `crates/game/src/heel.rs`
-- needs: morph-creature
 - try: B in a game
 
 ### novice-wreck-start
@@ -35,5 +33,5 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: system
 - state: BUILT
 - lives: `crates/game/src/novice.rs`; `crates/game/src/tended.rs`; `crates/game/src/story.rs`; [cut C](../../world/systems/cut-c.md); [morph N](../../world/systems/morph-n.md); [frozen after waking](../../world/systems/frozen-after-waking.md)
-- needs: novice-recruit-kit, morph-creature, opening-tapes, underfall-wreck-site, keep-bag-and-heel
+- consists of: novice-recruit-kit, keep-bag-and-heel, morph-creature
 - try: `./scripts/cargo.sh run --release -p game -- --novice`; `--morph`

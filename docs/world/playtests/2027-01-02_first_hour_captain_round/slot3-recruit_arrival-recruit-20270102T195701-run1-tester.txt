@@ -1,0 +1,54 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started recruit_arrival. I was on the east rise at (86,-17) with a guard's spear. I could see a captain at a board with a blue ring, and a few hunters far off.
+   frame 22: `look round` showed the camp to the west. `do goto` failed because a 9 m cliff blocked the way. `go` to the captain's coordinates worked.
+   frame 1510: arrived at the captain. `take` started a practice course ("First cuts", 7 targets, break each with lmb, jump for the high ones).
+   frames 1511-2127: killed targets c0 and c2 with `raw w+lmb`. c4 hung too high to reach. Several `take` calls then put me back at the course start.
+   frames 2370-2995: `take previous` returned me to camp, then I walked west over turf.
+   frame 3219: first creature sighted, the herd with a 5 m four-legged beast b65 and three 2 m ones.
+   frames 3721-4750: first fight. b65 did a charge (violet lane turns red), a stomp (violet disc), a tail sweep (violet fan), and a tail-up quill volley. I landed hits of 8 and 15 damage, running total 61 at frame 4750. Its bar only went from full to about seven tenths, so I never killed it.
+   frame 5256: the charge lane turned red beside me and I was out of it.
+   frames 6360-6485: walked back to camp. Five veteran class demonstrators stood still (Champion, Shadow Reaver, Blood mage, Elementalist, Dual mage). `take` did nothing with them.
+   frames 6808-7664: redid the course and killed c1, c2 and c3. c4 stayed out of reach.
+   frames 8189-8547: walked into a roofed dead-end corridor south of camp with a brown wall at the end. I got stuck there and backed out.
+   frames 10293-11516: went back to the beasts. Dodged a charge at 10973-11049. Took my first damage from the quill volley at frame 11292 (bar went from full to about nine tenths).
+   frames 12016-25570: used `climb` on the mountains (y reached 24 at frame 21670). The bot kept wandering back, and from 18040 I could see the camp from a hilltop.
+   frames 26470-29454: walked west. I found an enclosed valley and shallow water at frame 28848, then an orange-dotted peak and a gold diamond over b65 at frame 29454.
+   frames 30784-30904: tried crouch, dodge-roll and a run-jump on a hilltop.
+   frames 32308-33900: retook the course and killed c3, c5, c2, c1, c0. c4 and c6 stayed unreachable.
+   frames 34029-36029: walked east through a grove of tall posts to a steep blue-grey cliff at (112,29), y7.7.
+
+2. The moments
+   Arrival: I expected a camp and got a huge empty rise with a captain 114 m off (frame 0). The first `go captain` failed ("not a creature, landmark or place"). I had to use coordinates.
+   First sight: at frame 22 I saw the camp below, with a tall grey pillar and a brown gate. At frame 3721 I saw the herd up close. It was a big maroon beast with a violet warning lane and small red ones.
+   First fight: frames 3721-4750 against b65. I expected to kill it. I learned its moves, dodged most of them, and hit it when its head hung and its frill was down. I never killed it (its bar regenerated to near full).
+   First death: did not die. My lowest bar was about nine tenths.
+
+3. Where I was lost, bored or stuck
+   - frames 2127-2129: three `take` calls in a row restarted the course and sent me back to the start. I did not know that is what `take` does.
+   - frames 1980-2126 and 7364-7658: course target c4 floats above a grey block. I tried jump and lmb in many combinations and never reached it. `raw jump+lmb` from standing did not jump at all. `raw w+jump+lmb` did not jump either, though lmb did swing. A separate `w+jump` followed by `lmb` did jump, but the swing landed too late or too low. Same for c6 at frames 32776-32942.
+   - frames 8189-8547: dead-end corridor under a 13 m roof. I got no message about what it was.
+   - frames 12016-25570: `climb` spent about 13,000 frames going around in circles, and the bot never said it was stuck.
+   - frames 3721-4750: b65's hits did 8 to 15 damage. Its bar barely moved, so I gave up.
+
+3b. Where I was when I stopped, and why
+   frame 36029: standing on a steep cliff face at (112,29), y7.7. I stopped because the session clock reached 10:00. Not dead, not ended. I still had things I wanted to do: reach c4 and c6, kill b65, find what the orange dots on the far peak and the gold diamond mean, and see what the veteran demonstrators do. What stopped me was only that I decided to stop at the time limit.
+
+4. I wish I could ...
+   - Tell which key combination is needed to jump and then strike. I wanted to hit the floating targets and could not work out the timing.
+   - Use `go <name>` on the captain or hunters. `go captain` failed with no_target even though obs showed the captain.
+   - Have `climb` or `go` say why they stop. It just spent 60 s and came back.
+   - See my own damage number on b65. I could only see a bar, and it did not change much.
+   - Use the class kits of the demonstrators. The kit only listed lmb, dodge, jump, crouch.
+
+5. It would be cool if ...
+   - the violet lane and disc warnings also told me which direction to dodge.
+   - there were a way to know what the gold diamond over the big beast means (a marked target?).
+   - the orange dots over the far peak could be reached or explained.
+
+6. Would I go on?
+   Yes, for the fight. Reading the beast's tells (lane, disc, fan, quills) and punishing its recovery was satisfying once I learned it, and the terrain is big and worth exploring. I would be put off by the floating course targets and by `take` silently resetting the course.
+
+7. Answers at pauses
+   The game did not ask any questions at a pause.

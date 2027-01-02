@@ -1,0 +1,101 @@
+    held a guard's spear; no armour; salves 0
+    view fills with:
+    - a dark tall narrow shape, to the right, 5-9 m away, about 4 m tall, 1 m across, its top is 16 degrees above the horizon, 3% of the view
+    - a dark living-sized shape, far to the right, 33 m away, about 2 m tall, 4 m across, its top is near the horizon, 0% of the view
+    - a dark living-sized shape, ahead, 18 m away, about 1 m tall, 2 m across, it lies below the horizon, 0% of the view
+    - a dark living-sized shape, far to the right, 42 m away, about 1 m tall, 4 m across, its top is near the horizon, 0% of the view
+    - ground runs out to about 156 m; ground is 60% of the view
+    - sky 35% of the view; the horizon is 50% of the way down the view
+    eye: /tmp/blind-shots/slot1/eye-5565.png
+    woke: cannot t=24316 your bar about eight tenths foes=4 nearest=b66@9.0m why="a fight: from here it is your own presses (raw, step); the stone you came from is 8 m behind you, 1 m down" run=r1 pic=247
+    t=24316 recruit hp769/1000 @-198.1,78.2 y0.0 look 180/0
+2027-01-02T20:18:42.811Z SIDE
+    t=24316 recruit hp769/1000 @-198.1,78.2 y0.0 look 180/0
+2027-01-02T20:18:42.812Z IMAGE
+    /tmp/blind-shots/slot1/eye-5565.png (47663 bytes)
+2027-01-02T20:18:44.696Z CALL
+    look 0 0; step 10; raw w 240
+2027-01-02T20:18:44.873Z REPLY
+    look 0/0 (a hand turns over time; the screen is at 180/0 until it has)
+    time passes
+    time passes
+    t=24566 recruit your bar about eight tenths, free ground @-170.2,78.2 y-2.8 look 0/0
+    view: nothing
+    snd: footfalls on earth, at you
+    held a guard's spear; no armour; salves 0
+    view fills with:
+    - a warm-toned tall narrow shape, far to the left, 6 m away, at least 2 m tall, rises out of sight above the view, 2% of the view
+    - ground continues far beyond, to about 295 m and out of sight; ground is 72% of the view
+    - sky 25% of the view; the horizon is 50% of the way down the view
+    - a blue ring floating over the captain's board: a lesson to take there, left of the crosshair, 151 m away, 3.2 m across
+    - a hunter in a cloak and scarf standing still, left of the crosshair, 120 m away, 1.0 m across (the nearest of 5)
+    - a figure in a coat standing at a board: the captain, who teaches, left of the crosshair, 151 m away, 1.0 m across
+    eye: /tmp/blind-shots/slot1/eye-5566.png
+    woke: time t=24566 your bar about eight tenths run=r1 pic=248
+    t=24566 recruit hp769/1000 @-170.2,78.2 y-2.8 look 0/0
+2027-01-02T20:18:44.873Z SIDE
+    t=24566 recruit hp769/1000 @-170.2,78.2 y-2.8 look 0/0
+2027-01-02T20:18:44.874Z IMAGE
+    /tmp/blind-shots/slot1/eye-5566.png (51530 bytes)
+2027-01-02T20:18:45.523Z CALL
+    go -27 -6 120s
+2027-01-02T20:18:49.985Z REPLY
+    time passes
+      on the way:
+        0:05 to 0:18: turf underfoot, nothing near on the screen
+        0:18 to 0:26 off and on: a long low mass, as near as 1 m to your right
+        0:20 a broad mass, 2 m to your left
+        0:20 a tall narrow shape, 2 m to your right
+        0:24 a long low mass, 2 m behind you to the right
+        pictures: 0:20 shot 249
+    t=26194 recruit your bar about eight tenths, free ground @-28.0,-5.3 y0.0 look 0/0
+    The teacher offers a practice course. `take` or `use` to train.
+    snd: footfalls on earth, at you
+    held a guard's spear; no armour; salves 0
+    view fills with:
+    - a warm-toned broad mass, far to the left, 7-14 m away, about 3 m tall, 4 m across, its top is near the horizon, 10% of the view
+    - a grey broad mass, to the left, 31-141 m away, at least 40 m tall, rises out of sight above the view, 10% of the view, taller than anything else in view
+    - a bluish tall narrow shape, to the right, 59 m away, about 25 m tall, 7 m across, its top is 23 degrees above the horizon, 2% of the view, about 12 times your height
+    - a warm-toned long low mass, far to the right, 21-64 m away, about 2 m tall, 13 m across, it lies below the horizon, 1% of the view
+    - ground runs out to about 48 m; ground is 37% of the view
+    - sky 31% of the view; the horizon is 50% of the way down the view
+    - a veteran in a coat standing at a board, a roll of paper in hand: the captain, who teaches, near the crosshair, 8 m away, 1.0 m across
+    eye: /tmp/blind-shots/slot1/eye-5567.png
+    woke: arrived t=26194 your bar about eight tenths why="at -27,-6 (1.2 m off)" run=r1 pic=250
+    passed walk=27s lines=5 empty=13s at=@-114,41 ahead=22/27
+    t=26194 recruit hp769/1000 @-28.0,-5.3 y0.0 look 0/0
+2027-01-02T20:18:49.985Z SIDE
+    passed walk=27s lines=5 empty=13s at=@-114,41 ahead=22/27
+2027-01-02T20:18:49.985Z SIDE
+    t=26194 recruit hp769/1000 @-28.0,-5.3 y0.0 look 0/0
+2027-01-02T20:18:49.986Z IMAGE
+    /tmp/blind-shots/slot1/eye-5567.png (29026 bytes)
+2027-01-02T20:18:51.677Z CALL
+    take
+2027-01-02T20:18:51.727Z REPLY
+    time passes
+      ev dead you died -- you stand up on the camp road, whole. On the screen: "Dodge its charge, then strike while it is spent."
+      you: your bar full (it was about eight tenths)
+    t=26195 recruit your bar full, free ground @-26.9,0.0 y0.0 look 0/0
+    c0 target d10.9 L51 its bar nearly empty, left button lit
+    c1 target d19.8 R25 its bar nearly empty, left button lit
+    c2 target d26.6 L8 its bar nearly empty, left button lit
+    c3 target d32.3 R9 its bar nearly empty, left button lit
+    held a guard's spear; no armour; salves 0
+    view fills with:
+    - a grey broad mass, to the left, 43-150 m away, about 35 m tall, 45 m across, its top is 23 degrees above the horizon, 11% of the view, taller than anything else in view
+    - a warm-toned long low mass, to the left, 15-39 m away, about 5 m tall, 22 m across, its top is near the horizon, 2% of the view
+    - a bluish tall narrow shape, to the right, 58 m away, about 27 m tall, 6 m across, its top is 25 degrees above the horizon, 2% of the view, about 13 times your height
+    - a warm-toned broad mass, far to the right, 6-9 m away, about 1 m tall, 1 m across, it lies below the horizon, 2% of the view
+    - ground runs out to about 48 m; ground is 40% of the view
+    - sky 32% of the view; the horizon is 50% of the way down the view
+    First cuts (7 left). Break every target with the left button. Jump to reach the high ones. `take` for next, `take again` to retry. Use `take previous` to return to camp.
+    eye: /tmp/blind-shots/slot1/eye-5568.png
+    woke: time t=26195 your bar full foes=7 nearest=c0@10.9m ev="you died -- you stand up on the camp road, whole. On the screen: "Dodge its charge, then strike while it is spent."" run=r1 pic=251
+    t=26195 recruit hp1000/1000 @-26.9,0.0 y0.0 look 0/0
+2027-01-02T20:18:51.727Z SIDE
+    t=26195 recruit hp1000/1000 @-26.9,0.0 y0.0 look 0/0
+2027-01-02T20:18:51.727Z IMAGE
+    /tmp/blind-shots/slot1/eye-5568.png (31166 bytes)
+2027-01-02T20:18:53.203Z CALL
+    go c0

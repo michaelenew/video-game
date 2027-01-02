@@ -6,7 +6,7 @@
 - kind: tool
 - state: BUILT; evidence only: it cannot say whether something is fun, and testers see a plain picture, not the game's look; watched-over walks are diagnostic only
 - lives: `rig/README.md`; `rig/walks.py`; `rig/audit-transcript.py`; `rig/make-testers.py`; `.mcp.json`; [observed](../operations/observed.md); [affinities](../operations/affinities.md)
-- needs: play-text-game, eye-quick-picture
+- consists of: play-text-game, eye-quick-picture
 - try: `python3 rig/walks.py ready underfall novice` then `python3 rig/walks.py status`
 
 ### play-text-game
@@ -15,8 +15,7 @@
 - kind: tool
 - state: BUILT; some newer first-hour steps may not yet be read by it (not re-verified)
 - lives: `crates/play/src/lib.rs`; `crates/play/src/observe.rs`; `crates/play/src/main.rs`; `scripts/play.sh`; [play playbook](../../world/playbook/tools/play.md); [code map play](../code/play.md)
-- via: play
-- needs: eye-quick-picture, input-controls, tutorial-halls, play-bot-skill, play-reflexes, play-sight-modes, play-start-scenarios, eye-words
+- consists of: eye-quick-picture, play-bot-skill, play-reflexes, play-sight-modes, play-review-strip, play-jump-measure, play-start-scenarios, eye-words
 - try: `cargo run --release -p play -- --log s.txt 'start underfall novice'`
 
 ### tell-prose-rig
@@ -25,7 +24,7 @@
 - kind: tool
 - state: BUILT; prose cannot judge a picture; some rating-sheet items are stand-ins
 - lives: `crates/tell/src/main.rs`; `crates/tell/src/journey.rs`; `crates/tell/src/first_hour.rs`; [0047](../../design/exploration/0047_the_game_told_in_prose.md); [code map](../code/tools-and-tests.md); [telling play back (feel and engagement research)](../../design/feel-and-engagement.md)
-- needs: hunt-scripted-hunter, play-text-game, input-controls, hunt-class-plans, hunt-report, tell-verb-sheet, tell-narration, tell-fight-measures, tell-fair-punishing, tell-screen-text
+- consists of: tell-verb-sheet, tell-narration, tell-readers, tell-fight-measures, tell-fair-punishing, tell-screen-text
 - try: `cargo run --release -p tell -- journey champion --save story.replay`; `cargo run --release -p tell -- first-hour`
 
 ### eye-quick-picture
@@ -34,8 +33,7 @@
 - kind: tool
 - state: BUILT; not the game's renderer
 - lives: `crates/eye/src/lib.rs`; `crates/eye/src/pods.rs`; `crates/eye/examples/shot.rs`
-- via: eye
-- needs: terrain-asks-rule, camera-eye, glide-pods, eye-raster-scene, eye-draws-things
+- consists of: eye-raster-scene, eye-draws-things, eye-draws-ground, eye-words
 - try: `cargo run --release -p eye --example shot`
 
 ### hunt-scripted-hunter
@@ -44,8 +42,7 @@
 - kind: tool
 - state: BUILT; trap: the quarry-fight program fights the opening's tail, not the first hunt's animal
 - lives: `crates/hunt/src/lib.rs`; `crates/hunt/src/bin/bredfight.rs`; `crates/hunt/src/bin/quarryfight.rs`; `crates/hunt/src/bin/opening.rs`; `crates/hunt/examples/underfall_exchange.rs`; [code map](../code/hunt.md)
-- via: hunt
-- needs: aiming, input-controls, hunt-class-plans, hunt-report, hunt-duel, hunt-bred-fights
+- consists of: hunt-class-plans, hunt-report, hunt-duel, hunt-course-runners, hunt-bred-fights, hunt-hand-audit
 - try: `cargo run -p hunt --bin fight -- --repeats 5`; `cargo run --release -p hunt --bin bredfight -- --kind 65 --by beginner --class champion --repeats 10`
 
 ### tend-morph-reader
@@ -54,7 +51,7 @@
 - kind: tool
 - state: BUILT
 - lives: `crates/tend/src/lib.rs`; [morph in play](../../world/systems/morph-in-play.md)
-- needs: egg-and-trophies, tend-morph-stance
+- consists of: tend-morph-stance
 - try: `./scripts/test-all.py -p tend`
 
 ### gate-and-test-runner
@@ -63,7 +60,6 @@
 - kind: tool
 - state: BUILT; nothing else runs it, everything runs on the machine
 - lives: `scripts/gate.sh`; `scripts/test-all.py`; `scripts/versus-check.sh`; [build notes](../../world/budgets/build.md); [operations](../operations.md)
-- needs: cargo-build-scripts
 - try: `./scripts/cargo.sh fmt --all && ./scripts/gate.sh`; `./scripts/test-all.py -p sim --only combat,feel`
 
 ### cargo-build-scripts
@@ -72,7 +68,6 @@
 - kind: tool
 - state: BUILT; a cold container takes 20 to 30 minutes to warm
 - lives: `scripts/cargo.sh`; `scripts/warm.sh`; `scripts/seed-target.sh`; `scripts/game-bin.sh`; `scripts/clean-targets.sh`
-- needs: none
 - try: `./scripts/warm.sh --state`; `./scripts/cargo.sh --report`
 
 ### screenshot-reel-tools
@@ -81,7 +76,6 @@
 - kind: tool
 - state: BUILT; needs extra tools installed; a quick build runs the simulation at half speed
 - lives: `scripts/screenshot.sh`; `scripts/places.sh`; `scripts/reel.sh`; `scripts/profile.sh`; `scripts/contact-sheet.py`; `scripts/advancement-film.sh`
-- needs: cargo-build-scripts, setup-tools-script
 - try: `GAME_ARGS="--underfall" SHOT_AT=x,z,y ./scripts/screenshot.sh out.png`
 
 ### setup-tools-script
@@ -90,7 +84,6 @@
 - kind: tool
 - state: BUILT; the session-start hook may be unneeded (tell the owner if so)
 - lives: `scripts/setup-tools.sh`; `.claude/hooks/session-start.sh`
-- needs: none
 - try: `./scripts/setup-tools.sh shot > target/setup-tools.log 2>&1 &`
 
 ### web-smoke-tool
@@ -99,7 +92,6 @@
 - kind: tool
 - state: BUILT; the quick form skips some drawing; the full form runs before main
 - lives: `scripts/web-smoke.sh`; `crates/web/build-game.sh`; [web design](../../design/web.md)
-- needs: setup-tools-script (design: the script tells you to install the tools with it; scripts/web-smoke.sh)
 - try: `./scripts/web-smoke.sh`
 
 ### frame-table-tool
@@ -108,7 +100,6 @@
 - kind: tool
 - state: BUILT
 - lives: `crates/sim/src/bin/frametable.rs`; `crates/sim/src/moves.rs`
-- needs: move-tables, overlay-hitbox-rule
 - try: `cargo run -p sim --bin frametable`
 
 ### fightspace-tool
@@ -117,7 +108,6 @@
 - kind: tool
 - state: BUILT
 - lives: `crates/sim/src/bin/fightspace.rs`; `crates/sim/src/fightspace.rs`; [fight spaces](../../design/fight-spaces.md)
-- needs: fight-space-rule, fight-space-measure
 - try: `cargo run --release -p sim --bin fightspace`
 
 ### camcheck-tool
@@ -126,7 +116,6 @@
 - kind: tool
 - state: BUILT
 - lives: `crates/view/examples/camcheck.rs`; [camera](../engine/camera.md)
-- needs: terrain-asks-rule, camera-rig
 - try: `cargo run -p view --example camcheck -- underfall "x,z,from; ..."`
 
 ### movement-check-tools
@@ -135,7 +124,7 @@
 - kind: tool
 - state: BUILT; results pinned in committed files
 - lives: `crates/sim/src/bin/envelope.rs`; `crates/sim/src/bin/courses.rs`; `crates/sim/src/bin/critcheck.rs`; `crates/sim/src/search.rs`; `crates/sim/tests/fixtures/envelope.txt`
-- needs: bulwark-not-a-mover-rule, jump-courses, creature-reach-checks, movement-envelope
+- consists of: movement-envelope, creature-reach-checks
 - try: `cargo run --release -p sim --bin envelope`; `cargo run --release -p sim --bin courses`
 
 ### bake-tuning-tool
@@ -144,7 +133,6 @@
 - kind: tool
 - state: BUILT; a test fails if the committed file differs from what it would write
 - lives: `crates/sim/src/bin/bake_tuning.rs`; `crates/sim/src/tuned.rs`
-- needs: oven-baked-tuning
 - try: `cargo run -p sim --bin bake_tuning`
 
 ### anim-bake-tool
@@ -153,7 +141,7 @@
 - kind: tool
 - state: BUILT
 - lives: `crates/anim/src/bin/bake.rs`; `crates/anim/src/bin/audit.rs`; `crates/anim/src/clips/mod.rs`; [animation design](../../design/animation.md)
-- needs: move-tables, anim-bake-intent, anim-contact-sheets, anim-attack-track
+- consists of: anim-bake-intent, anim-contact-sheets, anim-attack-track, anim-beast-clips
 - try: `cargo run -p anim --bin bake`; `cargo run -p anim --bin audit`
 
 ### creature-generator-tools
@@ -162,7 +150,7 @@
 - kind: tool
 - state: PARTLY: built; the committed animal table and nine saved skins differ from what the code now writes; owner asked whether to re-bake
 - lives: `crates/sim/src/bin/generate.rs`; `crates/sim/src/bin/breedcheck.rs`; `crates/sim/src/bin/beastcheck.rs`; `scripts/bake-bred.sh`; [creatures](../creatures.md)
-- needs: bred-table, creature-generator, creature-reach-checks
+- consists of: creature-reach-checks
 - try: `cargo run -p sim --bin breedcheck`; `cargo run --release -p sim --bin generate -- --dry`
 
 ### look-sheets-tool
@@ -171,5 +159,4 @@
 - kind: tool
 - state: BUILT
 - lives: `crates/look/examples/skies.rs`; `crates/look/examples/atlas.rs`; `crates/look/examples/cover.rs`; `crates/look/examples/palettes.rs`
-- needs: look-wash-strokes, look-contact-sheet, anim-contact-sheets
 - try: `cargo run -p look --example skies`

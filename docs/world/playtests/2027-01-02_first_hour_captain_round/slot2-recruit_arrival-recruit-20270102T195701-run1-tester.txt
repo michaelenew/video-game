@@ -1,0 +1,64 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Sent `help`. `start underfall recruit` was refused (slot pinned), so I ran `start recruit_arrival recruit`. I arrived on the east rise at @86,-17 holding a guard's spear. I could see a captain with a blue "lesson" ring about 114 m off.
+   frame 300: `go captain` failed (not a valid target). I walked forward with `raw w`, then `go -27 -6` (the captain's marker).
+   frame 1437: Arrived at the captain (teacher). It said "take or use to train". `take` started "First cuts (7 left)", a practice course of floating cube targets.
+   frames 1520-2091: Killed targets on the ground with `do approach cN` then `raw lmb 20`. Each kill showed "1 in red".
+   frames 1848-2071: Targets that fly high (c4, c6) were out of reach. I tried `raw jump+lmb` and then jump then lmb. Neither worked.
+   frame 2361: `do approach c1` reported "stuck". c1 was sitting on a grey block. I jumped forward (w+jump) onto the block.
+   frame 2432: A bare `take` reset the course to 7 left, so I did it again. Chaining commands with `;` worked.
+   frame 3377-3397: First high target killed. I looked at it, did `raw jump 3`, then `raw lmb 10`, and the swing landed in the air.
+   frames 4290, 5077: Killed c4, then c1 (stood on its block and looked down). "Course complete" at frame 5077. A later `take` just restarted the same course.
+   frames 5318-6965: Explored the camp. `take previous` put me at @-62,24. I found five veterans (Champion, Shadow Reaver, Blood mage, Elementalist, Dual mage), each showing a class move or item. `take`, `use` and lmb on them did nothing.
+   frames 7687-10344: Tried dodge, crouch and jump (jump y3.6). Walked to (-30,80) and into a water valley full of brown trunks. Climbed a slope to y6.5.
+   frames 11544-13308: Followed the valley east and got stuck against a wall. `raw w+jump` climbed a slope to y7.
+   frame 13805: Went back to the start point (86,-17).
+   frame 15239: Went back to the camp and tried lmb on a veteran. It had no effect.
+   frames 16209-18535: Redid the course: all 7 targets, using approach, aim-up and jump-swing. The course went from "7 left" to "Course complete" at frame 18535.
+   frames 19196-19438: At the cliff wall I used `hop` and crossed the low fence (hop 1 rose 4 m, hop 2 "made").
+   frame 20501: Jumped up the stepped cliff and hung by the hands from a ledge. Holding w+jump did nothing from the hang.
+   frame 21044: `climb -40 -40` worked and put me on top of the ledge (y6.0).
+   frames 21954-22904: Further climbs by steps; one `climb` auto-path walked me back down.
+   frames 23748-25651: Swam the valley, then `climb 134 39` and `climb 135 0`. I reached y11.3 on the east cliff and did `look round` (far ground 780 m away, 100 m above).
+   frames 27175-32504: Swam, then walked and climbed through a forest hill. `climb 0 100` gave a view of a sandy bank.
+   frames 34304-36728: Walked far west to @-316,103, then north to @-317,42 (y7). Everything there was cliff wall and turf, with no creatures or buildings.
+   frame 36728: Stopped (session 10:12).
+
+2. The moments
+   Arrival: I expected a tutorial or a fight. What I got was a quiet rise with a captain 114 m off (frame 0, obs). The captain's blue ring led to a target-cube practice course.
+   First sight: the captain's board and ring, and a hunter standing still, about 114 m away (frame 0).
+   First fight: none. The only "fights" were the practice targets, first kill at frame 1540. Nothing attacked me.
+   First death: did not die. My bar stayed full the whole session.
+
+3. Where I was lost, bored or stuck
+   - frame 0: `go captain` failed because the captain has no id. I had to walk by hand and then by coordinates.
+   - frames 1848-1974: I could not reach the high targets. `raw jump+lmb` did nothing. It only worked when I looked up at the target, then sent `raw jump 3` and `raw lmb 10` separately, and stood about 1.3 m under it (frame 3377; kill at 3397).
+   - frame 2361: stuck when the last target sat on top of a block. I had to guess that I should jump onto the block.
+   - frames 2432, 5078, 18566: `take` after finishing the course just restarted it. I never found a second lesson.
+   - frames 6965-7358, 15239: The five veterans are only displays. `take`, `use` and lmb did nothing. I wasted time on them.
+   - frames 11544, 29605: Stuck against a wall and against a trunk. `go` and `climb` only use ground I have already seen, so I had to turn and try things by hand.
+   - frame 20501: I hung by the hands from a ledge and pressing jump or w did nothing. `climb <x> <z>` got me out.
+   - frames 13308-36728: Long walks through valleys and cliff walls with nothing to meet. I was bored.
+
+3b. Where I was when I stopped, and why
+   frame 36728: Standing on a cliff wall at @-317,42, y7. Reason: something else. I had passed 10 minutes of game time and about 110 commands, and the far west held only cliffs and turf.
+   What I still wanted: find anything beyond the camp (a creature, a wreck, a real fight), use a veteran's class move, and find a second lesson. Nothing stopped me except that I decided to stop. I found no way to do any of them.
+
+4. I wish I could ...
+   - `go captain` or `go <name>`, when I first wanted to reach the teacher. Only landmarks and ids worked.
+   - Learn a veteran's move or take an item from one. I walked up to each and nothing happened.
+   - Know how the target course ends and what comes after "Course complete". Every `take` repeated it.
+   - Have jump+attack work in a single `raw jump+lmb`.
+   - Tell which target is the one I can't see, since the last one was hidden behind a block (frame 2361).
+
+5. It would be cool if ...
+   - The veterans answered when I stood next to them (a prompt or a lesson).
+   - Something lived out in the valleys, so that walking far (frames 13308-36728) found something.
+   - The captain handed out a new lesson (the dodge or a class move) after the course was done.
+
+6. Would I go on?
+   Partly. The target course had a small puzzle in the high cubes, and the climbing with `climb` and `hop` worked and felt good (frame 21044). But I never met anything alive, and after frame 5077 nothing new was offered. I'd go on if the veterans or a second lesson did something.
+
+7. Answers at pauses
+   The game asked no questions at a pause.

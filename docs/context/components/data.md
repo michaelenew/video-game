@@ -6,7 +6,6 @@
 - kind: data
 - state: BUILT; generated
 - lives: `crates/view/src/baked.rs`; `crates/anim/src/clips/mod.rs`
-- needs: anim-bake-tool, anim-bake-intent
 - try: `cargo run -p anim --bin bake`
 
 ### challenge-course-tables
@@ -15,8 +14,6 @@
 - kind: data
 - state: BUILT; coverage gaps PROPOSED
 - lives: `crates/sim/src/targetcourses.rs`; `crates/sim/src/targets.rs`; [courses](../first-hour/courses.md)
-- via: sim::targets
-- needs: none
 - try: `cargo run --release -p tell -- course champion 1`
 
 ### underfall-growth-table
@@ -25,8 +22,6 @@
 - kind: data
 - state: BUILT
 - lives: `crates/sim/src/underfall/growth.rs`; `crates/sim/tests/growth.rs`; [underfall lessons](../places/underfall-lessons.md); [teem round](../../world/teem/README.md); [teeming by rule](../../world/teeming-by-rule.md)
-- via: growth
-- needs: atlas-plan
 - try: `cargo run --release -p sim --example growthmap -- x0 x1 z0 z1 ppm out.ppm`
 
 ### versus-stage-table
@@ -35,7 +30,6 @@
 - kind: data
 - state: BUILT
 - lives: `crates/sim/src/versus.rs`; `crates/sim/tests/versus.rs`
-- needs: drifts-rule
 - try: `./scripts/versus-check.sh`
 
 ### first-cuts-course
@@ -44,4 +38,3 @@
 - kind: data
 - state: BUILT (its `up` sibling is OWED)
 - lives: `crates/sim/src/targetcourses.rs`; `crates/sim/tests/first_cuts.rs`; `crates/sim/tests/teacher_course.rs`; `crates/hunt/src/course.rs` (`Runner::first_cuts`, plays `FIRST_CUTS_BARE`); `crates/hunt/tests/hints.rs`; `crates/play/src/lib.rs` (`at_teacher`, uses `sim::targets::has_lesson`); [courses](../first-hour/courses.md)
-- needs: challenge-course-tables, kit-recruit, harrowgate-training-yard

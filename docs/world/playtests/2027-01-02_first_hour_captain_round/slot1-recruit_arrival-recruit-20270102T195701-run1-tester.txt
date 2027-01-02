@@ -1,0 +1,59 @@
+REPORT
+
+1. What I did, in order
+   frame 0: `help`, then `start recruit_arrival recruit` (the `start underfall recruit` I tried first was refused; this slot is pinned to recruit_arrival). I appeared on the east rise at @86,-17 holding a guard's spear. The view listed a captain at a board with a blue ring, five hunters, and big grey cliffs.
+   frame 300: `go captain` was refused because there is no such target. I walked forward with `raw w` instead. The obs then showed "Training teacher by a glowing marker @-27.5,-6.0".
+   frame 1426: `go -27.5 -6` arrived at the captain. `take` started a practice course of 7 targets ("First cuts").
+   frames 1427-3279: I went to each target with `go cN` and struck it with `look at cN; raw w+lmb 40`. Three targets (c4, c6, and one more) hung about 5 m up. Holding jump+lmb in one `raw` did nothing. Two separate steps worked: `raw jump 10; raw lmb 1; raw lmb 1; raw lmb 1; step 30` (frames 2834-2864 and 3070-3113).
+   frame 3279: "Course complete" (0 left). `take` restarted the course at 7 targets. `take previous` teleported me to @-62,24 (frame 3281).
+   frames 3309-4131: I looked round, then walked west and south-west, and climbed onto high ground (y10.4). I saw four-legged creatures: b65 (~5 m tall), b66, b67 and b68 (~2 m).
+   frames 4586-5559: first fight. b65 ran at me. A violet lane appeared on the floor ahead of it, then turned red, then it charged. I sidestepped with `raw a+dodge 8` and `raw d+dodge 8`. After each charge it hung its head with the frill down, and I hit it for 15 and 8.
+   frames 5603-6433: I gave up chasing it and walked back to camp. I saw the captain's camp and the hunters at 6733.
+   frame 6855: I stood next to the Champion.
+   frames 7221-9850: I tried `use` and `take next` at the captain; both only gave the same course again. I walked east to the start point.
+   frames 9879-16713: walked north and tried to climb cliff faces with `raw w+jump`; I could not get up them. `climb -78 120` ran 40 s and only wandered along the slope.
+   frames 17953-25437: I walked south and east along the base of tall towers and cliffs. `hop run 1s` at 21176 rose 2.6 m and landed level. `do goto 200 -17` at 23907 stopped "stuck: no nearer the goal for 25s".
+   frame 27179: back at the captain via `go`.
+   frames 28509-29965: second fight, this time on the small ones. I got a kill on b66 (10 per hit, five hits; frame 29965, "killed b66 ... it goes down"). Several times I missed swings because the crosshair was over the creature instead of on it. The big one kept hitting me with charges and stomp discs; I rolled out of the lanes each time.
+   frames 30010-30560: I hit b65 for 15 in its recovery window, then dodged a charge from behind. The small ones kept away.
+   frame 32729: I stood at the Champion and swung the spear (frame 32769). There was no hit event. I crouched at 32809 and tried dodge+jump at 32839; nothing visible happened.
+   frame 33912: I walked to a grey walled structure at @-165,40. At 34242 a gold diamond appeared floating over the big animal.
+   frames 34583-35634: I landed more hits on b65. Its bar went from full to about eight tenths (frames 35128 and after). I saw a new move at 35521: its tail lifts with quills standing, then "quills fly out from it" at 35559. I was not hit.
+   frame 36051: stopped. The clock read 10:00 and 226 pictures had been taken. I was standing near b65, which had its head up.
+
+2. The moments
+   Arrival: (frame 0) I expected a quiet camp. I got a green rise with a huge grey cliff, a captain with a blue ring 113 m away, and a hunter group. I walked to the captain by coordinates (frame 1426).
+   First sight: (frame 4131) "a four-legged creature, about 5 m d67 walking away", then its three small followers at frame 4197. I approached out of curiosity.
+   First fight: (frames 4586-5559) I expected a simple trade of blows. Instead it telegraphed: a violet lane that turned red (frame 4829), a charge, then head down with the frill flat as a recovery window (frame 4876). I hit it for 15 (frame 4960). It is slow to kill: the bar sat around nine tenths after many exchanges.
+   First death: did not die. My bar stayed full the whole session.
+
+3. Where I was lost, bored or stuck
+   - frame 300: `go captain` gave no_target, and `obs` does not list ids for NPCs. I only found the marker coordinates after walking.
+   - frames 1866-2086: the hanging target c4 was out of reach. I tried `raw jump+lmb` and `raw jump`, then `raw lmb`, and nothing worked until the separate-step sequence, which reached y2.5. I worked it out by trial and error.
+   - frames 3281 and 9851: `take previous` teleported me with no message about where I had gone. I did not know where the camp was relative to the start.
+   - frames 9879-16713 and 21023-25437: cliffs and slopes. `climb` just ran 40 s and stopped ("40s are up"); `raw w+jump` rolled me back down. About 6000 frames were spent in cliff-hugging walks. `do goto 200 -17` stopped "stuck".
+   - frames 28947-29965 and later: many swings missed because the crosshair was above the creature at close range. `look at <creature>` kept a downward pitch, and the look also lags, so a hit window can pass. I lost several recovery windows this way.
+   - frame 5603: `go` was refused during a fight ("screen_only") while the beast was walking away, so I could not use the bot to walk off. I had to steer by hand.
+   - frame 32769: the Champion and the other hunters took no damage and gave no response. I did not learn what they do.
+
+3b. Where I was when I stopped
+   frame 36051: in the valley at @-204.7,51.1, fighting b65 with its bar at about eight tenths. The session clock had reached 10:00. I stopped because the minimum play time was reached, not because I ran out of things to do. It was "something else": time limit met, and the fight was still going.
+   I still wanted to finish b65, find out what the gold diamond meant, and find out whether the captain teaches more than the one course. Nothing in the game stopped me; I simply stopped at the time minimum.
+
+4. I wish I could ...
+   - Walk to the captain or a hunter by name ("go captain") instead of hunting for coordinates (frame 300).
+   - Know which key attacks high and which low. Swings passed over small beasts at close range (frames 29904, 34961), and I could not tell whether that was my aim or its position.
+   - Turn faster in a fight. `look at` lags, and the lane-and-window timing left no room (frames 30140-30397).
+   - Leave the second-level practice loop. `take` after the course ends just restarts it (frame 3280), and `take next` does the same (frame 7223).
+   - Get a hint about how to climb. Three cliffs stopped me (frames 10809, 21023, 31462).
+
+5. It would be cool if ...
+   - The big creature had a visible health number, so I could tell whether my 8 and 15 damage hits were making progress. Its bar showed "full" again after a gap at frame 29180.
+   - The hunters at camp responded when struck (frame 32769), or showed their class moves more often. The "bright set piece" (frame 6855) is one line and then nothing.
+   - There was a way to tell what the gold diamond (frame 34242) and the blue ring mean without guessing.
+
+6. Would I go on?
+   Yes, for the fight. The lane / charge / exhausted-head loop is readable and fair: I dodged about a dozen charges and was never hurt, and each clean hit after a dodge felt earned. I would stop going on at the cliff-walking, which wasted the middle of the session.
+
+7. Answers at pauses
+   The game did not ask me any question at a pause.

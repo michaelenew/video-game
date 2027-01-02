@@ -8,7 +8,6 @@ One entry per piece, each with its own state. Format: [README](README.md). Writt
 - kind: system
 - state: BUILT
 - lives: `crates/sim/src/bits.rs`
-- needs: (none)
 - try: `grep -rn "bits::" crates/sim/src | head`; `./scripts/test-all.py -p sim --only snapshot_fields`
 
 ### camera-eye
@@ -17,7 +16,6 @@ One entry per piece, each with its own state. Format: [README](README.md). Writt
 - kind: system
 - state: BUILT
 - lives: `crates/sim/src/camera.rs`; `crates/sim/tests/air_camera.rs`; `crates/sim/tests/eye_bubble.rs`; [camera page](../engine/camera.md)
-- needs: terrain-queries
 - try: `cargo run -p view --example camcheck`; `./scripts/test-all.py -p sim --only air_camera,eye_bubble`
 
 ### creature-climb
@@ -26,7 +24,6 @@ One entry per piece, each with its own state. Format: [README](README.md). Writt
 - kind: system
 - state: BUILT
 - lives: `crates/sim/src/climb.rs`; `crates/sim/tests/ledge.rs`; `crates/sim/tests/ledge_fall.rs`; `crates/sim/tests/ledges.rs`
-- needs: none
 - try: `./scripts/test-all.py -p sim --only ledge,ledge_fall,ledges`
 
 ### floor-hazards
@@ -35,7 +32,6 @@ One entry per piece, each with its own state. Format: [README](README.md). Writt
 - kind: system
 - state: BUILT
 - lives: `crates/sim/src/hazard.rs`; `crates/sim/tests/hazards.rs`; [hunt machinery (P4)](../../design/hazards.md)
-- needs: hunt-lore-room, terrain-queries
 - try: `./scripts/test-all.py -p sim --only hazards`
 
 ### lingering-effects
@@ -44,7 +40,6 @@ One entry per piece, each with its own state. Format: [README](README.md). Writt
 - kind: system
 - state: BUILT; the Elementalist's stones are deliberately separate
 - lives: `crates/sim/src/effects.rs`; `crates/sim/tests/effects.rs`; `crates/hunt/tests/effects_headroom.rs`
-- needs: world-snapshot, bit-masks, move-tables, terrain-queries
 - try: `./scripts/test-all.py -p sim --only effects`; `./scripts/test-all.py -p hunt --only effects_headroom`
 
 ### cataclysm-debris
@@ -53,7 +48,6 @@ One entry per piece, each with its own state. Format: [README](README.md). Writt
 - kind: system
 - state: BUILT
 - lives: `crates/sim/src/debris.rs`; `crates/sim/tests/debris.rs`; `crates/sim/tests/cataclysm.rs`
-- needs: kit-elementalist, world-snapshot, lingering-effects (inferred from its header)
 - try: `./scripts/test-all.py -p sim --only debris,cataclysm`
 
 ### input-controls
@@ -62,7 +56,6 @@ One entry per piece, each with its own state. Format: [README](README.md). Writt
 - kind: system
 - state: BUILT
 - lives: `crates/sim/src/input.rs`; [controls](../../design/controls.md); [0001 control budget](../../design/exploration/0001_control_budget.md); [0007 core kits](../../design/exploration/0007_core_kits.md)
-- needs: (none)
 - try: `grep -n "pub struct Input" crates/sim/src/input.rs`
 
 ### egg-and-trophies
@@ -71,7 +64,6 @@ One entry per piece, each with its own state. Format: [README](README.md). Writt
 - kind: system
 - state: BUILT; the morph's own state is a separate entry
 - lives: `crates/sim/src/keep.rs`; `crates/sim/tests/keep.rs`; `crates/sim/tests/morph_meal.rs`; [0022](../../design/exploration/0022_crossbreeding.md)
-- needs: world-snapshot
 - try: `./scripts/test-all.py -p sim --only keep,morph,morph_meal`
 
 ### hunt-lore-room
@@ -80,7 +72,6 @@ One entry per piece, each with its own state. Format: [README](README.md). Writt
 - kind: system
 - state: BUILT
 - lives: `crates/sim/src/lore.rs`; `crates/sim/tests/lore.rs`; [hunt machinery (lore)](../../design/hazards.md)
-- needs: world-snapshot
 - try: `./scripts/test-all.py -p sim --only lore,snapshot_fields`
 
 ### noise-ring
@@ -89,5 +80,4 @@ One entry per piece, each with its own state. Format: [README](README.md). Writt
 - kind: system
 - state: BUILT; its header wrongly says the game has no sound, which is stale
 - lives: `crates/sim/src/noise.rs`; `crates/sim/tests/senses.rs`
-- needs: hunt-lore-room
 - try: `./scripts/test-all.py -p sim --only senses`
