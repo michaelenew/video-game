@@ -8250,6 +8250,18 @@ pub fn first_rouse_share() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstRouseShare))
 }
 
+/// Frames the first hunt's animal draws breath after a close move.
+pub fn first_breath() -> i32 {
+    oven::scalar(Scalar::FirstBreath)
+}
+
+/// How much of its health the first hunt's animal must have lost before it
+/// uses its quick moves: the bite and the back kick, whose warnings barely
+/// outlast a reaction.
+pub fn first_quick_after() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstQuickAfter))
+}
+
 /// How many of its own lengths off the first hunt's animal notices a fighter
 /// standing still.
 pub fn first_notice_lengths() -> Fx {

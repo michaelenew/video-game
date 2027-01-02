@@ -1916,6 +1916,8 @@ scalars! {
     FirstRouseShare,  "Bred creatures", "The first hunt's animal, spent, rouses when it has lost this share of its health in one rest", Fixed, fx(5,100), fx(100,100);
     FirstNoticeLengths, "Bred creatures", "The first hunt's animal notices a fighter, still or not, within this many of its own lengths", Fixed, fx(1,1), fx(10,1);
     FirstRouseRange,  "Bred creatures", "Roused by somebody further off than this (m), the first hunt's animal spits at once, with no Shake", Fixed, fx(1,1), fx(12,1);
+    FirstQuickAfter,  "Bred creatures", "The first hunt's animal keeps its quick moves (bite, back kick) back until it has lost this share of its health", Fixed, 0, fx(100,100);
+    FirstBreath,      "Bred creatures", "The first hunt's animal draws breath after each close move (not the charge): frames before it chooses another", Frames, 0, 300;
     FirstGuardShare,  "Bred creatures", "First quarry damage share between attacks", Fixed, 0, fx(100,100);
     FirstBraceShare,  "Bred creatures", "First quarry damage share in windup and active frames", Fixed, 0, fx(100,100);
     UnderfallHealthShare, "Bred creatures", "Health share of the Underfall kinds", Fixed, fx(1,100), fx(100,100);
@@ -3091,6 +3093,15 @@ fn species_baked(id: SpeciesId, index: usize) -> i32 {
     crate::objective::ObjectiveField::ALL
         .get(field)
         .map_or(0, |f| f.neutral())
+}
+
+/// A knob by its key in `tuned.rs`, for the tools that try a value without
+/// committing it (`bredfight --set Name=raw`).
+pub fn scalar_named(name: &str) -> Option<Scalar> {
+    Scalar::IDENTS
+        .iter()
+        .position(|n| *n == name)
+        .map(|i| Scalar::ALL[i])
 }
 
 pub fn scalar(s: Scalar) -> i32 {

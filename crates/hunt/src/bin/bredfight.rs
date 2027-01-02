@@ -243,6 +243,14 @@ fn main() {
         Some(k) => k.split(',').filter_map(|s| s.trim().parse().ok()).collect(),
         None => vec![3, 4, 20],
     };
+    // `--set Knob=raw[,Knob=raw]`: try Oven knobs without committing them.
+    if let Some(list) = arg("--set") {
+        for pair in list.split(',') {
+            let (name, raw) = pair.split_once('=').expect("--set Knob=raw");
+            let knob = sim::oven::scalar_named(name).unwrap_or_else(|| panic!("no knob {name}"));
+            sim::oven::set_scalar(knob, raw.parse().expect("raw number"));
+        }
+    }
     if arg("--flesh").as_deref() == Some("off") {
         sim::oven::set_scalar(sim::oven::Scalar::BredFlesh, 0);
     }
