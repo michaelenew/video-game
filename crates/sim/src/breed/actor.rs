@@ -90,9 +90,6 @@ pub enum Surface {
 #[derive(Clone, Copy, Debug)]
 pub struct Actor {
     pub genome: Genome,
-    /// The move in hand gives no recovery: the first of a chained pair
-    /// ([`super::world::chains`]). Scratch, set from the record each step.
-    pub cut: bool,
     pub posture: Posture,
     /// Where it stands, on the floor, in the world.
     pub at: V3,
@@ -223,7 +220,6 @@ impl Actor {
             settling: false,
             surface: Surface::Floor,
             in_water: false,
-            cut: false,
             about: About::default(),
             roll: V3::ZERO,
             age: 0,
@@ -526,7 +522,6 @@ impl Actor {
         self.age += 1;
         let before = self.root();
         let rate = self.turn_rate();
-        let cut = self.cut;
         match &mut self.act {
             Act::Stand => {}
             Act::Under { frames, turn } => {
@@ -580,7 +575,7 @@ impl Actor {
                         turn: Fx::ZERO,
                     };
                 } else if let Some((spec, m)) = entry
-                    && *frame >= Self::span(cut, &spec)
+                    && *frame >= strike::frames(&spec)
                 {
                     // Where the move carried it, facing the way it ended.
                     let end = strike::aimed_for(&self.genome, &m, *bearing, *distance).struck;
@@ -608,7 +603,7 @@ impl Actor {
     pub(super) fn swung(&self) -> Fx {
         match self.striking() {
             Some((spec, frame, motion)) => {
-                let share = Fx::ratio(frame, Self::span(self.cut, &spec).max(1)).min(Fx::ONE);
+                let share = Fx::ratio(frame, strike::frames(&spec).max(1)).min(Fx::ONE);
                 wrap_half(self.facing.add(motion.struck.yaw.mul(share)))
             }
             None => self.facing,
@@ -633,7 +628,7 @@ impl Actor {
         let in_by = spec.startup - spec.startup / 3;
         let out_over = spec.recovery - spec.recovery / 4;
         let coming = Fx::ratio(frame, in_by.max(1)).min(Fx::ONE);
-        let going = Fx::ratio(Self::span(self.cut, &spec) - frame, out_over.max(1)).min(Fx::ONE);
+        let going = Fx::ratio(strike::frames(&spec) - frame, out_over.max(1)).min(Fx::ONE);
         let share = crate::math::smoothstep(coming.min(going).max(Fx::ZERO));
         Some((self.at, to, share))
     }
@@ -698,16 +693,6 @@ impl Actor {
     }
 
     /// The kit index of a move it has.
-    /// How long the move in hand lasts: all of it, or with no recovery when it
-    /// is the first of a chained pair.
-    fn span(cut: bool, spec: &MoveSpec) -> i32 {
-        if cut {
-            spec.startup + spec.active
-        } else {
-            strike::frames(spec)
-        }
-    }
-
     pub fn kind_at(&self, kind: MoveKind) -> Option<usize> {
         (0..self.kit_len).find(|&k| self.kit[k].is_some_and(|(s, _)| s.kind == kind))
     }

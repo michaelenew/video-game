@@ -505,7 +505,6 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("UnbiddenDamage", 60), // dual_mage.ascension,_an_unbidden_strike_hurts_her = 60
     ("HandOffset", 11796), // body.hand_out_from_the_centre_line = 0.18
     ("PillarHeightStart", 245760), // effects.pillar_height,_new = 3.75
-    ("FirstChainBelow", 0), // bred_creatures.the_first_hunt's_animal,_once_its_health_is_at_or_below_this_share,_chains_two_warned_moves_(stomp_then_tail_sweep,_charge_then_rear_slam)_and_opens_only_after_the_second;_0_is_never = 0
     ("BreedSightPoor", 655360), // breeding.poor_eyes_see_to_(m) = 10
     ("HillClock", 7200), // match.king_of_the_hill,_each_side's_clock = 7200
     ("StructureHeight", 117964), // stones.stone_height = 1.8

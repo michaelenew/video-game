@@ -79,7 +79,7 @@ recovery (`world::chains`, `Actor::cut`, `Brain::chain` kept in the top bit of t
 rest: no new bytes). Tried at 0.5, 0.7 and 0.95: it does NOT lengthen the fight
 (Champion 41-42 s, Reaver 28 s, Elementalist 26 to 33 s), and the Elementalist's
 longest dead stretch rises to 10-12 s. The cycle is not the limit; the bot hits in
-any opening. Kept off; remove if no use is found.
+any opening. REMOVED (2027-01-02, on the coordinator's order; the code is in edc8631 if ever wanted: `git show edc8631`). Do not build it again: the opening count, not the cycle, sets the length.
 
 
 ## The armed Recruit alone, on 8dfc57f/edc8631 (for the owner's open question)

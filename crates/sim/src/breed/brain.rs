@@ -119,9 +119,6 @@ pub struct Brain {
     hoof: Option<super::strike::Sphere>,
     last: Option<usize>,
     rest_until: i32,
-    /// The move it rests after was the first of a chained pair: its partner is
-    /// next ([`Brain::fight`]). Kept in the top bit of the saved rest.
-    chain: bool,
     /// Frames it rests after a move over and above [`Brain::commit`]'s pause:
     /// the first hunt's animal, standing spent for its hunter. Nought for every
     /// other, and part of what was built, not of the state.
@@ -241,7 +238,6 @@ impl Brain {
             }),
             last: None,
             rest_until: 0,
-            chain: false,
             spent: 0,
             base: 0,
             thrown: [0; build::MAX_MOVES],
@@ -961,20 +957,6 @@ impl Brain {
             return self.commit(me, k, rel, bearing, now);
         }
         if super::homes::is_first_quarry(&me.genome) {
-            // **The second of a chained pair**: stomp, then the tail sweep for
-            // a fighter who circled behind the planted foot; charge, then the
-            // rear slam for one who stepped out of the lane and stands by its
-            // front as it stops.
-            if self.chain
-                && let Some(last) = self.last.and_then(|k| me.kit[k]).map(|(s, _)| s.kind)
-                && let Some(k) = me.kind_at(match last {
-                    MoveKind::Charge => MoveKind::RearSlam,
-                    _ => MoveKind::TailSweep,
-                })
-            {
-                self.chain = false;
-                return self.commit(me, k, rel, bearing, now);
-            }
             // A lunge at the ribs stops against the animal. Projecting
             // it straight through to the other flank made the animal
             // reverse its turn every few steps. Use the same delayed
@@ -1638,16 +1620,7 @@ impl Brain {
         } else {
             0
         };
-        // **The first of a chained pair** gives no opening: its partner is the
-        // very next thing, begun the frame it is over.
-        self.chain = super::homes::is_first_quarry(&me.genome)
-            && matches!(spec.kind, MoveKind::Stomp | MoveKind::Charge)
-            && chain_hurt(self.base);
-        self.rest_until = if self.chain {
-            now + spec.startup + spec.active
-        } else {
-            now + super::strike::frames(&spec) + pause + self.spent + breath
-        };
+        self.rest_until = now + super::strike::frames(&spec) + pause + self.spent + breath;
         Choice::Strike {
             index: k,
             bearing: aim,
@@ -1750,16 +1723,6 @@ impl Lean {
     }
 }
 
-/// **Hurt enough to chain** (the first quarry): its health as the brain keeps
-/// it ([`Lean::base`], 31sts of its whole) is at or below what
-/// [`tuning::first_chain_below`] names.
-pub fn chain_hurt(base: u8) -> bool {
-    const WHOLE: i32 = 0x1f;
-    let below = tuning::first_chain_below();
-    let share = i32::from(base & 0x1f);
-    below > Fx::ZERO && share != 0 && share <= below.mul(Fx::from_int(WHOLE)).to_int()
-}
-
 fn cm_of(v: Fx) -> i16 {
     (v.raw() as i64 * 100 / 65536).clamp(i16::MIN as i64, i16::MAX as i64) as i16
 }
@@ -1823,7 +1786,7 @@ impl Brain {
             seen,
             rng: [self.rng.0 as u32, (self.rng.0 >> 32) as u32],
             last: self.last.map_or(Lean::NO_MOVE, |k| k as u8),
-            rest: (self.rest_until - now).clamp(0, 0x7fff) as u16 | (self.chain as u16) << 15,
+            rest: (self.rest_until - now).clamp(0, u16::MAX as i32) as u16,
             flags: self.returning as u8
                 | (self.sprung as u8) << 1
                 | (self.struck as u8) << 2
@@ -1865,8 +1828,7 @@ impl Brain {
         self.last_glance = newest;
         self.rng = Rng(l.rng[0] as u64 | (l.rng[1] as u64) << 32);
         self.last = (l.last != Lean::NO_MOVE).then_some(l.last as usize);
-        self.rest_until = now + i32::from(l.rest & 0x7fff);
-        self.chain = l.rest & 0x8000 != 0;
+        self.rest_until = now + l.rest as i32;
         self.returning = l.flags & 1 != 0;
         self.sprung = l.flags & 2 != 0;
         self.struck = l.flags & 4 != 0;
