@@ -503,3 +503,12 @@ fn floor_reach(kit: u8, up: i32, from: i32) -> bool {
     }
     false
 }
+
+#[test]
+#[ignore = "prints the camp start's line, for `--camp-save` pictures"]
+fn explore_camp_line() {
+    println!(
+        "LINE {}",
+        sim::harrow::start::recruit_camp_start().to_line()
+    );
+}
