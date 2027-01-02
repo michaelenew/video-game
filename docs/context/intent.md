@@ -22,8 +22,7 @@ to the fuller record. Read the section that bears on the work in hand before bri
   same for places, leaning on the lessons of the underfall. If the generated creature isn't good
   enough for a first fight, we improve the generator." (2026-12-27; first said 2026-12-17, plan
   §"the creature generator".) Never hand-shape one instance; improve the generator and show its output.
-- **Point at done work; do not ask for it again.** Before asking anyone to search for or build
-  something, look it up in this index. (2026-12-27: the reason this index exists.)
+- **Point at done work; do not ask for it again.** Before asking anyone to search for or build something, look it up in this index. (2026-12-27: the reason this index exists.)
 - **Animals are judged with their full skin.** "Animal proposals are judged with full skin."
   (2026-12-27.) Box or skeleton pictures are for debugging only. See [creatures](creatures.md).
 - **Generated animals are to reach the quality of the hand-written ones,** so every judgment and every hand
