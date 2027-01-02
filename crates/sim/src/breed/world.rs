@@ -3410,6 +3410,64 @@ pub fn stone_cue(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Optio
     Some(cue)
 }
 
+/// **The ground a sweeping move can strike, as the wedge it is**: the tail's
+/// sweep swings round its root, so its ground is a sector of a circle there,
+/// not the circle round everything it touches. Returns where it pivots, how far
+/// out it reaches, and the arc, as where it starts (turns, taken from the
+/// animal's rear) and how wide it is, and the small circle round the root that
+/// the parts too near it to make an arc still reach; nothing for any move that
+/// is not a sweep. Whoever stands outside both cannot be struck.
+pub fn blow_wedge(
+    l: &Live,
+    now: i32,
+    map_origin: V3,
+    place: &dyn Place,
+) -> Option<(V3, Fx, Fx, Fx, Fx)> {
+    if !l.alive() || l.act != 3 || l.kind as usize != homes::FIRST_HUNT {
+        return None;
+    }
+    let (kind, from, to, root) = with_kind(l.kind as usize, |k| {
+        let (spec, _) = k.actor.kit[l.index as usize]?;
+        Some((
+            spec.kind,
+            spec.startup,
+            spec.startup + spec.active,
+            build::proportions(&k.actor.genome).front,
+        ))
+    })?;
+    if kind != build::MoveKind::TailSweep {
+        return None;
+    }
+    let behind = l.facing().add(Fx::from_raw(Fx::ONE.raw() >> 1));
+    let pivot = l.pos().add(V3::from_turns(l.facing()).scale(root.neg()));
+    let mut probe = *l;
+    let (mut lo, mut hi, mut reach, mut inner, mut any) =
+        (Fx::MAX, Fx::MIN, Fx::ZERO, Fx::ZERO, false);
+    for f in from..to {
+        probe.act_a = f as i16;
+        let hit = blow_out(&probe, now, map_origin, place);
+        for s in &hit.spheres[..hit.count] {
+            let d = V3::new(s.at.x.sub(pivot.x), Fx::ZERO, s.at.z.sub(pivot.z));
+            let dist = d.flat_len();
+            let fat = s.radius.add(tuning::body_radius());
+            // Too near the root to make an arc: a small circle round it.
+            if dist <= fat.add(fat) {
+                inner = inner.max(dist.add(fat));
+                continue;
+            }
+            // The arc it covers, as seen from the pivot, and a little more
+            // where a sphere and a fighter's body are wide.
+            let mid = super::actor::wrap_half(crate::math::atan2_turns(d.z, d.x).sub(behind));
+            let half = crate::math::atan2_turns(fat, dist);
+            any = true;
+            lo = lo.min(mid.sub(half));
+            hi = hi.max(mid.add(half));
+            reach = reach.max(dist.add(fat));
+        }
+    }
+    (any || inner > Fx::ZERO).then(|| (pivot, reach.max(inner), behind.add(lo), hi.sub(lo), inner))
+}
+
 /// **The ground a move can strike**: the flat circle round every sphere the
 /// move's hit is made of ([`blow_out`], the spheres [`reaches`] tests a
 /// fighter against), over each of its live frames, widened by a fighter's
