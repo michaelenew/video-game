@@ -37,3 +37,12 @@ Scope: every stream building the first hour (the Underfall, the climb, the camp,
 State: agreed by the words above: one unbeatable monster (the pass breaker) and one or two near-unbeatable, big, slow, escapable ones; damage is never denied (no 'turned hit'; danger is what comes back); the Recruit fights the first hunt alone; the yard with hunters training on the shelf course; a ledge fight a well-timed dodge near the edge can win; a beast in the water; the Underfall as a race against the pass breaker. 45 to 55 minutes is a benchmark, not a quota: engagement over length, no padding.
 
 **2027-01-02, owner: "No breaking weapons, ever." and "Lean towards dark souls on the fight numbers."** A weapon no longer wears out: `Carry::landed_blow` only counts, the spear and maul never break; the two Oven knobs, the 'splinters'/'cracked' notes and the blows-left prose are removed; armour still wears. Reference for the numbers: `docs/design/references/fight-numbers.md`.
+
+## The owner on the pass breaker's size and shape (2027-01-02, later; relayed verbatim by the coordinator)
+
+Scope: the pass breaker in the Underfall (its passes across the pit). The owner's words:
+
+- "Th pass breaker should be huge. It's not its tail breaking through, it's its midsection cresting for a few moments then falling. It should expose about half its body width above the nominal plane of the ground, so less with heaved earth coming up its sides."
+- "I mean the version of the pass breaker we originally conceived for the cinematic - huge. I don't know if other work has made it smaller. It should be truly huge"
+
+State: direction, not yet built. The Underfall passes so far (up to 81802b6fc) draw the TAIL's scutes at the tail's girth with travelling humps; the owner wants the MIDSECTION, one great rounded back at the cinematic's full width, its crest about half that width above the ground's plane (less where heaved earth rides its flanks). Numbers first: [underfall-threat pictures](../../world/first-hour/underfall-threat/README.md).
