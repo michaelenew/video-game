@@ -35,8 +35,14 @@ What follows from it, for anyone making a change:
 
 **The owner, 2027-01-02, on a cache of compiled third-party libraries for the cold build:** "Precompiled external libs is fine
 as long as it's reasonably done. I could spin up a second repo to hold the precompiled modules and we could link by git
-submodules, for example. You tell me if there's a better way". Nothing is published until the owner says yes; what is being
-built and measured is in [the plan](../design/plans/operational-efficiency.md).
+submodules, for example. You tell me if there's a better way". **Then: "Publish them as release files on this repository."** **And on versions: "Make sure the compiler version and any
+other versions not covered by the lock is pinned and seldom updated. I don't want this to turn into a recurring hidden
+cost."** So: the inventory of every version that decides a build, and where each is held, is in
+[check-times.md](operations/check-times.md#versions-that-decide-a-build-the-owner-2027-01-02-pin-them-and-move-them-seldom-i-dont-want-this-to-turn-into-a-recurring-hidden-cost);
+the compiler, the lock's versions and those tools move only in a commit of their own, stating why, that republishes the
+library cache in the same change and reports the cost, about once a quarter at most without the owner's word; `scripts/check-pins.py`
+(in the gate) fails on a compiler channel that is not exact or a building `cargo` without `--locked`; a cache miss on the line's
+head is reported like a build alert ("CACHE MISS: reason"). What is built and measured: [the plan](../design/plans/operational-efficiency.md).
 
 **The owner's targets, 2027-01-02, verbatim (these replace the proposed targets below where they differ):** "Any single
 block of waiting time over 20 minutes is a fault. That means we must build from scratch and run a full test suite in 20

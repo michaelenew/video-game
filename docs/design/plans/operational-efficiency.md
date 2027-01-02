@@ -170,3 +170,44 @@ each flood jumps over about 107k nodes (29 to 49 s each); nothing is shared betw
 `underfall_seam`, `the_way_back_goes_round_every_stone` is 41 s, of which **25.6 s is eight `camera::eye_under` calls per
 falling frame**: the only lever found that cuts CPU and not just wall time, and it is in `camera.rs` (engine code: the
 engine seat's call, not changed here).
+
+## 9. The ten slowest test programs, for the owner: what each walks, what it protects, what the options cost
+
+Times are the gate's on an idle four-core machine (2027-01-02, 3,463 processor-seconds in all); "per test" is from a worker's
+profile, each test alone. **None has repeated work to remove** (sections 4 and 8): their time is real simulation. So the only ways
+to spend less are to run less of the same, or less often.
+
+| Program (s) | What it walks | What it protects | Where the time is |
+| --- | --- | --- | --- |
+| `sim shelf` (242) | five movers, each a jump flood over about 107k nodes of the Shelf's lid (29 to 49 s each), after one 19 s walking flood | every mover reaches every lure from the exit and can get back: the lid traps nobody; no drift crushes a rider | one test, 157 s |
+| `sim underfall_seam` (134) | every mover off each lit rest and up each slab, 16 directions, falling frame by frame | the catch and the seam carry a real body; the way back costs seconds and no health | 41 s in one test, 26 s of it eight `camera::eye_under` calls a frame |
+| `play meadow` (101) | one scripted walk through the Meadow's herds | the tester sees the herds as the renderer will | one test |
+| `sim underfall_hang` (98) | 15,832 independent walks of 170 frames over three ranges of heaps | nobody is left hanging by the way back up | one test, 79 s |
+| `play rig_faults` (96) | 12 scripted tester sessions | the bot swims out of deep water, a climb goes past its landmark, a roof hole is refused | spread |
+| `sim heights` (96) | five movers, a fresh world each, over every plain hop and gully of the High Plane | each hop is inside every mover's jump and the tool hops need the tools | one test, 47 s |
+| `play intents` (89) | 14 scripted sessions of `go`, `climb`, `fight` | the tester's intents arrive dry, refuse plainly, and kick out with a reason | spread |
+| `sim shelf_run` (80) | 5 lines x 20 starts, each a fresh world stepped | the hunter and its quarry on the lid never pop, keep off what they must | one test, 41 s |
+| `play seen` (76) | 6 cases of a creature's take told to a walker | what the screen shows of a creature reaching another body | spread |
+| `tell owner_sheet` (76) | builds the owner's rating sheet | nothing (now out of the gate) | one test |
+
+Together about 1,087 s of 3,423. Options for the five exhaustive walks (`shelf`, `underfall_seam`, `underfall_hang`, `heights`,
+`no_traps`, about 710 s, 21%):
+
+- **(a) As now.** No protection lost. Gate 15 minutes of tests.
+- **(b) Run the exhaustive form only when what it reads changed**, else record the last result. Today's `--changed` is by program
+  file byte for byte (`scripts/test-all.py`), and every sim test program links `sim`, so *any* change to `sim` reruns all 286.
+  A finer key would be a per-program list of the sim modules it depends on. The walks depend on the land, the movement rules, the
+  state step and the camera: in practice most of `sim`, so a list short enough to help is a list that can be wrong, and a
+  wrong list skips a test silently. **Protection lost if the list is right: none; if wrong: a regression passes the gate.**
+  I would not do this without a way to keep the list true by machine (cargo's dependency information lists crates, not modules).
+- **(c) A fixed deterministic sample in the gate** (say a quarter of the starts, chosen by a fixed pattern), **the exhaustive form
+  before main and on demand.** Saves about 530 s of 3,463 processor-seconds (15%). **Protection lost in the gate:** a trap or a
+  hang in the unsampled starts is found at main, not at the change that made it; that is the cost, and it is bounded by how often
+  main is taken.
+- **(d) Make the camera cheaper** (`eye_under`, 26 s of `underfall_seam`'s 41 s test): protects everything, costs only engine
+  work, and also speeds the game; measured share is small (about 26 of 3,463).
+
+**My choice:** (a) for everything except these five, (c) for these five once the owner agrees that "exhaustive before main" is a
+check that actually runs (the page test is the model: `--full` before main), and (d) as ordinary engine work. Neither (b) nor (c)
+gets the gate to 2,400 processor-seconds alone: the five are 710 and (c) returns about 530. The rest has to be fewer cores
+wasted (no test beside the page test), and a cut in `play` (27%), not yet profiled.
