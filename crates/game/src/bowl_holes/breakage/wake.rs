@@ -42,6 +42,10 @@ pub(crate) struct Furrow {
     last: [Option<Vec3>; quarry::PLATES],
     root: Option<Vec3>,
     pub(super) breach: Option<(u32, V3)>,
+    /// Water a pass's plates threw this tick, in map coordinates, for the
+    /// game's splashes (`crate::splash`) to take: the same marks a swimmer
+    /// and a shot make. Drained every frame by the tick loop.
+    pub(crate) waves: Vec<view::splash::Mark>,
     changed: u32,
     settling: u32,
     arena: Option<ArenaId>,
@@ -207,13 +211,24 @@ impl Furrow {
                     .to_f32_for_render()
             }
         };
+        // **Water is not earth**: a lake's depth under a point (deeper than
+        // `clock::deep` says) throws spray and a wake, never sod or clods.
+        let wet = |at: V3| {
+            lower && {
+                let fx = |v: f32| Fx::from_raw((v * 65536.) as i32);
+                sim::underfall::clock::deep(
+                    &terrain,
+                    V3::new(fx(at.x), ask, fx(at.z)).sub(origin),
+                )
+            }
+        };
         let tail = Tail::of(l);
         let moved = self
             .root
             .replace(root)
             .is_some_and(|last| last.xz().distance_squared(root.xz()) > 0.);
         let radius = t::quarry_thick().mul(Fx::ratio(3, 2)).to_f32_for_render();
-        if !open(root) && (ground(root.xz()) - root.y).abs() < radius {
+        if !open(root) && !wet(root) && (ground(root.xz()) - root.y).abs() < radius {
             match tail.doing() {
                 Doing::Under if moved => self.press(w.frame, root, radius, 0.55, &ground),
                 Doing::Burst if tail.frame() < t::quarry_warns() => {
@@ -235,7 +250,7 @@ impl Furrow {
             for k in 1..=4 {
                 let d = lead * k as f32 / 4.;
                 let mut at = root + way * d;
-                if open(at) {
+                if open(at) || wet(at) {
                     continue;
                 }
                 at.y = ground(at.xz());
@@ -256,7 +271,7 @@ impl Furrow {
         if landed && tail.repelled_at().is_none() {
             let tip = pieces[quarry::PLATES - 1].at;
             let hit = crate::fx3(V3::new(tip.x, quarry::lies_at(l), tip.z).add(origin));
-            if !open(hit) {
+            if !open(hit) && !wet(hit) {
                 self.shatter(w.frame, hit, t::quarry_shock().to_f32_for_render(), &ground);
             }
         }
@@ -276,6 +291,32 @@ impl Furrow {
                 continue;
             };
             let hit = crate::fx3(hit.add(origin));
+            if wet(hit) {
+                // A bow wave and a wake line, and drops thrown up, from the
+                // plate's own motion; no soil, no clods.
+                let to = self.last[i].replace(hit).unwrap_or(hit);
+                if (w.frame + 7 * i as u32) % 24 == 0
+                    && let Some(top) = terrain.water_surface_at(sim::atlas::lower_land(
+                        p.at.x,
+                        p.at.z,
+                    ))
+                {
+                    let top = top.add(origin.y).to_f32_for_render();
+                    let step = (hit.xz() - to.xz()) * sim::TICK_HZ as f32;
+                    let axis = crate::fx3(p.along).xz().normalize_or(Vec2::X);
+                    let go = if step.length() > 1. { step } else { axis * 6. };
+                    for kind in [view::splash::Kind::Shot, view::splash::Kind::Dive] {
+                        self.waves.push(view::splash::Mark {
+                            kind,
+                            born: w.frame,
+                            at: [hit.x, top, hit.z],
+                            surface: top,
+                            travel: [go.x, go.y],
+                        });
+                    }
+                }
+                continue;
+            }
             if open(hit) {
                 self.last[i] = None;
                 continue;

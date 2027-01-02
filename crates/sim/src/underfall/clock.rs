@@ -159,11 +159,17 @@ const BODY: i32 = 36;
 /// `run` metres along `dir`, no water deeper than a fighter's waist (a
 /// stream is not a lake). It throws earth up, and a lake has none to throw.
 fn dry(here: &Terrain, from: V3, dir: V3, run: i32) -> bool {
-    (-BODY..=run).step_by(4).all(|s| {
-        let at = from.add(dir.scale(Fx::from_int(s)));
-        here.water_depth_at(crate::atlas::lower_land(at.x, at.z))
-            .is_none_or(|deep| deep <= t::body_height().mul(Fx::ratio(1, 2)))
-    })
+    (-BODY..=run)
+        .step_by(4)
+        .all(|s| !deep(here, from.add(dir.scale(Fx::from_int(s)))))
+}
+
+/// **Is the pit's water over this x, z a lake's**: deeper than a fighter's
+/// waist, where a pass's plate throws water and not earth (the game's wake
+/// asks, 2027-01-02). An ankle stream is ground. The same threshold as [`dry`].
+pub fn deep(here: &Terrain, at: V3) -> bool {
+    here.water_depth_at(crate::atlas::lower_land(at.x, at.z))
+        .is_some_and(|d| d > t::body_height().mul(Fx::ratio(1, 2)))
 }
 
 /// A pass may be laid here: [`fits`] and [`dry`].

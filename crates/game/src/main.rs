@@ -9764,6 +9764,9 @@ fn tick_sim(
                 }
             }
             scape.observe(&sim.prev, &sim.cur);
+            for mark in sim.furrow.waves.drain(..) {
+                scape.marks.add(mark);
+            }
             tutorial::observe(&mut coach, &sim.prev, &sim.cur, sim.local_player());
             // What was picked up and fed, for this game's bag and morphs.
             let me = sim.local_player();

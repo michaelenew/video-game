@@ -11,3 +11,16 @@ Taken with `--underfall --novice`, `SHOT_AT=53,262,8`, frames from the sim's own
 | the three `before` frames | almost nothing: the swell ahead of the body is not legible |
 
 Faults: all three cross the lake (no earth visibly split); saturated orange against blue-green reads as a prop (a look question for the owner); the warning is the weakest part. Fixes owed: solid plates, land-only routing, a swell that splits the ground ahead with the sound leading the sight.
+
+## Second set: on land, with the fill fixed (eefb7cb; 2027-01-02)
+
+Taken from the Recruit's camera at `SHOT_AT=-70,200,1` (the dry west basin floor; all three passes run on land, nearest approach 50, 30 and 12 m). Pictures in `land/`.
+
+| Picture | Reading |
+| --- | --- |
+| land/p3_leaving_18m | The clearest: the whole segmented plated body spans the screen with sod and rock shards thrown along its length, lit in the scene's teal tones (the fill fix works). Still a rigid flat-topped slab with no taper or head: reads as a wall or ledge, not an animal |
+| land/p3_crest_12m | a tan plated slab with a dark plough furrow behind it; no head |
+| land/p3_approach_22m | only a grey scar running ahead across the grass: a trail, not a swell |
+| land/p2_crest_30m, p2_before_* | a slab at the frame's edge behind a tree; the body is already cresting 1 s before its nearest point, so no 'before' frame shows a swell; the default camera is blocked by a tree canopy |
+
+Faults now: (a) it reads as masonry: a rounder, arched, overlapping scute profile and a taper are the next step; (b) the ground does not visibly swell ahead, only a furrow scar; (c) the default camera and the trees hide the body at several frames (choose the start, or a higher pitch, for the next set).
