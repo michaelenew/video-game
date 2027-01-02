@@ -22,8 +22,7 @@ to the fuller record. Read the section that bears on the work in hand before bri
   same for places, leaning on the lessons of the underfall. If the generated creature isn't good
   enough for a first fight, we improve the generator." (2026-12-27; first said 2026-12-17, plan
   §"the creature generator".) Never hand-shape one instance; improve the generator and show its output.
-- **Point at done work; do not ask for it again.** Before asking anyone to search for or build
-  something, look it up in this index. (2026-12-27: the reason this index exists.)
+- **Point at done work; do not ask for it again.** Before asking anyone to search for or build something, look it up in this index. (2026-12-27: the reason this index exists.)
 - **Animals are judged with their full skin.** "Animal proposals are judged with full skin."
   (2026-12-27.) Box or skeleton pictures are for debugging only. See [creatures](creatures.md).
 - **Generated animals are to reach the quality of the hand-written ones,** so every judgment and every hand
@@ -36,7 +35,8 @@ to the fuller record. Read the section that bears on the work in hand before bri
   is still possible to look up." ON BRANCH `claude/world-engine`: [engine/camera.md](engine/camera.md).
 - **Code quality is isolation first, then self-documentation; stale prose is a bug; the core is an engine the game
   is built on** (2026-12-27). The owner's words and what follows from them: [code-health.md](code-health.md).
-- **Someone owns operational efficiency, or everyone does** (2026-12-27): [code-health.md](code-health.md).
+- **Someone owns operational efficiency, or everyone does** (2026-12-27); **2027-01-02, "The page test is a bottleneck ...
+  The imperative should be in the repo to prevent exactly this scenario: waiting on builds and tests instead of working":** [code-health.md](code-health.md#operational-efficiency) (his words in full, the rules, the times; targets proposed).
 - **Build by algorithm, then tune.** A place is filled by rules with knobs, as the great wood was,
   then adjusted. See [places](places.md).
 - **Many cheap throwaway ideas, tested, then cut.** "Throw a bunch of things at the wall, spawn

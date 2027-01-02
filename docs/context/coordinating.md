@@ -161,6 +161,9 @@ staffing direction in [intent.md](intent.md) §7. Keep independent review intact
 ## 6. Limits that have cost time before
 
 - One build at a time per machine; a build over ten minutes is reported.
+- **Hold the engine seat when nobody does, and say so.** It owns the check times
+  ([code-health.md](code-health.md#operational-efficiency)). Nobody waits on a build or a test instead of working; a
+  check over its target is reported the same turn, like a build over ten minutes.
 - A permission check that refuses an action is not worked around; tell the owner.
 - Require owner authorization, including standing authorization already given, the sign-off above and the checks in
   [operations.md](operations.md).

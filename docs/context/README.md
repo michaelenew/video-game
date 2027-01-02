@@ -33,6 +33,8 @@ Read only as deep as the work in hand needs.
 something, find it here. If it is built, point at it. If it is not here and you find it exists,
 add the line.
 
+**[Components](intent/components.md) (the owner, 2027-01-02):** every meaningful piece is listed on its own with its state, what it depends on and what uses it, from the day it is made; a paused scene never hides a working system.
+
 [Scope every note](MAINTAINING.md#scope-every-note). Keep roles independent of current work,
 and project work independent of whoever or whatever happens to execute it.
 
@@ -60,7 +62,7 @@ and project work independent of whoever or whatever happens to execute it.
 | --- | --- |
 | [coordinating.md](coordinating.md) | How to take the coordinator's seat from nothing: what to read, what the seat decides, how leads and workers are used, how to talk to the owner. |
 | [roadmap.md](roadmap.md) | What comes next: agreed and ordered, owed, proposed, floated but not decided, parked. |
-| [code-health.md](code-health.md) | The owner's standard for code (isolation, self-documentation, an engine under the game), who owns operational efficiency, measured check times, and the hot spots owed a clean-up. |
+| [code-health.md](code-health.md) | The owner's standard for code (isolation, self-documentation, an engine under the game), who owns operational efficiency (the engine seat, the coordinator when it is empty), every check's measured time and target, and the hot spots owed a clean-up. |
 | [documents.md](documents.md) | Every document in the repository with its state, and the traps in them. |
 | [operations.md](operations.md) | How work is run and checked: every script, the checks before a push and before `main`, the blind-playtest rig, the leads and their branches. |
 

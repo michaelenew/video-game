@@ -41,7 +41,7 @@ Deeper page: [branches and fleet logs](operations/branches.md). The machinery it
    and wall time where thread time is unavailable. Check it again on
    an idle machine when investigating a slow frame.
 
-4. A browser change: `./scripts/web-smoke.sh`, and look at the screenshot. **Before main: `./scripts/web-smoke.sh --full`** (the quick form skips drawing in several steps).
+4. A browser change: `./scripts/web-smoke.sh`, and look at the screenshot. **Before main: `./scripts/web-smoke.sh --full`** (the quick form skips drawing in several steps). `--full` runs on a commit in a worktree of its own, so the line may move meanwhile; quote its `TESTED <hash>` line ([how](code-health.md#running-the-page-test-without-freezing-the-line); where its time goes: [check-times](operations/check-times.md)).
 5. Anything new a person will load is also held to level-design, monster-design and [delivery](../design/delivery.md), and the report names the principle IDs.
 
 Run the [roof refusal regression](../../crates/play/tests/rig_faults.rs) with `./scripts/test-all.py -p play --only rig_faults`. Each spot needs one 120-view scan. Fork its last picture before each command so all three attempts start from the same world with the final view remembered.
