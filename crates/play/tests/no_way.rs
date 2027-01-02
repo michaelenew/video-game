@@ -41,3 +41,19 @@ fn with_the_plate_held_and_no_way_nothing_points_the_way_back() {
         assert!(!text.contains("banner"), "{yaw}: {text}");
     }
 }
+
+#[test]
+fn recruit_plate_starts_with_the_plate_on_the_herds_ground() {
+    eye::set_way_marks(false);
+    let mut s = Session::new();
+    s.set_screen(true);
+    let text = s.run("start recruit_plate recruit");
+    assert!(
+        text.contains("the Recruit with the plate, on the herd's ground"),
+        "{text}"
+    );
+    let w = s.world();
+    assert_eq!(w.bred.first_hunt, sim::breed::world::FirstHunt::HarrowPlate);
+    assert!(w.players[0].pos.x.to_f32_for_render() < -150.0);
+    assert!(!s.run("help").contains("recruit_plate"));
+}

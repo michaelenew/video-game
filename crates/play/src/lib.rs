@@ -868,6 +868,7 @@ impl Session {
                     args.first(),
                     Some(
                         &("recruit_camp"
+                            | "recruit_plate"
                             | "recruit_hunt"
                             | "recruit_hunt_half"
                             | "recruit_hunt_quarter"
@@ -1012,12 +1013,18 @@ impl Session {
             class = Class::Recruit;
             start.arena = Some(sim::arena::ArenaId::UNDERFALL);
             "the Recruit at the roadside hunter".to_string()
-        } else if matches!(scn, "recruit_camp" | "recruit_hunt_bare" | "recruit_hunter") {
+        } else if matches!(
+            scn,
+            "recruit_camp" | "recruit_hunt_bare" | "recruit_hunter" | "recruit_plate"
+        ) {
             // The Recruit in Harrowgate as the summit leaves it, or on a camp
             // hunter's mark with the plate (`sim::harrow::start`). Since the
             // camp line carries the kit, `recruit_camp` holds the spear;
             // `recruit_hunt_bare` keeps the empty hands it always had.
             let hunter = scn == "recruit_hunter";
+            // `recruit_plate`: the plate already in hand, standing on the herd's ground where
+            // the hunt was won, for the walk back (the way back is what it measures).
+            let plate = scn == "recruit_plate";
             if top || morph_on || args.len() > 1 + usize::from(hunter) {
                 return err("usage", "a Recruit's camp start takes no more", usage);
             }
@@ -1036,6 +1043,8 @@ impl Session {
                     }
                     Err(e) => return e,
                 }
+            } else if plate {
+                sim::harrow::start::recruit_with_plate_start(Class::Champion)
             } else if scn == "recruit_hunt_bare" {
                 sim::harrow::start::recruit_camp_start_bare()
             } else {
@@ -1043,6 +1052,7 @@ impl Session {
             };
             match scn {
                 "recruit_hunter" => "the Recruit at the hunter with the plate",
+                "recruit_plate" => "the Recruit with the plate, on the herd's ground",
                 "recruit_hunt_bare" => "the Recruit at the roadside hunter, bare-handed",
                 _ => "the Recruit in camp",
             }
@@ -1323,6 +1333,14 @@ impl Session {
         // (`Look::default` in the game's main.rs turns to nothing -- not to the
         // creature, which may be behind a rock or off to a side).
         self.face_arrival();
+        if scn == "recruit_plate" {
+            // Where the hunt was won (the plate lies at about -183,64), looking back at
+            // the fallen animal's ground, west.
+            let at = self.w.harrow_witness().add(self.w.map_origin());
+            self.stand_facing_in((-185.0, 62.0), at.y.to_f32_for_render() + 3.0, [-65536, 0]);
+            self.aim = 0x8000;
+            self.want = (self.aim, 0);
+        }
         if by_the_hunter {
             // West over the rise, as it was stood: `face_arrival` turns an
             // arrival to the teacher, whose back this start is to.
