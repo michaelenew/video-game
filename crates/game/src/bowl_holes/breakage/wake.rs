@@ -41,6 +41,10 @@ const SAMPLES: [usize; 5] = [1, 4, 7, 10, 13];
 
 #[derive(Default)]
 pub(super) struct Soil {
+    /// Whether it was ploughed down in the pit (the lower land), not the
+    /// bowl: a wake keeps both, and the roof's mouth and the bowl's turf are
+    /// only of the bowl's.
+    low: bool,
     y: f32,
     crease: f32,
     lift: f32,
@@ -165,7 +169,9 @@ impl Furrow {
                 if distance > radius + 1.5 {
                     continue;
                 }
+                let low = self.lower;
                 let soil = self.cut.entry(key).or_insert_with(|| Soil {
+                    low,
                     y: y(site),
                     grain: 0.65 * patches(site.x, site.y, 6., 864)
                         + 0.35 * patches(site.x, site.y, 2.2, 317),
@@ -589,16 +595,14 @@ impl Furrow {
 
     pub(super) fn ground(&self, now: u32, mouth: bool, poses: &Poses) -> Tris {
         let mut tris = Tris::default();
-        // In the pit the turf is its earth, and what is under it the pale rock.
-        let (meadow, root) = if self.lower {
-            (look::bowl::BED, look::bowl::ROCK_TOP)
-        } else {
-            (look::bowl::MEADOW, ROOT)
-        };
-        // The roof's mouth is the bowl's.
-        let mouth = mouth && !self.lower;
         let at = |key: Key| {
             let soil = &self.cut[&key];
+            // In the pit the turf is its earth, and what is under it the pale rock.
+            let (meadow, root) = if soil.low {
+                (look::bowl::BED, look::bowl::ROCK_TOP)
+            } else {
+                (look::bowl::MEADOW, ROOT)
+            };
             let (meadow, root) = if soil.turf == [0.; 3] {
                 (meadow, root)
             } else {
@@ -671,7 +675,8 @@ impl Furrow {
                 continue;
             }
             let mut v = keys.map(at);
-            if mouth && v.iter().any(|(p, _)| edge_off(p.x, p.z) < 0.) {
+            // The roof's mouth is the bowl's: what was ploughed in the pit is not cut by it.
+            if mouth && !self.cut[&(x, z)].low && v.iter().any(|(p, _)| edge_off(p.x, p.z) < 0.) {
                 // Carry old welts down with their sod. The permanent banks
                 // stay in map space for the playable aftermath.
                 if poses.is_empty() {
@@ -686,6 +691,11 @@ impl Furrow {
                 }
             }
             let soil = &self.cut[&(x, z)];
+            let (meadow, root) = if soil.low {
+                (look::bowl::BED, look::bowl::ROCK_TOP)
+            } else {
+                (look::bowl::MEADOW, ROOT)
+            };
             if soil.bank > 0.25 && soil.cut > 0.12 {
                 // Peel short slivers along the plate's travel. Use the
                 // local tangent plane so they follow their shelf down.

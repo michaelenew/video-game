@@ -1340,7 +1340,8 @@ fn dry_and_deep(
 fn footing_by_the_loop(bridge: bool) -> ((i32, i32), (i32, i32)) {
     let w = world();
     let (dry, deep) = dry_and_deep(&w);
-    let mut best: Option<(i64, (i32, i32), (i32, i32))> = None;
+    type Best = Option<(i64, (i32, i32), (i32, i32))>;
+    let mut best: Best = None;
     let len = sim::breed::beast::loop_cm();
     for s in (0..len).step_by(500) {
         let (lx, lz) = sim::breed::beast::point_at(s);
@@ -1470,7 +1471,7 @@ fn kind_15_is_laid_nowhere_but_the_underfall() {
         );
     }
     assert!(!homes::is_first_hunt_kind(homes::BEAST));
-    assert!(homes::BEAST < sim::breed::world::KINDS);
+    const { assert!(homes::BEAST < sim::breed::world::KINDS) };
     // On the Shelf's lid nobody sleeps as kind 15 any more.
     assert!(
         sim::shelf::open::fauna::HOMES

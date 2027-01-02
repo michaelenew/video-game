@@ -109,8 +109,8 @@ fn a_pass_rises_through_the_floor_and_ploughs_it() {
 /// Rolled back and stepped on, the crest is the same: it is the frame's.
 #[test]
 fn the_crest_is_the_frames_and_the_pit_keeps_no_more() {
-    for k in 0..PASSES.len() {
-        let len = clock::frames(&PASSES[k]);
+    for (k, pass) in PASSES.iter().enumerate() {
+        let len = clock::frames(pass);
         assert_eq!(clock::crest(k, 0), Fx::ZERO);
         assert_eq!(clock::crest(k, len), Fx::ZERO);
         assert!(clock::crest(k, len / 2) > Fx::ZERO);
@@ -479,10 +479,10 @@ fn a_recruit_in_the_lane_takes_the_blow_once_and_is_floored_and_one_beyond_its_f
 /// set out is not touched (near edge of its heaved earth 50, 30 and 12 m off).
 #[test]
 fn a_recruit_who_stays_where_a_pass_was_laid_for_is_missed_by_all_three() {
-    for k in 0..PASSES.len() {
+    for (k, pass) in PASSES.iter().enumerate() {
         let mut w = world();
         let full = w.players[0].health;
-        let len = clock::frames(&PASSES[k]);
+        let len = clock::frames(pass);
         let mut nearest = f32::MAX;
         for _ in 0..PASSES[k].at + len + 120 {
             w.advance([Input::default()]);
@@ -650,27 +650,27 @@ fn the_back_is_one_great_swell_twelve_metres_at_the_crest() {
 #[test]
 fn every_metre_of_the_lane_is_crossed_by_a_crest() {
     let mut bad = 0;
-    for k in 0..PASSES.len() {
-        let len = clock::frames(&PASSES[k]);
+    for (k, pass) in PASSES.iter().enumerate() {
+        let len = clock::frames(pass);
         let mut w = world();
         let mut from: Option<(V3, V3)> = None;
         let mut first: Vec<Option<u32>> = Vec::new();
-        for _ in 0..PASSES[k].at + len + 5 {
+        for _ in 0..pass.at + len + 5 {
             w.advance([Input::default()]);
             let Some(age) = w.heave.pit_age() else {
                 continue;
             };
-            if age < PASSES[k].at || age > PASSES[k].at + len {
+            if age < pass.at || age > pass.at + len {
                 continue;
             }
-            let into = age - PASSES[k].at;
+            let into = age - pass.at;
             let Some(l) = w.bred.live.iter().find(|l| quarry::is(l) && l.alive()) else {
                 continue;
             };
             let dir = V3::from_turns(quarry::pass_heading(l));
             let (root0, _) = *from.get_or_insert((l.pos(), dir));
             if first.is_empty() {
-                first = vec![None; 2 * PASSES[k].half as usize];
+                first = vec![None; 2 * pass.half as usize];
             }
             let t = w.terrain();
             for p in quarry::pieces(l) {
@@ -702,7 +702,7 @@ fn every_metre_of_the_lane_is_crossed_by_a_crest() {
         println!("pass {k}: uncovered metre {worst:?}; last first-covered (frame, metre) {late:?}");
         // Its back is 24 m thick and comes up whole: a metre of the lane is
         // uncovered only in the last eight, where the head dives.
-        let edge = 2 * PASSES[k].half as usize - 8;
+        let edge = 2 * pass.half as usize - 8;
         bad += gaps.iter().filter(|m| **m < edge).count();
         let _ = worst;
     }

@@ -368,6 +368,26 @@ fn nothing_comes_where_there_is_no_clock() {
     }
 }
 
+/// **The clock is the pit's own**: a Recruit on the Underfall's map but out
+/// of the pit's ground (the bowl's camp, the Harrowgate fire, the far plain)
+/// never gets a pass or the pursuit; one in the pit does.
+#[test]
+fn the_clock_runs_only_in_the_pit() {
+    let far = [(-5200, 59200), (-5750, 57900), (900, 1400), (0, 2200)];
+    for (x, z) in far {
+        let mut w = world();
+        w.players[0].pos = at_map(&w, x, z);
+        let hp = w.players[0].health;
+        for _ in 0..60 * 300 {
+            w.advance([Input::default()]);
+            assert!(the_quarry(&w).is_none(), "a pass came at ({x}, {z})");
+        }
+        assert!(w.players[0].health >= hp, "struck at ({x}, {z})");
+    }
+    let log = standing_recruit(60 * 300, true);
+    assert!(log.first_seen.is_some(), "no pass in the pit");
+}
+
 // ---------------------------------------------------------------------------
 // 3. What a Recruit can do about it, as numbers
 // ---------------------------------------------------------------------------
@@ -1027,11 +1047,12 @@ fn a_dead_one_is_not_replaced() {
     let mut killed = false;
     for _ in 0..(clock::hunt_from() + 6000) {
         w.advance([Input::default()]);
-        if !killed && let Some(s) = the_quarry(&w) {
-            if w.heave.pit_age().unwrap_or(0) > clock::hunt_from() {
-                w.bred.live[s].health = 0;
-                killed = true;
-            }
+        if !killed
+            && let Some(s) = the_quarry(&w)
+            && w.heave.pit_age().unwrap_or(0) > clock::hunt_from()
+        {
+            w.bred.live[s].health = 0;
+            killed = true;
         }
         if killed {
             w.players[0].health = 1000;

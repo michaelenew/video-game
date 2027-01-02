@@ -401,11 +401,14 @@ fn facing(w: &World, to: V3) -> u16 {
     toward_of(w.players[0].pos, to)
 }
 
+/// A lane seen: where it began, where it ended, how wide.
+type Lane = ((f32, f32), (f32, f32), f32);
+
 /// What a scripted fight saw.
 #[derive(Default, Debug)]
 struct Fought {
     rushed: Option<u32>,
-    lane: Option<((f32, f32), (f32, f32), f32)>,
+    lane: Option<Lane>,
     fell_at: Option<(f32, f32)>,
     gone_after: Option<u32>,
     beaten: bool,

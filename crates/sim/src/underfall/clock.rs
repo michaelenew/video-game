@@ -100,6 +100,20 @@ const RISE: Fx = Fx::ratio(1, 2);
 /// The way the pit goes, on the map: the foot of the great fall. What is
 /// "ahead" is toward it.
 pub const FALL: (i32, i32) = (4, 515);
+/// **The pit's own ground, on the map**, metres: `x` and `z` ranges of the
+/// lower land under the roof, from the Lip to past the foot of the fall
+/// ([`FALL`]). The clock is the pit's: a fighter anywhere else on the
+/// Underfall's map (the bowl's camp, Harrowgate, the valley beyond) is not
+/// its quarry.
+pub const PIT_X: (i32, i32) = (-250, 250);
+pub const PIT_Z: (i32, i32) = (0, 700);
+
+/// Is this map point (metres) in the pit's ground?
+pub fn in_the_pit(x: Fx, z: Fx) -> bool {
+    let within = |v: Fx, (lo, hi): (i32, i32)| v >= Fx::from_int(lo) && v <= Fx::from_int(hi);
+    within(x, PIT_X) && within(z, PIT_Z)
+}
+
 /// A track's floor may change this much in four metres (about twenty degrees),
 /// or it is not laid there.
 const SLOPE: i32 = 3;
@@ -349,7 +363,8 @@ impl World {
         let mut nearest = Fx::MAX;
         for i in 0..present {
             let p = &self.players[i];
-            if p.health <= 0 || here.on_upper(p.pos) {
+            let on_map = p.pos.add(origin);
+            if p.health <= 0 || here.on_upper(p.pos) || !in_the_pit(on_map.x, on_map.z) {
                 continue;
             }
             let d = ours.map_or(Fx::ZERO, |s| wide_flat_dist(self.bred.live[s].pos(), p.pos));
