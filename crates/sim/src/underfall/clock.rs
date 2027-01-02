@@ -46,14 +46,22 @@ use crate::state::World;
 use crate::tuning as t;
 
 /// One pass: the frame of the Recruit's time in the pit it sets out on, how
-/// far ahead of the Recruit toward the fall its track crosses, and how far
-/// each side of the line to the fall it runs, metres.
+/// far ahead of the Recruit toward the fall **the near edge of the earth its
+/// back heaves** crosses ([`PASS_EDGE`] short of its axis), and how far each
+/// side of the line to the fall it runs, metres.
 #[derive(Clone, Copy, Debug)]
 pub struct Pass {
     pub at: u32,
     pub ahead: i32,
     pub half: i32,
 }
+
+/// **How far the near edge of a pass's heaved earth is from its axis**, metres:
+/// the body's radius ([`quarry::PASS_GIRTH`], 12 m, half its 24 m thickness)
+/// and the skirt of earth it heaves up its flanks, 8 m more. A pass is laid so
+/// that this edge is `ahead` metres from the Recruit: nobody is rolled over by
+/// a pass that was meant to miss.
+pub const PASS_EDGE: i32 = 20;
 
 /// At 75 s, 135 s and 194 s; the gaps after each pass (54.3 s, then 53.8 s)
 /// shrink; each nearer than the last, the last across the way.
@@ -111,37 +119,22 @@ pub fn window(age: u32) -> Option<(usize, u32)> {
     })
 }
 
-/// How many frames a pass takes to come up through the floor, and to go down
-/// again (a second: at its pace, a running body's length).
-const CREST_IN: i32 = 60;
-/// How many frames it takes to go down at the end of its lane.
-const CREST_OUT: i32 = 6;
-/// **How much of itself each pass lets show** (nought under the floor, one its
-/// plates standing out): the first, far off, only the tops of its plates; the
-/// second most of its back; the third all of it.
-const CRESTS: [Fx; 3] = [Fx::ratio(13, 20), Fx::ratio(9, 10), Fx::ONE];
+/// **One swell** (2027-01-02, the owner: "its midsection cresting for a few
+/// moments then falling"): the back comes up over this many frames (two
+/// seconds) and goes down over as many.
+const SWELL: i32 = 120;
 
-/// **How high pass `k`'s back rides `into` frames in**, nought to one: up
-/// through the floor over the first [`CREST_IN`] frames, out along the rest,
-/// and down over the last. It is what the quarry is drawn, ploughs and is
+/// **How high pass `k`'s back rides `into` frames in**, nought to one (the axis
+/// [`quarry::PASS_GIRTH`] under the plane, to the axis on it: a crest of one
+/// stands that far over the plane): up over [`SWELL`] frames, held, and down
+/// over the last [`SWELL`]. It is what the quarry is drawn, ploughs and is
 /// heard by (`quarry::Tail::cresting`), the clock's own and a function of
 /// nothing but the frame.
 pub fn crest(k: usize, into: u32) -> Fx {
     let left = frames(&PASSES[k]).saturating_sub(into);
-    // Up over a second, but down in a fifth of one: the head dives at the end
-    // of its lane, so that no metre of the lane's last stretch is left
-    // without a crest having crossed it.
-    let rise = Fx::ratio((into as i32).clamp(0, CREST_IN), CREST_IN);
-    let fall = Fx::ratio((left as i32).clamp(0, CREST_OUT), CREST_OUT);
-    crate::math::smoothstep(rise.min(fall)).mul(CRESTS[k])
-}
-
-/// **How far along its humps pass `k`'s head is**, `into` frames in: the
-/// metres it has run.
-pub fn hump_run(_k: usize, into: u32) -> Fx {
-    t::quarry_runs()
-        .mul(crate::DT)
-        .mul(Fx::from_int(into as i32))
+    let rise = Fx::ratio((into as i32).clamp(0, SWELL), SWELL);
+    let fall = Fx::ratio((left as i32).clamp(0, SWELL), SWELL);
+    crate::math::smoothstep(rise.min(fall))
 }
 
 /// The age after which it is the hunt, not a pass.
@@ -154,11 +147,18 @@ pub fn hunt_from() -> u32 {
 /// go under: in the pit, and nowhere a cliff?
 fn fits(here: &Terrain, from: V3, dir: V3, len: i32) -> bool {
     let mut was = here.still_at(from);
+    let side = V3::new(dir.z.neg(), Fx::ZERO, dir.x).scale(quarry::PASS_GIRTH);
     for s in (4..=len).step_by(4) {
         let at = from.add(dir.scale(Fx::from_int(s)));
         let up = V3::new(at.x, from.y, at.z);
         let floor = here.still_at(up);
-        if here.on_upper(up) || floor.sub(was).abs() > Fx::from_int(SLOPE) {
+        // **Its back is 24 m thick**: no cliff under either flank.
+        let flank = |edge: V3| here.on_upper(V3::new(edge.x, from.y, edge.z));
+        if here.on_upper(up)
+            || flank(at.add(side))
+            || flank(at.sub(side))
+            || floor.sub(was).abs() > Fx::from_int(SLOPE)
+        {
             return false;
         }
         was = floor;
@@ -167,15 +167,20 @@ fn fits(here: &Terrain, from: V3, dir: V3, len: i32) -> bool {
 }
 
 /// How long its back is behind its head, metres, and a little more.
-const BODY: i32 = 36;
+const BODY: i32 = 52;
 
 /// **Is a pass's whole track dry land**: from its body's end behind `from` to
 /// `run` metres along `dir`, no water deeper than a fighter's waist (a
 /// stream is not a lake). It throws earth up, and a lake has none to throw.
-fn dry(here: &Terrain, from: V3, dir: V3, run: i32) -> bool {
-    (-BODY..=run)
-        .step_by(4)
-        .all(|s| !deep(here, from.add(dir.scale(Fx::from_int(s)))))
+fn dry(here: &Terrain, from: V3, dir: V3, run: i32, whole: bool) -> bool {
+    let side = V3::new(dir.z.neg(), Fx::ZERO, dir.x).scale(quarry::PASS_GIRTH);
+    let back = if whole { BODY } else { 36 };
+    (-back..=run).step_by(4).all(|s| {
+        let at = from.add(dir.scale(Fx::from_int(s)));
+        // Its back is 24 m thick: the flanks are over the ground too (and,
+        // where there is no such corridor, the centre line alone).
+        !deep(here, at) && (!whole || (!deep(here, at.add(side)) && !deep(here, at.sub(side))))
+    })
 }
 
 /// **Is the pit's water over this x, z a lake's**: deeper than a fighter's
@@ -188,7 +193,7 @@ pub fn deep(here: &Terrain, at: V3) -> bool {
 
 /// A pass may be laid here: [`fits`] and [`dry`].
 fn lays(here: &Terrain, from: V3, dir: V3, len: i32, run: i32) -> bool {
-    fits(here, from, dir, len) && dry(here, from, dir, run)
+    fits(here, from, dir, len) && dry(here, from, dir, run, true)
 }
 
 /// The same way, the other way round.
@@ -230,7 +235,7 @@ pub fn lay(here: &Terrain, me: V3, origin: V3, k: usize) -> Option<(V3, Fx)> {
         let across = l.scale(Fx::from_int(-side));
         let start = on_floor(
             here,
-            me.add(f.scale(Fx::from_int(p.ahead)))
+            me.add(f.scale(Fx::from_int(p.ahead + PASS_EDGE)))
                 .add(l.scale(Fx::from_int(side * p.half))),
             me.y,
         );
@@ -241,7 +246,8 @@ pub fn lay(here: &Terrain, me: V3, origin: V3, k: usize) -> Option<(V3, Fx)> {
     // foot of the great fall is a pool with no dry track a pass's length near
     // it, and the clock does not skip a pass there.
     usual.or_else(|| {
-        for dry_only in [true, false] {
+        // Its whole back on dry land, then its centre line, then any floor.
+        for (dry_only, whole) in [(true, true), (true, false), (false, false)] {
             for r in [10, 20, 30, 40, 50, 60] {
                 if !dry_only && r > 40 {
                     break;
@@ -255,7 +261,7 @@ pub fn lay(here: &Terrain, me: V3, origin: V3, k: usize) -> Option<(V3, Fx)> {
                     for len in [2 * p.half, p.half] {
                         for across in [l, turned_back(l)] {
                             if fits(here, start, across, len)
-                                && (!dry_only || dry(here, start, across, 2 * p.half))
+                                && (!dry_only || dry(here, start, across, 2 * p.half, whole))
                             {
                                 return Some((start, atan2_turns(across.z, across.x)));
                             }
@@ -407,7 +413,6 @@ impl World {
                         V3::new(to.x, y, to.z),
                         heading,
                         crest(k, into),
-                        hump_run(k, into),
                         |v| here.still_at(v),
                     );
                     return quarry::pass_blow(&self.bred.live[s], s);

@@ -322,11 +322,12 @@ fn three_passes_then_the_hunt_and_no_blow_before_it() {
     );
     assert!(log.gaps_between, "it was out between the passes");
     // The first a long way off; the second nearer; the third across the way.
-    assert!(log.passes[0].0 >= 40.0, "the first pass was not far off");
+    // Its axis is 20 m (`clock::PASS_EDGE`) past the near edge of its earth.
+    assert!(log.passes[0].0 >= 60.0, "the first pass was not far off");
     assert!(log.passes[1].0 < log.passes[0].0);
     assert!(log.passes[2].0 < log.passes[1].0);
-    assert!(log.passes[2].0 <= 15.0, "the third does not cross the way");
-    // Passes are buried: nobody is struck in them.
+    assert!(log.passes[2].0 <= 35.0, "the third does not cross the way");
+    // Passes are laid to miss: nobody who stands is struck in them.
     let blow = log
         .first_blow
         .expect("the hunt never struck a Recruit who stood still");

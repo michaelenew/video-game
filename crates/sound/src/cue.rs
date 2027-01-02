@@ -1374,24 +1374,34 @@ fn quarry_tail(
         // Nothing of the body itself while none of it is out.
         let buried = new.cresting() == Some(sim::Fx::ZERO);
         let at = if crest { piece(PLATES / 2) } else { now.pos() };
+        // **A pass's back is a 24 m swell** (2027-01-02, the owner: "truly
+        // huge"): it is heard along its whole length, three places of it, and
+        // its clods are boulders.
+        let places: &[usize] = if crest {
+            &[PLATES / 4, PLATES / 2, PLATES * 3 / 4]
+        } else {
+            &[PLATES / 2]
+        };
         if !buried {
-            out.push(
-                Patch::Plough(Plough {
-                    speed: speed.to_f32_for_render(),
-                    frames: PLOUGH_EVERY + PLOUGH_OVER,
-                    seed: (beat / PLOUGH_EVERY as i32) as u8,
-                }),
-                at,
-            );
+            for (j, &n) in places.iter().enumerate() {
+                out.push(
+                    Patch::Plough(Plough {
+                        speed: speed.to_f32_for_render(),
+                        frames: PLOUGH_EVERY + PLOUGH_OVER,
+                        seed: ((beat / PLOUGH_EVERY as i32) as u8).wrapping_add(j as u8 * 37),
+                    }),
+                    if crest { piece(n) } else { at },
+                );
+            }
         }
         // A clod of the floor itself now and then, so ploughing snow is not
         // ploughing rock.
         if !buried && beat % (3 * PLOUGH_EVERY as i32) == 0 {
             out.push(
                 Patch::Step(Step {
-                    weight: 0.6,
+                    weight: if crest { 1.0 } else { 0.6 },
                     material: ground,
-                    size: 6.0,
+                    size: if crest { 18.0 } else { 6.0 },
                     seed: (beat / PLOUGH_EVERY as i32) as u8,
                 }),
                 at,
@@ -2763,7 +2773,8 @@ mod tests {
             "{heard} pieces in {out_frames}"
         );
         assert!(
-            heard as u32 <= out_frames / PLOUGH_EVERY as u32 * 2 + 4,
+            // Three places along a 24 m back, and one ahead of its head.
+            heard as u32 <= out_frames / PLOUGH_EVERY as u32 * 4 + 6,
             "{heard} pieces in {out_frames}"
         );
         assert_eq!(buried_heard, 0);

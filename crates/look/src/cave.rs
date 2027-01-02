@@ -48,6 +48,10 @@ pub const BODY_FILL: f32 = 0.40;
 /// times a fighter's, which at the fighters' share stood out of the pit as a
 /// flat, unshadowed orange band (2027-01-02, the pass pictures).
 pub const TAIL_FILL: f32 = 0.10;
+/// **The great back of a pass** (`game::quarry`, 2027-01-02): a dark hide as
+/// long as a hill, which takes almost none: the fill is a flat wash no shade or
+/// fog can reach, and a body that size is lit by the pit, not by it.
+pub const PASS_FILL: f32 = 0.03;
 /// **The most the roofed fill may add to a hide, in luminance** (`skin.wgsl`
 /// `FILL_CAP`, held equal by a test): the fill is a share of the hide's own
 /// colour, so a pale hide at the fighters' 0.40 was lifted by 0.36 and stood

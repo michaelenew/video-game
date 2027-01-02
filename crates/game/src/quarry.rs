@@ -42,7 +42,7 @@ mod tip;
 use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
 use bevy::render::mesh::PrimitiveTopology;
-use bevy::render::view::VisibilitySystems;
+use bevy::render::view::{NoFrustumCulling, VisibilitySystems};
 use look::hide::{self, Facet, Tailpiece};
 use sim::beast::MAX_PARTS;
 use sim::breed::quarry::{self, Doing, PLATES, Plate, Tail};
@@ -66,6 +66,11 @@ pub enum Part {
     /// Where the shake reaches: the line of it, and the dust along it.
     Ring,
     Puff(usize),
+    /// **A pass's great back** (`quarry::PASS_GIRTH`): one smooth tube along
+    /// the body, remade each frame from the simulation's own pieces.
+    Pass,
+    /// A scute of the keel down its spine, by its place along it.
+    Scute(usize),
 }
 
 /// A scute is drawn a little longer than its box, so that each lies over the
@@ -84,6 +89,8 @@ pub struct Paints {
     core: Steps,
     bone: Steps,
     raw: Steps,
+    /// A pass's great back and the scutes of its keel: the same skin, dark.
+    pass: Steps,
 }
 
 impl Paints {
@@ -92,6 +99,11 @@ impl Paints {
         [&self.plate, &self.core, &self.bone, &self.raw]
             .iter()
             .any(|steps| steps.iter().any(|h| h.id() == id))
+    }
+
+    /// Whether a skin is a pass's great back's (`look::cave::PASS_FILL`).
+    pub fn holds_pass(&self, id: AssetId<SkinMaterial>) -> bool {
+        self.pass.iter().any(|h| h.id() == id)
     }
 }
 
@@ -104,6 +116,11 @@ pub struct Shapes {
     flank: Vec<[[Handle<Mesh>; 2]; 2]>,
     socket: Handle<Mesh>,
     keel: Handle<Mesh>,
+    /// A pass's back, remade each frame, and the scutes down its spine.
+    pass: Handle<Mesh>,
+    scutes: Vec<Handle<Mesh>>,
+    /// The colour of every point of the tube, ring by ring (fixed).
+    tube: Vec<[f32; 4]>,
 }
 
 /// A noise, nought to one, at a point: the same every run.
@@ -342,6 +359,135 @@ fn keel(u: f32, seed: u32) -> Mesh {
     faceted(Tailpiece::Keel, &rings, facet, u, seed)
 }
 
+// ---------------------------------------------------------------------------
+// A pass's great back (2027-01-02, the owner: "truly huge ... its midsection
+// cresting"): one smooth tube along the body the simulation describes
+// (`quarry::pieces`, a pass's girth `quarry::pass_girth`), with a keel of
+// large overlapping scutes down its spine only. The flanks are hide.
+// ---------------------------------------------------------------------------
+
+/// How many rings close each end of the tube, and how many there are.
+const CAPS: usize = 2;
+const RINGS: usize = PLATES + 2 * CAPS;
+/// Points round the tube from one flank over the spine to the other, and how
+/// far round each side of the spine they go (radians): a little past its side,
+/// down into the earth heaved up it.
+const ROUND: usize = 13;
+const SPREAD: f32 = 1.75;
+/// The scutes of the keel: one on every second piece from the second.
+pub const SCUTES: usize = PLATES / 2;
+
+/// One ring of the tube: its middle, its radius, and its two directions.
+#[derive(Clone, Copy)]
+struct Round {
+    at: Vec3,
+    r: f32,
+    up: Vec3,
+    side: Vec3,
+}
+
+/// **The rings of a pass's back**, head to tail: the pieces' own, and two
+/// closing each end to a point.
+fn rings(pieces: &[quarry::Piece; PLATES]) -> [Round; RINGS] {
+    let of = |p: &quarry::Piece, shift: f32, by: f32| {
+        let (along, up) = (v(p.along), v(p.up));
+        let r = if up == Vec3::ZERO {
+            0.0
+        } else {
+            p.girth.to_f32_for_render() * by
+        };
+        Round {
+            at: v(p.at) + along * (shift * p.long.to_f32_for_render()),
+            r,
+            up,
+            side: along.cross(up),
+        }
+    };
+    let (first, last) = (&pieces[0], &pieces[PLATES - 1]);
+    std::array::from_fn(|i| match i {
+        0 => of(first, -2.6, 0.25),
+        1 => of(first, -1.6, 0.7),
+        i if i < PLATES + CAPS => of(&pieces[i - CAPS], 0.0, 1.0),
+        i if i == PLATES + CAPS => of(last, 1.6, 0.7),
+        _ => of(last, 2.6, 0.25),
+    })
+}
+
+/// The point `j` of a ring, and which way the surface faces there.
+fn round(ring: &Round, j: usize) -> (Vec3, Vec3) {
+    let a = -SPREAD + 2.0 * SPREAD * j as f32 / (ROUND - 1) as f32;
+    let out = ring.up * a.cos() + ring.side * a.sin();
+    (ring.at + out * ring.r, out)
+}
+
+/// **The colour of every point of the tube**, ring by ring: the hide's own
+/// dark slate along the spine and earth down its flanks (`look::hide::pass_back`).
+fn tube_colours() -> Vec<[f32; 4]> {
+    let mut out = Vec::with_capacity(RINGS * ROUND);
+    for i in 0..RINGS {
+        for j in 0..ROUND {
+            let rim = (j as f32 - (ROUND - 1) as f32 / 2.0).abs() / ((ROUND - 1) as f32 / 2.0);
+            let n = grit(Vec3::new(i as f32 * 0.9, j as f32 * 0.7, 1.3) * 1.7, 90);
+            let [r, g, b] = hide::pass_back(rim, n);
+            out.push(Color::srgb(r, g, b).to_linear().to_f32_array());
+        }
+    }
+    out
+}
+
+/// A tube's triangles: positions, normals and colours.
+type Tube = (Vec<[f32; 3]>, Vec<[f32; 3]>, Vec<[f32; 4]>);
+
+/// The tube as triangles: positions, normals and colours, the same number of
+/// each, outward facing.
+fn tube(rings: &[Round; RINGS], colours: &[[f32; 4]]) -> Tube {
+    let n = (RINGS - 1) * (ROUND - 1) * 6;
+    let (mut at, mut out, mut paint) = (
+        Vec::with_capacity(n),
+        Vec::with_capacity(n),
+        Vec::with_capacity(n),
+    );
+    for i in 0..RINGS - 1 {
+        for j in 0..ROUND - 1 {
+            let corner = |i: usize, j: usize| {
+                let (p, o) = round(&rings[i], j);
+                (p, o, colours[i * ROUND + j])
+            };
+            let (a, b, c, d) = (
+                corner(i, j),
+                corner(i, j + 1),
+                corner(i + 1, j + 1),
+                corner(i + 1, j),
+            );
+            for t in [[a, b, d], [b, c, d]] {
+                for (p, o, k) in t {
+                    at.push(p.to_array());
+                    out.push(o.to_array());
+                    paint.push(k);
+                }
+            }
+        }
+    }
+    (at, out, paint)
+}
+
+/// **A scute of the keel**: where its box stands on its piece, standing a
+/// little proud of the back's crown and tucked into it at its edges.
+fn scute_box(p: &quarry::Piece) -> PartBox {
+    use sim::{Fx, V3};
+    let side = p.along.cross(p.up);
+    PartBox {
+        centre: p.at.add(p.up.scale(p.girth.mul(Fx::ratio(49, 50)))),
+        axes: [p.along, side, p.up],
+        half: V3::new(
+            p.long.mul(Fx::ratio(22, 10)),
+            p.girth.mul(Fx::ratio(33, 100)),
+            p.girth.mul(Fx::ratio(17, 200)),
+        ),
+        name: "scute",
+    }
+}
+
 /// Each piece's faintness, and the frame it was last moved on.
 #[derive(Default)]
 struct Given {
@@ -399,6 +545,9 @@ fn setup(
     let core = paint(white, glow);
     let bone = paint(white, glow);
     let raw = paint(white, [0.5, 0.04, 0.03]);
+    // A pass's great back: the hide's own colour in the vertices, and next to
+    // no glow of its own.
+    let pass = paint(white, lit(hide::QUARRY, 0.05));
     let (c, g) = flat([0.66, 0.54, 0.36], 0.25);
     let dust = paint(c, g);
     let cube = meshes.add(crate::shapes::soft_box(Vec3::ONE, 0.3, 6, None));
@@ -428,7 +577,49 @@ fn setup(
         flank,
         socket: meshes.add(underhide(Tailpiece::Socket, 0.5, 80)),
         keel: meshes.add(keel(0.5, 81)),
+        // Made at the size it is drawn, so that its pipeline is asked for now
+        // and its bounds are about the place it is drawn.
+        pass: {
+            let colours = tube_colours();
+            let flat = rings(&std::array::from_fn(|i| {
+                let mid = (PLATES as f32 - 1.0) / 2.0;
+                let g = sim::Fx::from_raw(((12.0 * 65536.0) as i32).max(1));
+                quarry::Piece {
+                    at: sim::V3::new(
+                        sim::Fx::from_raw(((i as f32 - mid) * 3.4 * 65536.0) as i32),
+                        sim::Fx::ZERO,
+                        sim::Fx::ZERO,
+                    ),
+                    along: sim::V3::new(sim::Fx::ONE, sim::Fx::ZERO, sim::Fx::ZERO),
+                    up: sim::V3::new(sim::Fx::ZERO, sim::Fx::ONE, sim::Fx::ZERO),
+                    long: sim::Fx::ratio(17, 10),
+                    girth: g,
+                }
+            }));
+            let (at, out, paint) = tube(&flat, &colours);
+            meshes.add(
+                Mesh::new(
+                    PrimitiveTopology::TriangleList,
+                    RenderAssetUsages::default(),
+                )
+                .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, at)
+                .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, paint)
+                .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, out),
+            )
+        },
+        scutes: (0..SCUTES)
+            .map(|k| meshes.add(scute(Tailpiece::Back, 0, false, 0.9, 100 + k as u32)))
+            .collect(),
+        tube: tube_colours(),
     };
+    commands.spawn((
+        Mesh3d(shapes.pass.clone()),
+        MeshMaterial3d(pass[0].clone()),
+        Transform::default(),
+        Visibility::Hidden,
+        NoFrustumCulling,
+        Part::Pass,
+    ));
     let shake = t::quarry_shock().to_f32_for_render();
     let ring = meshes.add(
         Torus::new(shake - 0.12, shake + 0.12)
@@ -470,6 +661,9 @@ fn setup(
         spawn(&meshes.add(tip::fan(side)), &plate[0], Part::Tip(side));
     }
     spawn(&ring, &dust[0], Part::Ring);
+    for (k, mesh) in shapes.scutes.iter().enumerate() {
+        spawn(mesh, &pass[0], Part::Scute(k));
+    }
     for i in 0..PUFFS {
         spawn(&cube, &dust[0], Part::Puff(i));
     }
@@ -478,6 +672,7 @@ fn setup(
         core,
         bone,
         raw,
+        pass,
     });
     commands.insert_resource(shapes);
 }
@@ -557,6 +752,7 @@ fn place(
     mut given: Local<Given>,
     paints: Res<Paints>,
     shapes: Res<Shapes>,
+    mut meshes: ResMut<Assets<Mesh>>,
     mut parts: Query<(
         &Part,
         &mut Transform,
@@ -593,7 +789,18 @@ fn place(
     // Buried, it is the ground that is seen and not the boxes under it; a pass
     // breaker cresting is the plates standing out of it.
     let under = tail.doing() == Doing::Under && tail.cresting().is_none();
+    // **A pass's back is drawn as its own great tube and keel**, not as the
+    // tail's boxes: the boxes are still the simulation's, and are not seen.
+    let passing = tail.cresting().is_some();
     let pieces = quarry::pieces(l);
+    // The most faint a piece is: one tube cannot be part see-through.
+    let faintest = (0..PLATES).map(level).max().unwrap_or(0);
+    if passing && let Some(mesh) = meshes.get_mut(&shapes.pass) {
+        let (at, out, paint) = tube(&rings(&pieces), &shapes.tube);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, at);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, out);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, paint);
+    }
     let flank = |n: usize, side: usize| {
         let s = if side == 0 { -1 } else { 1 };
         quarry::flank(&pieces[n], sim::Fx::from_int(s))
@@ -646,17 +853,26 @@ fn place(
                 } else {
                     wear(&paints.bone[level([1, 4, 7, 10][i - (quarry::BOXES - 4)])]);
                 }
-                (!under && !off).then(|| at(&boxes[i]))
+                (!under && !passing && !off).then(|| at(&boxes[i]))
             }
             Part::Flank(n, side) => {
                 wear(armour(n));
                 shaped(&shapes.flank[n][side][split(n)]);
-                (!under && !gone(n)).then(|| at(&flank(n, side)))
+                (!under && !passing && !gone(n)).then(|| at(&flank(n, side)))
             }
             Part::Tip(side) => {
                 let n = PLATES - 1;
                 wear(armour(n));
-                (!under && !gone(n)).then(|| tip::placed(&boxes[n], &pieces[n - 1], side))
+                (!under && !passing && !gone(n))
+                    .then(|| tip::placed(&boxes[n], &pieces[n - 1], side))
+            }
+            Part::Pass => {
+                wear(&paints.pass[faintest]);
+                passing.then(Transform::default)
+            }
+            Part::Scute(k) => {
+                wear(&paints.pass[level(1 + 2 * k)]);
+                passing.then(|| at(&scute_box(&pieces[1 + 2 * k])))
             }
             Part::Ring => shaken.map(|_| Transform::from_translation(middle + Vec3::Y * 0.25)),
             Part::Puff(i) => shaken.map(|since| {

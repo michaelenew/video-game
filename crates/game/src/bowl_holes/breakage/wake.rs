@@ -20,11 +20,24 @@ const SETTLE: u32 = sim::TICK_HZ / 2;
 /// a lead of `lead`, how high it stands (m) and how far the crack along its
 /// crest opens each side. Highest, and cracked widest, at the head.
 const SWELLS: usize = 8;
-const SWELL_RADIUS: f32 = 3.4;
+/// **A pass's back is 24 m thick** (2027-01-02): the ground ahead of its head
+/// rises in mounds 8 m in radius and 3 m high, as the back that follows is
+/// 12 m in radius; they were 3.4 m and 1.3 for a tail.
+const SWELL_RADIUS: f32 = 8.0;
 fn swell(d: f32, lead: f32) -> (f32, f32) {
     let near = (1. - d / (lead * 1.25)).clamp(0., 1.);
-    (1.3 * (0.5 + 0.5 * near), 0.7 + 1.1 * near)
+    (3.2 * (0.5 + 0.5 * near), 0.7 + 1.1 * near)
 }
+/// **The earth a pass heaves up its flanks** (2027-01-02, the owner: "less
+/// with heaved earth coming up its sides"): a mound round each of a few places
+/// along its back, as wide as the back's radius and [`SKIRT`] metres more, as
+/// high as [`HEAVE`] at the crest, pressed again every [`EVERY`] ticks so that
+/// it holds while the back is up and settles when it falls.
+const SKIRT: f32 = 8.;
+const HEAVE: f32 = 8.5;
+const EVERY: u32 = 3;
+/// The pieces of the back it is pressed at.
+const SAMPLES: [usize; 5] = [1, 4, 7, 10, 13];
 
 #[derive(Default)]
 pub(super) struct Soil {
@@ -57,8 +70,6 @@ pub(crate) struct Furrow {
     pub(super) cut: BTreeMap<Key, Soil>,
     pub(super) cast: Vec<(u32, Vec3, Vec3, f32)>,
     last: [Option<Vec3>; quarry::PLATES],
-    /// Where each plate's middle was last tick, for which are rising.
-    high: [f32; quarry::PLATES],
     palettes: std::collections::HashMap<ArenaId, look::Palette>,
     root: Option<Vec3>,
     pub(super) breach: Option<(u32, V3)>,
@@ -414,38 +425,79 @@ impl Furrow {
             } else {
                 terrain.relief_at(p.at)
             };
-            // **The back is a hump: earth rides on it and slides off, and the
-            // ground it came out of stays torn.** A plate mostly out of the
-            // floor leaves a deep scar under it, and while it is rising (or
-            // crowning) sod lies on its top and falls down its flanks.
+            // **A pass's back is one great swell, and earth is heaved up its
+            // flanks** (2027-01-02): at a few places along it the ground is
+            // pressed up round the back, as wide as the back and a skirt
+            // more, and torn under it (the scar is sized to the body), and
+            // sod and clods slide off it down its flanks. A plate of the
+            // ordinary plough's little furrow is not made: it would be the
+            // body's whole width a piece at a time.
             if passing {
-                let top = crate::fx3(p.at.add(origin));
-                let rose = top.y - std::mem::replace(&mut self.high[i], top.y);
+                self.last[i] = None;
+                let Some(k) = SAMPLES.iter().position(|&s| s == i) else {
+                    continue;
+                };
+                let c = tail.cresting().map_or(0., |c| c.to_f32_for_render());
+                let axis = crate::fx3(p.at.add(origin));
                 let girth = p.girth.to_f32_for_render();
-                let out = ((top.y - ground(top.xz()) + 0.5 * girth) / girth).clamp(0., 1.);
-                if out > 0.25 && !wet(top) && !open(top) {
-                    self.scar(w.frame, top, 1.25 * girth + 0.8, 0.55 + 0.45 * out, &ground);
-                    if (w.frame + i as u32) % 2 == 0 {
-                        let up = crate::fx3(p.up);
-                        let way = lane.unwrap_or(Vec3::X);
-                        let side = Vec3::new(-way.z, 0., way.x);
-                        let lift = (rose * 4.).clamp(0., 1.);
-                        for sign in [-1., 1.] {
-                            let h = |k: u32| hash01(i as u32, w.frame, 40 + k);
-                            // It rides the body's own pace, and slips off its flank.
-                            let velocity = side * sign * (1. + 3. * h(1) + 2. * lift)
-                                + way * (7. + 5. * h(2))
-                                + UP * (0.5 + 2.5 * h(3) * (0.4 + lift));
-                            let at = top + up * (0.8 * girth) + side * sign * (0.3 * girth * h(4));
-                            self.cast.push((
-                                w.frame,
-                                at,
-                                velocity,
-                                (0.22 + 0.5 * h(5)) * (0.5 + 0.5 * out),
-                            ));
+                let way = lane.unwrap_or(Vec3::X);
+                let side = Vec3::new(-way.z, 0., way.x);
+                if wet(axis) {
+                    if (w.frame + 7 * i as u32) % 24 == 0
+                        && let Some(top) =
+                            terrain.water_surface_at(sim::atlas::lower_land(p.at.x, p.at.z))
+                    {
+                        let top = top.add(origin.y).to_f32_for_render();
+                        for kind in [view::splash::Kind::Shot, view::splash::Kind::Dive] {
+                            self.waves.push(view::splash::Mark {
+                                kind,
+                                born: w.frame,
+                                at: [axis.x, top, axis.z],
+                                surface: top,
+                                travel: [way.x * 21., way.z * 21.],
+                            });
                         }
                     }
+                    continue;
                 }
+                if open(axis) || c < 0.02 {
+                    continue;
+                }
+                let plane = Vec3::new(axis.x, ground(axis.xz()), axis.z);
+                if (w.frame + k as u32) % EVERY == 0 {
+                    let mound = girth + SKIRT;
+                    let turf = turf_at(plane);
+                    self.heave(
+                        w.frame,
+                        plane,
+                        way.xz(),
+                        mound,
+                        HEAVE * c * girth / quarry::PASS_GIRTH.to_f32_for_render(),
+                        0.6,
+                        turf,
+                        &ground,
+                    );
+                    self.scar(w.frame, plane, 1.15 * girth, 0.55 + 0.45 * c, &ground);
+                }
+                if (w.frame + k as u32) % 2 == 0 {
+                    for sign in [-1., 1.] {
+                        let h = |n: u32| hash01(i as u32, w.frame, 40 + n);
+                        // Up on its flank, it rides the body's pace and slides down.
+                        let at = plane
+                            + side * sign * (0.7 * girth + 3. * h(4))
+                            + UP * (0.55 * girth * c);
+                        let velocity = side * sign * (3. + 5. * h(1) * c)
+                            + way * (8. + 6. * h(2))
+                            + UP * (1. + 5. * h(3) * c);
+                        self.cast.push((
+                            w.frame,
+                            at,
+                            velocity,
+                            (0.6 + 1.4 * h(5)) * (0.4 + 0.6 * c),
+                        ));
+                    }
+                }
+                continue;
             }
             let Some(hit) = quarry::ground_contact(p, y) else {
                 self.last[i] = None;
@@ -817,7 +869,7 @@ mod tests {
                 .cresting()
                 .is_some_and(|c| c > sim::Fx::ratio(1, 2));
             if crest {
-                banks = banks.max(wake.cut.values().filter(|s| s.cut > 0.5).count());
+                banks = banks.max(wake.cut.values().filter(|s| s.scar > 0.5).count());
                 thrown = thrown.max(wake.cast.len());
             }
             up |= Tail::of(l)
@@ -829,7 +881,7 @@ mod tests {
         }
         println!("{banks} ploughed cells, {thrown} clods in the air at most");
         assert!(wake.lower, "the pit's floor, not the bowl's");
-        assert!(banks > 200, "{banks}");
+        assert!(banks > 1000, "{banks}");
         assert!(thrown > 100, "{thrown}");
         // Nothing is ploughed before the first back comes up.
         assert_eq!(early, 0);
@@ -843,6 +895,7 @@ mod tests {
     /// end (it stays).
     #[test]
     fn the_third_pass_arcs_leaves_turf_swell_and_a_scar_that_stays() {
+        const PLATES_OUT: usize = 8;
         use sim::underfall::clock::{PASSES, frames};
         let mut w = World::arrive(
             [Class::Champion, Class::Champion],
@@ -864,6 +917,9 @@ mod tests {
         let (mut scars, mut turf) = (0, 0);
         let mut after = None;
         let mut crown = 0;
+        // Most cells of earth heaved more than 2 m at one moment, and the
+        // highest any reached (the mound up the flanks, 2027-01-02).
+        let (mut heaved, mut highest) = (0, 0f32);
         for _ in 0..last.at + len + 200 {
             w.advance([Input::default(); 2]);
             wake.record(&w);
@@ -886,6 +942,13 @@ mod tests {
                     "frame {into:3} tops over floor, head to tail: {}  ({out} out)",
                     row.join(" ")
                 );
+            }
+            if age >= last.at && into <= len {
+                heaved = heaved.max(wake.cut.values().filter(|s| s.height(w.frame) > 2.).count());
+                highest = wake
+                    .cut
+                    .values()
+                    .fold(highest, |h, s| h.max(s.height(w.frame)));
             }
             if age == last.at + len + 10 {
                 scars = wake.cut.values().filter(|s| s.scar > 0.5).count();
@@ -911,7 +974,30 @@ mod tests {
             mean[2] / n,
             look::bowl::ROCK_TOP
         );
-        assert!(crown >= 2, "{crown}");
+        println!("earth heaved: {heaved} cells more than 2 m at once, {highest:.1} m at most");
+        // The lanes: the axis of each pass's back from the Recruit, and the
+        // near edge of the earth it heaves (20 m less).
+        let (o, t) = (w.map_origin(), w.terrain());
+        let me = V3::new(x, t.floor_below(t.over_the_lower(x, z)), z);
+        for k in 0..PASSES.len() {
+            if let Some((start, heading)) = sim::underfall::clock::lay(&t, me, o, k) {
+                let dir = V3::from_turns(Fx::from_raw(heading.raw()));
+                let rel = me.sub(start);
+                let axis = dir
+                    .x
+                    .mul(rel.z)
+                    .sub(dir.z.mul(rel.x))
+                    .abs()
+                    .to_f32_for_render();
+                println!(
+                    "pass {k}: axis {axis:.0} m off the Recruit, near edge of the heaved earth {:.0} m (body edge {:.0} m)",
+                    axis - sim::underfall::clock::PASS_EDGE as f32,
+                    axis - quarry::PASS_GIRTH.to_f32_for_render()
+                );
+            }
+        }
+        assert!(crown >= PLATES_OUT, "{crown}");
+        assert!(heaved > 200, "earth is heaved up its flanks: {heaved}");
         assert!(scars > 150, "the scar is deep where it was out: {scars}");
         assert!(turf > 100, "the swell is the land's turf: {turf}");
         // Lit as the grass beside it is: the land's own palette, not the pit's.

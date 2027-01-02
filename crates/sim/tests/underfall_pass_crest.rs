@@ -92,21 +92,18 @@ fn a_pass_rises_through_the_floor_and_ploughs_it() {
         s.plates = s.plates.max(cut);
     }
     println!("{seen:?}");
-    // Every pass comes up and goes down; the first is far and the least of it.
+    // Every pass comes up and goes down.
     for (k, s) in seen.iter().enumerate() {
         assert!(s.frames > 60, "pass {k} never rode out: {s:?}");
         assert!(s.buried_heard > 0, "pass {k} was not heard coming");
         assert!(s.heard >= s.frames);
     }
-    assert!(seen[0].crest < seen[1].crest && seen[1].crest < seen[2].crest);
-    assert!(
-        seen[0].plates > 0,
-        "not one plate of the first broke the floor"
-    );
-    // The second and third show their plates along most of their length.
-    assert!(seen[1].plates >= PLATES / 2, "{:?}", seen[1]);
-    assert!(seen[2].plates >= PLATES * 2 / 3, "{:?}", seen[2]);
-    assert!(seen[0].plates < seen[2].plates);
+    // **Every pass is the whole midsection** (the owner, 2027-01-02): each
+    // comes all the way up, and its great back cuts the floor along its length.
+    for (k, s) in seen.iter().enumerate() {
+        assert!(s.crest > 0.99, "pass {k} never crested fully: {s:?}");
+        assert!(s.plates >= PLATES * 2 / 3, "pass {k}: {s:?}");
+    }
 }
 
 /// Rolled back and stepped on, the crest is the same: it is the frame's.
@@ -137,6 +134,11 @@ struct Took {
     lost: i32,
     floored: bool,
     thrown: f32,
+    /// The farthest the fighter was, sideways, from the axis of the back, and
+    /// where they ended, metres.
+    clear: f32,
+    ended: f32,
+    alive: bool,
 }
 
 fn beside_the_lane(k: usize, off: i32) -> Took {
@@ -145,6 +147,8 @@ fn beside_the_lane(k: usize, off: i32) -> Took {
     let full = w.players[0].health;
     let len = clock::frames(&PASSES[k]);
     let mut put = None;
+    let mut line = None;
+    took.alive = true;
     for _ in 0..PASSES[k].at + len + 120 {
         w.advance([Input::default()]);
         let Some(age) = w.heave.pit_age() else {
@@ -164,13 +168,14 @@ fn beside_the_lane(k: usize, off: i32) -> Took {
                 .expect("the pass is laid");
             let dir = V3::from_turns(quarry::pass_heading(l));
             let side = V3::new(dir.z.neg(), Fx::ZERO, dir.x);
-            let mid = l.pos().add(dir.scale(Fx::from_int(60)));
+            let mid = l.pos().add(dir.scale(Fx::from_int(PASSES[k].half)));
             let at = mid.add(side.scale(Fx::from_int(off)));
             let t = w.terrain();
             let p = V3::new(at.x, t.floor_below(t.over_the_lower(at.x, at.z)), at.z);
             w.players[0].pos = p;
             w.players[0].health = full;
             put = Some(p);
+            line = Some((l.pos(), dir));
         }
         if into > len {
             break;
@@ -186,20 +191,42 @@ fn beside_the_lane(k: usize, off: i32) -> Took {
             took.thrown = took
                 .thrown
                 .max(sim::math::wide_len(moved).to_f32_for_render());
+            took.alive &= w.players[0].health > 0;
+            if let Some((root, dir)) = line {
+                let rel = w.players[0].pos.sub(root);
+                let off = dir
+                    .x
+                    .mul(rel.z)
+                    .sub(dir.z.mul(rel.x))
+                    .abs()
+                    .to_f32_for_render();
+                took.clear = took.clear.max(off);
+                took.ended = off;
+            }
         }
     }
     took
 }
 
 #[test]
-fn a_fighter_in_the_lane_is_run_over_and_floored_and_one_out_of_it_is_not() {
+fn a_fighter_under_the_back_is_thrown_clear_of_it_alive_and_one_beyond_its_flank_is_not_touched() {
+    let clear = quarry::PASS_CLEAR.to_f32_for_render();
     for k in 0..PASSES.len() {
-        let hit = beside_the_lane(k, 0);
-        let off = beside_the_lane(k, 8);
-        println!("pass {k}: in the lane {hit:?}; 8 m off {off:?}");
-        assert_eq!(hit.lost, sim::tuning::quarry_roll(), "pass {k}: {hit:?}");
-        assert!(hit.floored, "pass {k} did not floor: {hit:?}");
-        assert_eq!(off.lost, 0, "pass {k} hurt one 8 m off: {off:?}");
+        for off in [0, 8] {
+            let hit = beside_the_lane(k, off);
+            println!("pass {k}: {off} m off its axis {hit:?}");
+            assert_eq!(hit.lost, sim::tuning::quarry_roll(), "pass {k}: {hit:?}");
+            assert!(hit.alive, "pass {k}: {hit:?}");
+            assert!(hit.floored, "pass {k} did not floor: {hit:?}");
+            // **Thrown well clear of the body**: past its flank (12 m) and
+            // the earth heaved up it, and never left standing inside it.
+            assert!(hit.clear >= clear - 1.0, "pass {k}, {off} m off: {hit:?}");
+            assert!(hit.ended > 12.5, "pass {k} left them in the body: {hit:?}");
+        }
+        // 14 m off: beyond the flank (12 m), standing on the heaved earth.
+        let off = beside_the_lane(k, 14);
+        println!("pass {k}: 14 m off its axis {off:?}");
+        assert_eq!(off.lost, 0, "pass {k} hurt one beyond its flank: {off:?}");
         assert!(!off.floored, "pass {k}: {off:?}");
     }
 }
@@ -229,14 +256,14 @@ fn a_blow_on_a_cresting_plate_counts() {
         if into >= 150 && aim.is_none() && {
             let l = &w.bred.live[s];
             let p = quarry::pieces(l)[PLATES / 2];
-            p.at.y.add(p.girth).sub(l.pos().y) > Fx::from_int(3).mul(Fx::ratio(1, 2))
+            p.at.y.add(p.girth).sub(l.pos().y) > Fx::from_int(3)
         } {
             // Its middle plate is abeam: stand by it, a little off.
             let l = &w.bred.live[s];
             let plate = quarry::pieces(l)[PLATES / 2].at;
             let dir = V3::from_turns(quarry::pass_heading(l));
             let side = V3::new(dir.z.neg(), Fx::ZERO, dir.x);
-            let at = plate.add(side.scale(Fx::ratio(33, 10)));
+            let at = plate.add(side.scale(quarry::PASS_GIRTH.add(Fx::ratio(17, 10))));
             let t = w.terrain();
             w.players[0].pos = V3::new(at.x, t.floor_below(t.over_the_lower(at.x, at.z)), at.z);
             let look = atan2(side.z.neg(), side.x.neg());
@@ -274,11 +301,11 @@ fn the_back_follows_a_slope() {
     for heading in [Fx::ZERO, Fx::ratio(1, 2)] {
         let flat = {
             let mut l = quarry::passing(V3::ZERO, heading, 1, 1);
-            quarry::pass_to(&mut l, V3::ZERO, heading, Fx::ONE, Fx::ZERO, |_| Fx::ZERO);
+            quarry::pass_to(&mut l, V3::ZERO, heading, Fx::ONE, |_| Fx::ZERO);
             l
         };
         let mut l = quarry::passing(V3::ZERO, heading, 1, 1);
-        quarry::pass_to(&mut l, V3::ZERO, heading, Fx::ONE, Fx::ZERO, rise);
+        quarry::pass_to(&mut l, V3::ZERO, heading, Fx::ONE, rise);
         let (on_level, on_slope) = (quarry::pieces(&flat), quarry::pieces(&l));
         let mut worst = 0f32;
         for (a, b) in on_level.iter().zip(&on_slope) {
@@ -397,7 +424,7 @@ fn recruit_in_the_lane(k: usize, off: i32, dodge: Option<u32>, spear: bool) -> R
             let dir = V3::from_turns(quarry::pass_heading(l));
             yaw = atan2(dir.z, dir.x);
             let side = V3::new(dir.z.neg(), Fx::ZERO, dir.x);
-            let mid = l.pos().add(dir.scale(Fx::from_int(60)));
+            let mid = l.pos().add(dir.scale(Fx::from_int(PASSES[k].half)));
             let at = mid.add(side.scale(Fx::from_int(off)));
             let t = w.terrain();
             w.players[0].pos = V3::new(at.x, t.floor_below(t.over_the_lower(at.x, at.z)), at.z);
@@ -425,12 +452,13 @@ fn recruit_in_the_lane(k: usize, off: i32, dodge: Option<u32>, spear: bool) -> R
 }
 
 #[test]
-fn a_recruit_in_the_lane_takes_the_blow_once_and_is_floored_and_one_off_it_takes_nothing() {
+fn a_recruit_in_the_lane_takes_the_blow_once_and_is_floored_and_one_beyond_its_flank_takes_nothing()
+{
     let k = 2;
     let hit = recruit_in_the_lane(k, 0, None, false);
-    let off = recruit_in_the_lane(k, 8, None, false);
+    let off = recruit_in_the_lane(k, 14, None, false);
     println!(
-        "Recruit in the lane: {hit:?} -- lost {} of {} hp ({:.1}%); 8 m off: {off:?}",
+        "Recruit in the lane: {hit:?} -- lost {} of {} hp ({:.1}%); 14 m off: {off:?}",
         hit.lost,
         hit.full,
         100. * hit.lost as f32 / hit.full as f32
@@ -445,31 +473,40 @@ fn a_recruit_in_the_lane_takes_the_blow_once_and_is_floored_and_one_off_it_takes
     assert!(!off.floored, "{off:?}");
 }
 
+/// **A dodge does not save a fighter under a back 24 m thick** (it is a wall
+/// a dodge does not cross): the Recruit is meant to be out of the lane, and
+/// every pass is laid so that a Recruit who stands where they were when it
+/// set out is not touched (near edge of its heaved earth 50, 30 and 12 m off).
 #[test]
-fn a_recruit_who_dodges_at_the_right_moment_takes_nothing() {
-    let k = 2;
-    let base = recruit_in_the_lane(k, 0, None, false);
-    let c0 = base.first.expect("the blow lands on a Recruit who stands");
-    let iframes = sim::tuning::dodge_iframes() as u32;
-    let mut safe = Vec::new();
-    for back in 0..=iframes + 8 {
-        let at = c0.saturating_sub(back);
-        if at > 1 && recruit_in_the_lane(k, 0, Some(at), false).lost == 0 {
-            safe.push(back);
+fn a_recruit_who_stays_where_a_pass_was_laid_for_is_missed_by_all_three() {
+    for k in 0..PASSES.len() {
+        let mut w = world();
+        let full = w.players[0].health;
+        let len = clock::frames(&PASSES[k]);
+        let mut nearest = f32::MAX;
+        for _ in 0..PASSES[k].at + len + 120 {
+            w.advance([Input::default()]);
+            assert_eq!(
+                w.players[0].health, full,
+                "pass {k} touched a Recruit who stood"
+            );
+            if let Some(l) = w.bred.live.iter().find(|l| quarry::is(l) && l.alive())
+                && Tail::of(l).cresting().is_some()
+            {
+                let dir = V3::from_turns(quarry::pass_heading(l));
+                let rel = w.players[0].pos.sub(l.pos());
+                let off = dir
+                    .x
+                    .mul(rel.z)
+                    .sub(dir.z.mul(rel.x))
+                    .abs()
+                    .to_f32_for_render();
+                nearest = nearest.min(off);
+            }
         }
+        println!("pass {k}: the Recruit stood {nearest:.1} m from the axis at the nearest");
+        assert!(nearest > 12.0 + 1.0, "pass {k}: {nearest}");
     }
-    println!(
-        "Recruit's blow lands at frame {c0} of the pass; a dodge started this many frames before it misses it: {safe:?} ({} invulnerable frames of {})",
-        iframes,
-        sim::tuning::dodge_frames()
-    );
-    assert!(!safe.is_empty(), "no dodge timing takes nothing");
-    assert!(
-        safe.len() as u32 >= iframes / 3,
-        "a window too thin to hit: {safe:?}"
-    );
-    // Started on the frame it lands (too late) is the blow.
-    assert!(!safe.contains(&0), "{safe:?}");
 }
 
 /// A Recruit's spear, thrust at a plate out of the floor, counts like a fist.
@@ -504,17 +541,13 @@ fn a_recruits_spear_on_a_cresting_plate_counts() {
         if into >= 150 && aim.is_none() && {
             let l = &w.bred.live[s];
             let p = quarry::pieces(l)[PLATES / 2];
-            {
-                // A low back: a level spear meets it (a crown is over its head).
-                let top = p.at.y.add(p.girth).sub(l.pos().y);
-                top > Fx::from_int(1) && top < Fx::from_int(2)
-            }
+            p.at.y.add(p.girth).sub(l.pos().y) > Fx::from_int(3)
         } {
             let l = &w.bred.live[s];
             let plate = quarry::pieces(l)[PLATES / 2].at;
             let dir = V3::from_turns(quarry::pass_heading(l));
             let side = V3::new(dir.z.neg(), Fx::ZERO, dir.x);
-            let at = plate.add(side.scale(Fx::ratio(33, 10)));
+            let at = plate.add(side.scale(quarry::PASS_GIRTH.add(Fx::ratio(17, 10))));
             let t = w.terrain();
             w.players[0].pos = V3::new(at.x, t.floor_below(t.over_the_lower(at.x, at.z)), at.z);
             let look = atan2(side.z.neg(), side.x.neg());
@@ -531,7 +564,7 @@ fn a_recruits_spear_on_a_cresting_plate_counts() {
             if let Some(p) = up {
                 let dir = V3::from_turns(quarry::pass_heading(l));
                 let side = V3::new(dir.z.neg(), Fx::ZERO, dir.x);
-                let at = p.at.add(side.scale(Fx::ratio(33, 10)));
+                let at = p.at.add(side.scale(p.girth.add(Fx::ratio(17, 10))));
                 let t = w.terrain();
                 w.players[0].pos = V3::new(at.x, t.floor_below(t.over_the_lower(at.x, at.z)), at.z);
             }
@@ -549,45 +582,66 @@ fn a_recruits_spear_on_a_cresting_plate_counts() {
     );
 }
 
-/// **The back is a coil, not a run**: at any frame of the third pass its back is a
-/// low line on the floor with a hump or two crowning 1.4 to 2 m over it (the
-/// troughs no longer dip under the floor, 2027-01-02), and the top line is a curve (it rises and falls along the body).
+/// **One great rounded back** (2027-01-02, the owner: "its midsection
+/// cresting for a few moments then falling"): at six frames of the second pass
+/// the top of every piece over the floor is printed; one swell (it rises to the
+/// middle and falls, no humps), 12 m at the peak, less while it rises and falls.
 #[test]
-fn the_back_arcs_out_of_the_floor_and_back_in() {
+fn the_back_is_one_great_swell_twelve_metres_at_the_crest() {
     let mut w = world();
-    let k = 2;
+    let k = 1;
     let len = clock::frames(&PASSES[k]);
-    let mut seen = 0;
+    let mut peak = 0f32;
+    let mut at_frame = Vec::new();
     for _ in 0..PASSES[k].at + len {
         w.advance([Input::default()]);
         let Some(age) = w.heave.pit_age() else {
             continue;
         };
         let into = age.wrapping_sub(PASSES[k].at);
-        if age < PASSES[k].at || into < 90 || into > len - 90 || into % 20 != 0 {
+        let marks = [30, 60, 90, len / 2, len - 90, len - 30];
+        if age < PASSES[k].at || !marks.contains(&into) {
             continue;
         }
         let Some(l) = w.bred.live.iter().find(|l| quarry::is(l) && l.alive()) else {
             continue;
         };
-        let floor = l.pos().y;
+        let t = w.terrain();
         let tops: Vec<f32> = quarry::pieces(l)
             .iter()
-            .map(|p| p.at.y.add(p.girth).sub(floor).to_f32_for_render())
+            .map(|p| {
+                p.at.y
+                    .add(p.girth)
+                    .sub(t.still_at(p.at))
+                    .to_f32_for_render()
+            })
             .collect();
-        let out = tops.iter().filter(|h| **h > 0.0).count();
-        let (lo, hi) = tops
-            .iter()
-            .fold((f32::MAX, f32::MIN), |(a, b), h| (a.min(*h), b.max(*h)));
-        let tops: Vec<String> = tops.iter().map(|h| format!("{h:.1}")).collect();
-        println!("frame {into}: {out} of {PLATES} plates out, tops {lo:.1}..{hi:.1} m {tops:?}");
-        // One body, low-high-low: its line is joined (no plate more than a
-        // step from the next, the floor's own fall aside) and it rises.
-        assert!(out >= 4, "nothing out at {into}");
-        assert!(hi - lo > 1.0, "a flat line at {into}: {lo}..{hi}");
-        seen += 1;
+        let hi = tops.iter().cloned().fold(f32::MIN, f32::max);
+        let shown: Vec<String> = tops.iter().map(|h| format!("{h:.1}")).collect();
+        println!(
+            "frame {into} (crest {:.2}): highest {hi:.1} m over the plane {shown:?}",
+            clock::crest(k, into).to_f32_for_render()
+        );
+        // One swell: the tops rise to the middle and fall, never twice.
+        let mut turns = 0;
+        for i in 2..tops.len() {
+            if (tops[i] - tops[i - 1]) * (tops[i - 1] - tops[i - 2]) < -2.0 {
+                turns += 1;
+            }
+        }
+        assert!(turns <= 1, "humps at {into}: {shown:?}");
+        peak = peak.max(hi);
+        at_frame.push((into, hi));
     }
-    assert!(seen >= 4);
+    let want = quarry::PASS_GIRTH.to_f32_for_render();
+    assert!(
+        (peak - want).abs() < 0.2,
+        "the crest stands {peak} m over the plane, not {want}"
+    );
+    assert_eq!(at_frame.len(), 6, "{at_frame:?}");
+    // It rises, holds and falls: each side of the middle is lower.
+    assert!(at_frame[0].1 < at_frame[1].1 && at_frame[1].1 < at_frame[2].1);
+    assert!(at_frame[3].1 > 11.8 && at_frame[4].1 < at_frame[3].1 && at_frame[5].1 < at_frame[4].1);
 }
 
 /// **No safe spot**: the crests travel, so for every metre of the lane some
@@ -646,9 +700,9 @@ fn every_metre_of_the_lane_is_crossed_by_a_crest() {
             .filter_map(|(m, f)| f.map(|f| (f, m)))
             .max();
         println!("pass {k}: uncovered metre {worst:?}; last first-covered (frame, metre) {late:?}");
-        // The last stretch is where the head dives: too few of its plates
-        // run over it for a crest to be sure (reported, not asserted).
-        let edge = 2 * PASSES[k].half as usize - 10;
+        // Its back is 24 m thick and comes up whole: a metre of the lane is
+        // uncovered only in the last eight, where the head dives.
+        let edge = 2 * PASSES[k].half as usize - 8;
         bad += gaps.iter().filter(|m| **m < edge).count();
         let _ = worst;
     }

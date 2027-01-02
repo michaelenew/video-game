@@ -421,7 +421,11 @@ impl World {
                 let stun = t::bred_stun() as u16;
                 // A body met by something running its lane is thrown aside,
                 // to the side of the lane's centre line it was struck on.
-                let thrown = aside_of_lane(blow.run, victim.pos.sub(at), i).unwrap_or(away);
+                let aside = crate::breed::quarry::pass_aside(&live, victim.pos, i);
+                let pass = aside.is_some();
+                let thrown = aside
+                    .or_else(|| aside_of_lane(blow.run, victim.pos.sub(at), i))
+                    .unwrap_or(away);
                 let damage = self.soak_bred(blow, water_shots::middle(&victim));
                 apply_hit(
                     &mut self.players[i],
@@ -430,7 +434,11 @@ impl World {
                         hitstun: stun,
                         blockstun: stun / 2,
                         knockback: blow.shove,
-                        launch: Fx::ZERO,
+                        launch: if pass {
+                            crate::breed::quarry::pass_launch()
+                        } else {
+                            Fx::ZERO
+                        },
                         grabs: 0,
                         by: QUARRY,
                         dir: thrown,
@@ -447,6 +455,24 @@ impl World {
                     &mut self.players[i],
                     impact_freeze(t::creature_freeze(), guarding && !parried),
                 );
+                // **A pass's back lifts whoever it meets out of its way**: a
+                // fall's own drag carries nobody more than a few metres, and
+                // the back is 24 m thick, so they are set down on its flank
+                // first ([`crate::breed::quarry::pass_carry`]), as far as the
+                // floor there is a floor they can stand on.
+                if let Some(by) = crate::breed::quarry::pass_carry(&live, victim.pos, i) {
+                    let here = self.terrain();
+                    let from = self.players[i].pos;
+                    for k in (1..=4).rev() {
+                        let to = from.add(by.scale(Fx::ratio(k, 4)));
+                        let up = V3::new(to.x, from.y, to.z);
+                        let floor = here.still_at(up);
+                        if !here.on_upper(up) && floor.sub(from.y).abs() <= Fx::from_int(3) {
+                            self.players[i].pos = V3::new(to.x, floor.max(from.y), to.z);
+                            break;
+                        }
+                    }
+                }
                 self.bred.live[slot].struck |= 1 << i;
                 // A missed swing spends stamina. Only contact buys more
                 // time, once per fighter, just like a hand-built animal.

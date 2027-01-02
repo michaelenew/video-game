@@ -275,6 +275,29 @@ pub fn tail(part: Tailpiece, facet: Facet, u: f32, grit: f32) -> Rgb {
     [out[0] * k, out[1] * k, out[2] * k]
 }
 
+/// **The great back of a pass** (2027-01-02, the owner: "truly huge"; the
+/// lead's ruling: a dark slate hide, no pale or saturated plates, earth on its
+/// flanks): one hide's colour at `rim` (nought along the spine, one down its
+/// flanks, where it runs into the earth heaved up it) with `grit` a noise,
+/// nought to one. The tail's own darkest swatch (`u` one, its tip: the hide
+/// hardened) along the top, the lower flanks mixed toward the earth it comes
+/// out of, **darkened** so that no flank is paler than the back it hangs from
+/// by more than the roofed place's light lifts it.
+pub fn pass_back(rim: f32, grit: f32) -> Rgb {
+    let back = tail(Tailpiece::Back, Facet::Face, 1.0, grit);
+    let flank = tail(Tailpiece::Core, Facet::Wall, 1.0, grit);
+    let earth = EARTH.map(|v| v * 0.42);
+    let to_flank = smooth(0.15, 0.7, rim);
+    let hide = mix(back, flank, to_flank * 0.6);
+    let out = mix(
+        hide,
+        earth,
+        smooth(0.45, 1.0, rim) * 0.55 * (0.6 + 0.8 * grit),
+    );
+    let k = 0.92 + 0.16 * grit;
+    [out[0] * k, out[1] * k, out[2] * k]
+}
+
 /// Smoothstep from `a` to `b` (either way round).
 fn smooth(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
@@ -323,6 +346,20 @@ mod tests {
         // A crack is dark between pale lips.
         let lip = at(Tailpiece::Back, Facet::Lip);
         assert!(lip.l > at(Tailpiece::Back, Facet::Break).l + 0.4);
+    }
+
+    #[test]
+    fn a_pass_back_is_dark_slate_with_earth_on_its_flanks_and_never_pale() {
+        for rim in [0.0, 0.3, 0.6, 1.0] {
+            for grit in [0.0, 0.5, 1.0] {
+                let c = Lch::of(pass_back(rim, grit));
+                assert!(c.l < 0.40, "pale at {rim} {grit}: {c:?}");
+                assert!(c.c < 0.09, "saturated at {rim} {grit}: {c:?}");
+            }
+        }
+        // The flank is earthier (warmer) than the spine.
+        let (spine, flank) = (pass_back(0.0, 0.5), pass_back(1.0, 0.5));
+        assert!(flank[0] - flank[2] > spine[0] - spine[2]);
     }
 
     #[test]

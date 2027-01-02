@@ -25,7 +25,7 @@ use crate::cart::FarEnd;
 use crate::fixed::{cos_turns, sin_turns};
 use crate::heave;
 use crate::irons::CartPull;
-use crate::math::{TAU, V3, atan2_turns, smoothstep, wide_flat_dist, wide_flat_len, wide_len};
+use crate::math::{TAU, V3, atan2_turns, smoothstep, wide_flat_dist, wide_len};
 use crate::tuning as t;
 
 /// Its row: past every animal's of the table, which it is not one of.
@@ -655,75 +655,36 @@ const fn at(x: i32, y: i32, z: i32) -> V3 {
     V3::new(fx(x, 10), fx(y, 10), fx(z, 10))
 }
 
-/// **A pass breaker's back, riding the floor** (`crate::underfall::clock`):
-/// trailing behind its root (which is its head, going the way it goes), the
-/// plates' middle line a hand over the ground by the head and a man's height
-/// under it at the end. The clock sinks it by [`CREST_DEPTH`] less what it
-/// lets show, so that a pass is a body that comes up through the floor along
-/// its length and goes down again.
-const CRESTS: Pose = [at(0, 6, 0), at(-120, 9, 0), at(-240, 5, 0), at(-330, -8, 0)];
+/// **A pass breaker's midsection** (2027-01-02, the owner: "it's not its tail
+/// breaking through, it's its midsection cresting for a few moments then
+/// falling ... about half its body width above the nominal plane of the
+/// ground"; the cinematic's body is 24 m thick, design.md): a pass draws, hits
+/// and ploughs as ONE great rounded back, a straight body [`PASS_LONG`] long
+/// trailing behind its root, [`PASS_GIRTH`] (half its thickness) in radius at
+/// its middle, its axis on the ground's plane at the crest, so that its top
+/// stands [`PASS_GIRTH`] over the plane. No humps, no coil: one swell that the
+/// clock raises and lowers (`clock::crest`). The ends are rounded
+/// ([`pass_girth`]). The hide and its scutes are `game::quarry`'s.
+pub const PASS_GIRTH: Fx = fx(12, 1);
+/// How long that back is, metres (two of its thicknesses).
+pub const PASS_LONG: Fx = fx(48, 1);
+const PASS_BACK: Pose = [at(0, 0, 0), at(-160, 0, 0), at(-320, 0, 0), at(-480, 0, 0)];
+
+/// **The radius of a pass's back at `u` along it**, root to end: the full
+/// [`PASS_GIRTH`] over its middle, round at both ends (a fourth-power
+/// ellipse), never under a third of it.
+pub fn pass_girth(u: Fx) -> Fx {
+    let s = u.mul(Fx::from_int(2)).sub(Fx::ONE);
+    let s2 = s.mul(s);
+    let round = Fx::ONE.sub(s2.mul(s2)).max(Fx::ZERO).sqrt();
+    PASS_GIRTH.mul(round.max(fx(1, 3)))
+}
+
 /// **How far ahead of a pass's head the ground swells and splits**, metres
 /// (about a second at its pace), and how much of the run's loudness is heard
 /// of it before any of its back is out.
 pub const LEAD: Fx = fx(20, 1);
 const LEAD_HEARD: Fx = fx(1, 2);
-
-/// How far under that a back is when it shows none of itself, metres.
-const CREST_DEPTH: Fx = fx(6, 1);
-
-/// **A pass's back is a coil, not a run** (2027-01-02, the lead's reading of
-/// the first two sets: "a long tan wall with a flat top line"): the ground
-/// holds a hump every [`HUMP_EVERY`] metres of the lane, and the body goes
-/// through them, so that only a stretch of it (about two and a half of its
-/// fourteen plates) is out at once and the top line is a curve, up by
-/// [`HUMP_PEAK`] over its flat line and down by [`HUMP_DIP`] under it. Which
-/// plates are up is a function of how far the head has run (`run`, kept in the
-/// stage's frame by [`pass_to`]) and how far behind the head the plate is.
-pub const HUMP_EVERY: Fx = fx(16, 1);
-///
-/// **One body, low-high-low** (2027-01-02, the fourth set: the humps read as
-/// two boulders with a gap, because the troughs dipped 3.4 m under the floor):
-/// between humps the back stays [`LOW_BACK`] proud of the floor (its plates'
-/// tops, so the line of it is seen and joined), and a hump crowns
-/// [`HUMP_SPAN`] over that. A low plate's sphere is its girth, so it reaches
-/// the floor in a patch about a metre across and no wider: the swell ahead is
-/// still the tell, and a fighter beside the low back is hit only if the sphere
-/// reaches him.
-pub const LOW_BACK: Fx = fx(12, 10);
-pub const HUMP_SPAN: Fx = fx(18, 10);
-/// How fast the crests travel along the lane, of the body's pace.
-pub const HUMP_PACE: Fx = fx(3, 5);
-/// How much of each hump's length is up: the sine must pass this (of one).
-const HUMP_EDGE: Fx = fx(3, 10);
-
-/// **How far up the lane's hump is at a lane point**, nought (buried) to one
-/// (the crown), for the plate `behind` metres back of a head that has run
-/// `run`.
-pub fn hump(run: Fx, behind: Fx) -> Fx {
-    // The crests travel on the ground at [`HUMP_PACE`] of the body's own pace,
-    // so every point of the lane is crossed by one during a pass.
-    let turns = run.mul(Fx::ONE.sub(HUMP_PACE)).sub(behind).div(HUMP_EVERY);
-    let wave = sin_turns(Fx::from_raw(turns.raw() & 0xFFFF));
-    smoothstep(
-        wave.sub(HUMP_EDGE)
-            .div(Fx::ONE.sub(HUMP_EDGE))
-            .clamp(Fx::ZERO, Fx::ONE),
-    )
-}
-
-/// **How high a back's joint is** for its hump, metres over the floor it rides,
-/// as the centre of a plate of this `girth`: its top [`LOW_BACK`] over the floor
-/// in a trough, [`HUMP_SPAN`] more at a crown.
-pub fn hump_centre(run: Fx, behind: Fx, girth: Fx) -> Fx {
-    LOW_BACK.sub(girth).add(hump(run, behind).mul(HUMP_SPAN))
-}
-
-/// How far a pass's head has run, metres: kept in the stage a pass does not
-/// use (`was`), as the turn it has no other use for, in sixteenths of a metre.
-/// (Not `now.frame`: the step reads that as the under-ground clock.)
-fn run_of(tail: &Tail) -> Fx {
-    Fx::from_raw(tail.was.aim.raw() << 12)
-}
 
 /// **How high a pass's back rides**, nought (under the floor) to one (its
 /// plates standing out of it), if the stage is a pass's: it is carried in a
@@ -731,12 +692,6 @@ fn run_of(tail: &Tail) -> Fx {
 fn crest_of(s: &Stage) -> Option<Fx> {
     (s.doing == Doing::Under && s.far < Fx::ZERO)
         .then(|| s.far.neg().sub(Fx::ONE).clamp(Fx::ZERO, Fx::ONE))
-}
-
-/// The pose of a pass at crest `c`.
-fn crested(c: Fx) -> Pose {
-    let sunk = Fx::ONE.sub(c).mul(CREST_DEPTH);
-    CRESTS.map(|p| V3::new(p.x, p.y.sub(sunk), p.z))
 }
 
 /// **The floor a pass's back rides over**, metres above its root, at the
@@ -758,8 +713,8 @@ const PASS_BIAS: Fx = fx(64, 1);
 /// along it: the line through the root and the two samples.
 fn floor_behind(floors: [Fx; 2], behind: Fx) -> Fx {
     let [mid, end] = floors;
-    let half = along(&CRESTS, Fx::ratio(1, 2)).x.neg();
-    let whole = CRESTS[3].x.neg();
+    let half = along(&PASS_BACK, Fx::ratio(1, 2)).x.neg();
+    let whole = PASS_BACK[3].x.neg();
     let behind = behind.max(Fx::ZERO);
     if behind <= half {
         mid.mul(behind.div(half.max(fx(1, 10))))
@@ -863,7 +818,7 @@ fn pose(s: &Stage, wind: Fx) -> Pose {
     let sway = |every: i32, by: Fx| sin_turns(Fx::ratio(f % every, every)).mul(by);
     match s.doing {
         Doing::Under => match crest_of(s) {
-            Some(c) => crested(c),
+            Some(_) => PASS_BACK,
             None => BURIED,
         },
         Doing::Lure => {
@@ -1049,7 +1004,7 @@ fn points(tail: &Tail) -> Pose {
     // **A pass's back follows the floor it rides** ([`pass_to`]).
     if crest_of(&tail.now).is_some() {
         let floors = pass_floors(&tail.was);
-        for (q, c) in p.iter_mut().zip(CRESTS).skip(1) {
+        for (q, c) in p.iter_mut().zip(PASS_BACK).skip(1) {
             q.y = q.y.add(floor_behind(floors, c.x.neg()));
         }
         return p;
@@ -1152,23 +1107,17 @@ pub fn pieces(l: &Live) -> [Piece; PLATES] {
     let tail = Tail::of(l);
     let p = points(&tail);
     let root = l.pos();
-    // **A pass's joints ride its humps** ([`hump`]).
+    // **A pass's back is one swell on the floor it rides**: its axis on the
+    // floor line at the crest, and [`PASS_GIRTH`] under it as it sinks.
     let crest = crest_of(&tail.now);
-    let run = crest.map(|_| run_of(&tail));
-    let sunk = crest.map_or(Fx::ZERO, |c| Fx::ONE.sub(c).mul(CREST_DEPTH));
+    let sunk = crest.map_or(Fx::ZERO, |c| Fx::ONE.sub(c).mul(PASS_GIRTH));
     let floors = pass_floors(&tail.was);
     let joint = |u: Fx| {
         let at = along(&p, u);
-        match run {
-            // On its floor, low back and humps (the line of the flat pose is
-            // not used), sunk as far as the clock sinks a pass surfacing or
-            // diving.
-            Some(run) => {
-                let behind = along(&CRESTS, u).x.neg();
-                let up = floor_behind(floors, behind)
-                    .add(hump_centre(run, wide_flat_len(at), girth(u)))
-                    .sub(sunk);
-                V3::new(at.x, up, at.z)
+        match crest {
+            Some(_) => {
+                let behind = along(&PASS_BACK, u).x.neg();
+                V3::new(at.x, floor_behind(floors, behind).sub(sunk), at.z)
             }
             None => at,
         }
@@ -1206,7 +1155,11 @@ pub fn pieces(l: &Live) -> [Piece; PLATES] {
             along: ahead,
             up: if long > Fx::ZERO { up } else { V3::ZERO },
             long: long.mul(fx(1, 2)),
-            girth: girth(u),
+            girth: if crest.is_some() {
+                pass_girth(u)
+            } else {
+                girth(u)
+            },
         }
     })
 }
@@ -1358,7 +1311,7 @@ fn ground_of(l: &Live, tail: &Tail, i: usize) -> Fx {
     let floors = pass_floors(&tail.was);
     l.pos()
         .y
-        .add(floor_behind(floors, along(&CRESTS, u).x.neg()))
+        .add(floor_behind(floors, along(&PASS_BACK, u).x.neg()))
 }
 
 /// A ball round its root that holds it in any pose.
@@ -1823,20 +1776,19 @@ pub fn pass_heading(l: &Live) -> Fx {
 /// (the under-ground clock at nought), wherever the frame's own step had
 /// carried it. Its body lies along the way it goes (`heading`, turns), and
 /// `crest`, nought to one, is how much of its back rides out of the floor
-/// ([`Tail::cresting`]) and `run` how far the head has run (its humps); all are put in the stage's own aim and length,
+/// ([`Tail::cresting`]); both are put in the stage's own aim and length,
 /// which the step under the ground has just written toward whoever it swims
 /// after, and which nothing else reads on a pass.
-pub fn pass_to(l: &mut Live, root: V3, heading: Fx, crest: Fx, run: Fx, floor: impl Fn(V3) -> Fx) {
+pub fn pass_to(l: &mut Live, root: V3, heading: Fx, crest: Fx, floor: impl Fn(V3) -> Fx) {
     (l.x, l.y, l.z) = (root.x.raw(), root.y.raw(), root.z.raw());
     let mut tail = Tail::of(l);
     tail.now.frame = 0;
-    // How far the head has run, in sixteenths of a metre ([`hump`]).
-    tail.was.aim = Fx::from_raw((run.raw() >> 12).clamp(0, 30_000));
+    tail.was.aim = Fx::ZERO;
     tail.now.aim = heading;
     tail.now.far = Fx::ONE.add(crest.clamp(Fx::ZERO, Fx::ONE)).neg();
     // **The floor under its middle and its end**, so that the back lies on
     // the ground it goes over and not a level through its head.
-    let away = swung(&CRESTS, heading);
+    let away = swung(&PASS_BACK, heading);
     let most = Fx::from_int(60);
     let [mid, end] = [Fx::ratio(1, 2), Fx::ONE].map(|u| {
         let at = root.add(along(&away, u));
@@ -1861,20 +1813,21 @@ pub fn pass_over(l: &mut Live) {
     tail.keep(l);
 }
 
-/// **What a pass's back deals to whoever it runs over**, and throws them
-/// with: the quarry's own rolled-on blow (`quarry_roll`), from every plate that
-/// is out of the floor, at the shove a run of its weight has -- its run speed
-/// and its girth against a fighter's height, as a Rush's is
-/// (`breed::world::shove_of`). `None` while the back is under.
+/// **What a pass's back deals to whoever it meets**, and throws them clear
+/// with: the quarry's own rolled-on blow (`quarry_roll`), from a handful of
+/// great balls sampling the same body the picture draws ([`pieces`]: every
+/// second piece, each of the piece's own [`pass_girth`], where the back is out
+/// of the floor), at the shove of a run of its weight ([`pass_shove`]). Which
+/// way they go is [`pass_aside`]. `None` while the back is under.
 pub(crate) fn pass_blow(l: &Live, slot: usize) -> Option<super::world::Blow> {
     let tail = Tail::of(l);
     tail.cresting().filter(|c| *c > Fx::ZERO)?;
     let mut hit = Hit::EMPTY;
     let floors = pass_floors(&tail.was);
     let me = l.pos();
-    for (i, p) in pieces(l).iter().enumerate() {
+    for (i, p) in pieces(l).iter().enumerate().skip(1).step_by(2) {
         let u = Fx::ratio(2 * i as i32 + 1, 2 * PLATES as i32);
-        let ground = me.y.add(floor_behind(floors, along(&CRESTS, u).x.neg()));
+        let ground = me.y.add(floor_behind(floors, along(&PASS_BACK, u).x.neg()));
         if burrow::reaches_surface(p.at, p.girth, ground) && hit.count < hit.spheres.len() {
             hit.spheres[hit.count] = Sphere {
                 at: p.at,
@@ -1895,14 +1848,60 @@ pub(crate) fn pass_blow(l: &Live, slot: usize) -> Option<super::world::Blow> {
     })
 }
 
-/// **How hard a pass throws**, metres a second: its run speed, times how many
-/// fighters thick it is.
+/// **How hard a pass throws**, metres a second along the ground: a fighter's
+/// dodge twice over, which the fall's own curve (`state::impact`) settles at
+/// about one and a half: enough, with [`pass_launch`], to carry them from
+/// under the middle of its back out past its flank ([`PASS_CLEAR`]).
 pub fn pass_shove() -> Fx {
-    t::quarry_runs().mul(
-        t::quarry_thick()
-            .mul(fx(2, 1))
-            .div(t::body_height().max(Fx::ONE)),
-    )
+    t::dodge_speed().mul(fx(2, 1))
+}
+
+/// **How high a pass throws**, metres a second: a fighter's jump, so the
+/// flight is long enough to clear a back 24 m thick and the earth on its flank.
+pub fn pass_launch() -> Fx {
+    t::jump_speed()
+}
+
+/// **How far off its axis a fighter the pass threw ends up**, at least,
+/// metres: past the flank ([`PASS_GIRTH`]) and the earth heaved up it. A fall's
+/// own drag carries nobody more than five metres, so the back itself lifts them
+/// [`PASS_CARRY`] off its axis ([`pass_carry`]) and the throw does the rest.
+pub const PASS_CLEAR: Fx = fx(20, 1);
+/// Where the back's rise sets a fighter down on its flank, off its axis.
+const PASS_CARRY: Fx = fx(16, 1);
+
+/// **How far the back carries a fighter it meets out of its way**: the flat
+/// vector from where they are to [`PASS_CARRY`] off its axis, straight away
+/// from it ([`pass_aside`]); nought if they are already further off. `None`
+/// if it is not a pass.
+pub fn pass_carry(l: &Live, from: V3, seat: usize) -> Option<V3> {
+    let aside = pass_aside(l, from, seat)?;
+    let run = V3::from_turns(Tail::of(l).now.aim);
+    let rel = from.sub(l.pos());
+    let off = run.x.mul(rel.z).sub(run.z.mul(rel.x));
+    let sign = aside.dot(V3::new(run.z.neg(), Fx::ZERO, run.x));
+    let now = off.mul(sign);
+    Some(aside.scale(PASS_CARRY.sub(now).max(Fx::ZERO)))
+}
+
+/// **Which way a pass throws whoever it meets**: flat and unit, straight
+/// away from the axis of its back, to the side of the lane the fighter is on
+/// (a fighter dead on the axis, by their seat), and never along the lane, so
+/// that they leave the body and are not carried in it. `None` if it is not
+/// a pass.
+pub fn pass_aside(l: &Live, from: V3, seat: usize) -> Option<V3> {
+    let tail = Tail::of(l);
+    tail.cresting()?;
+    let run = V3::from_turns(tail.now.aim);
+    let rel = from.sub(l.pos());
+    let cross = run.x.mul(rel.z).sub(run.z.mul(rel.x));
+    let sign = match cross.raw() {
+        0 if seat % 2 == 0 => Fx::ONE,
+        0 => Fx::ONE.neg(),
+        c if c > 0 => Fx::ONE,
+        _ => Fx::ONE.neg(),
+    };
+    Some(V3::new(run.z.neg(), Fx::ZERO, run.x).scale(sign))
 }
 
 /// **A fighter at its root, the pit's clock only** (`crate::underfall::clock`):
