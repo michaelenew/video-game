@@ -402,6 +402,29 @@ impl Brain {
         self.believed(now).map(|(at, _)| at)
     }
 
+    /// **Where its charge is turned to while it still follows**: the first
+    /// quarry's Charge, in the first `FirstChargeTrack` share of its warning,
+    /// swings toward where it believes the fighter is (a glance a reaction
+    /// old), so an early sidestep is followed; after that the lane is
+    /// fixed and a sidestep is not. `None` is "as committed".
+    pub fn charge_bearing(&self, me: &Actor, now: i32) -> Option<Fx> {
+        if !super::homes::is_first_quarry(&me.genome) {
+            return None;
+        }
+        let (spec, frame, _) = me.striking()?;
+        let follows = spec.startup * tuning::first_charge_track().raw() >> 16;
+        if spec.kind != MoveKind::Charge || frame >= follows {
+            return None;
+        }
+        // **Its newest glance, not a reaction old**: the lane follows where
+        // the fighter is going as it is gathering, carried along the velocity
+        // seen; it is the fighter's own reaction that has to beat it.
+        let g = self.glances.iter().flatten().max_by_key(|g| g.frame)?;
+        let at = g.at.add(g.velocity.scale(Fx::from_int(now - g.frame)));
+        let rel = me.to_own(at);
+        Some(atan2_turns(rel.z, rel.x))
+    }
+
     /// Lead a straight run from a remembered glance. Freeze the lane at
     /// commitment. A feint, stop or sidestep during the tell can fool it.
     fn rush_line(&self, me: &Actor, now: i32, spec: &build::MoveSpec) -> Option<V3> {

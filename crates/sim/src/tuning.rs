@@ -8309,6 +8309,11 @@ pub fn first_quick_after() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstQuickAfter))
 }
 
+/// The share of the charge's warning through which it follows the fighter.
+pub fn first_charge_track() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstChargeTrack))
+}
+
 /// What the first hunt's tail sweep deals.
 pub fn first_tail_damage() -> i32 {
     oven::scalar(Scalar::FirstTailDamage)
