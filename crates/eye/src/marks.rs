@@ -190,6 +190,10 @@ const BANNER: Skin = (
     "a tall banner on the crest of the rise, lit amber",
     [1.0, 0.66, 0.12],
 );
+const BANNER_HUNTERS: Skin = (
+    "a tall banner over the camp's hunters, lit amber: the way back ends there",
+    [1.0, 0.66, 0.12],
+);
 const POST: Skin = ("", [0.34, 0.22, 0.12]);
 
 fn fx(x: f32) -> Fx {
@@ -228,8 +232,14 @@ fn lit_way(b: &mut Brush, w: &World) {
             STAKE,
         );
     }
-    let crest = w.harrow_saddle();
-    if w.bred.first_hunt == FirstHunt::HarrowLaid && here.x > crest.x {
+    // The way ends in the banner: on the crest going out, at the camp's
+    // hunters coming back (`World::harrow_way_back`).
+    let end = match w.bred.first_hunt {
+        FirstHunt::HarrowLaid if here.x > w.harrow_saddle().x => Some(w.harrow_saddle()),
+        FirstHunt::HarrowPlate => w.harrow_way_back(me),
+        _ => None,
+    };
+    if let Some(crest) = end {
         let away = crest.sub(here).flat_len().to_f32_for_render();
         let tall = fx(4.0 + 4.0 * ((away - 40.0) / 120.0).clamp(0.0, 1.0));
         let foot = crest;
@@ -239,7 +249,11 @@ fn lit_way(b: &mut Brush, w: &World) {
             Fx::ratio(2, 5),
             Fx::ZERO,
             tall.mul(Fx::ratio(1, 5)),
-            BANNER,
+            if w.bred.first_hunt == FirstHunt::HarrowPlate {
+                BANNER_HUNTERS
+            } else {
+                BANNER
+            },
         );
     }
 }
@@ -290,14 +304,6 @@ const HUNT_DIAMOND: Skin = (
 );
 const BACK_PLATE: Skin = (
     "a gold mark floating over the loose plate",
-    [1.0, 0.72, 0.17],
-);
-const BACK_CREST: Skin = (
-    "a gold mark floating over the crest of the rise, the way back",
-    [1.0, 0.72, 0.17],
-);
-const BACK_HUNTERS: Skin = (
-    "a gold mark floating over the camp's hunters, the way back",
     [1.0, 0.72, 0.17],
 );
 
@@ -369,15 +375,11 @@ fn camp(b: &mut Brush, w: &World) {
                 }
             }
         }
-        FirstHunt::HarrowWon | FirstHunt::HarrowPlate => {
-            if let Some((light, at)) = w.harrow_return_light(me) {
-                use sim::harrow::proof::ReturnLight;
-                let (skin, height) = match light {
-                    ReturnLight::Plate => (BACK_PLATE, 1.35),
-                    ReturnLight::Rise => (BACK_CREST, 2.65),
-                    ReturnLight::Hunter => (BACK_HUNTERS, 2.65),
-                };
-                mark(b, at, height, 1.0, skin);
+        // The plate lies: its own light, low over it. Held, the way back is the
+        // lit stakes ending in the banner over the hunters (`lit_way`).
+        FirstHunt::HarrowWon => {
+            if let Some((_, at)) = w.harrow_return_light(me) {
+                mark(b, at, 1.35, 1.0, BACK_PLATE);
             }
         }
         _ => {}

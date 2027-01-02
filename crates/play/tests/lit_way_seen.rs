@@ -37,3 +37,42 @@ fn the_way_is_gone_once_the_crest_is_passed() {
     assert!(!text.contains("a lit stake"), "{text}");
     assert!(!text.contains("a tall banner"), "{text}");
 }
+
+#[test]
+fn with_the_plate_held_the_way_back_ends_in_a_banner_over_the_hunters() {
+    let mut s = Session::new();
+    s.set_screen(true);
+    s.set_picture(true);
+    s.set_scene_words(true);
+    s.run("start recruit_hunter champion");
+    // Away from the hunters, plate in hand.
+    // Out on the road, just camp-side of the crest, plate in hand.
+    let mut away = s.world().harrow_saddle();
+    away.x = away.x.add(sim::Fx::from_int(70));
+    s.world_mut().players[0].pos = away;
+    let hunters = s.world().harrow_way_back(0).expect("the way back is lit");
+    // Facing the first light (the road winds; the hunters may be off the look).
+    let first = s.world().harrow_hunt_way(0).into_iter().flatten().next();
+    let d = first.unwrap_or(hunters).sub(away);
+    let yaw =
+        d.z.to_f32_for_render()
+            .atan2(d.x.to_f32_for_render())
+            .to_degrees()
+            .rem_euclid(360.0);
+    s.run(&format!("look {yaw:.0} 0"));
+    s.run("step 40");
+    let text = s.run("obs");
+    assert!(text.contains("a lit stake"), "{text}");
+    // And close to the camp, looking at where the way ends, the banner is
+    // over the hunters (far off, the camp's own rise may stand in front).
+    let mut near = hunters;
+    near.x = near.x.add(sim::Fx::from_int(25));
+    s.world_mut().players[0].pos = near;
+    s.run("look 180 0");
+    s.run("step 40");
+    let text = s.run("obs");
+    assert!(
+        text.contains("a tall banner over the camp's hunters"),
+        "{text}"
+    );
+}
