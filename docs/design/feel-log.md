@@ -12202,3 +12202,9 @@ time to choose a different pursuit.
 **Limits, stated** For the other classes and for half health, the only answer that avoids a second knockdown from the earliest hammer is the air recovery (press jump in the 40-frame window from +23 to about +70); landing later is what makes the blow miss. That is one answer, not a menu. Judge in the film whether it reads.
 
 **Verdict** Open until the film. No versus pin moved (`ridgeback_pin` holds); the wary bit enters the hash only while set.
+
+### 2027-01-02 — Blind review of the first film: the fall reads, the window does not
+
+**Film** `target/film/knockdown/` (not committed): the Harrowgate charge on a Champion waiting and rolling, and a Champion hammer on a second Champion in the proving ground. A reviewer with no design or code read the sheets and key frames.
+
+**Verdict** (a) Fails for the player in the hunt: in the wait clip the animal's head and shadow hide the fallen body from about frame 1328 for about 50 frames, and nothing shows whether the fallen fighter can act yet. The roll clip and the fighter-versus-fighter clip read as a fall and a recovery. (b) Fails: no picture tells the fallen player when they may roll, jump or wait. Mending: the camera must keep the floored fighter and the animal in frame, and the body must show when the window opens, without words. Re-film after.
