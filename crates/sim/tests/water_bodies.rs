@@ -555,8 +555,11 @@ fn a_land_body_wades_no_deeper_than_its_share_of_its_height() {
                     break;
                 }
                 let d = depth(&t, a.at.x, a.at.z);
+                // (Off a bank higher than a step it climbs, it does not wade
+                // in: it falls, and the pool makes it a thrown body
+                // (`Actor::fell`, `tests/ledge_fall.rs`).)
                 assert!(
-                    d <= most || d <= depth(&t, was.x, was.z),
+                    d <= most || d <= depth(&t, was.x, was.z) || a.fell.is_some(),
                     "kind {kind}: {} m deep, wades {}",
                     f(d),
                     f(most)

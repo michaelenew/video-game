@@ -31,7 +31,7 @@ so it approximates the old line, not bit for bit). 10 fights per cell: small dif
 - **It costs the hunter openings** where it is frequent (Champion normal 91 of 177 used against 113 of 178; Reaver beginner 9 of 60 against 20 of 76): a hunter on the ground when the animal's recovery opens cannot take it. Guarded share barely moves (0.58 to 0.69).
 - Not only the charge floors: of 106 floored fights 80 had a charge blow and 26 did not (Stomp, RearSlam and the tail hit for 150 to 230). The harness does not name the flooring blow.
 - Film and stills of the fall, the roll and the window ring: [knockdown film](../../world/first-hour/first-hunt/knockdown/README.md).
-- The animal is never floored here. Its opening stays the recovery of its own move. A toppled small animal is a separate, later step ([streams](../streams.md)).
+- The animal is never floored here. Its opening stays the recovery of its own move. A small animal thrown by a heavy blow is built separately: [small animals are thrown](knockdown-by-kind.md#small-animals-are-thrown) (the first hunt's own kinds are left out for now).
 - Longest stretch with neither warning nor opening, on against off, worst of 10: Champion beginner 16.9 s against 5.4 s, expert 5.1 against 2.5; Blood mage expert 4.0 against 1.6; elsewhere not systematically longer.
 
 ## Which move floors which class, and the recovery it leaves

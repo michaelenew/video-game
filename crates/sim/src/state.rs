@@ -123,7 +123,7 @@ pub use crate::tuning::max_health;
 mod bleeds;
 mod bred;
 mod fields;
-mod impact;
+pub(crate) mod impact;
 pub use impact::{Fall, ImpactRecovery};
 mod lasting;
 mod strikes;

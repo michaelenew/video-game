@@ -129,3 +129,53 @@ CRITTER Gnats / Gnat | len=1.00 h=0.60 | len/fighter=0.56 h/fighter=0.33
 CRITTER Gnats / Queen | len=1.80 h=1.10 | len/fighter=1.00 h/fighter=0.61
   MOVE Bite dmg=40 kb=2.0 launch=0.0 stun=18 root=0 -> none | Champion=no ShadowReaver=no Elementalist=no BloodMage=no DualMage=no
 ```
+
+## Small animals are thrown
+
+Built 2027-01-02 (`claude/combat-recovery`, not committed when written). The other direction of the size rule: a bred animal **shorter
+than a fighter** (`size_of` height < `body_height()`) that takes a fighter's melee blow over *its own* threshold is thrown and floored,
+with the fighter's phases (Air, Floor, Rise) and none of its recovery inputs. The animal's weight is its height over a fighter's (at least the
+Oven's `BredThrownWeightMin`, 0.25); the test is the fighter's (`impact::strength_of`): `max(knockback, launch) x hitstun` at least `ImpactThreshold x weight x 30`,
+with no armour and no swell. The strength sets the launch (`Fall::launch`), the lying window (`ImpactProne` + half the air lock) and nothing else; `ImpactRise` is the rise.
+The fall costs time, not health. Never thrown: a tall animal, the first quarry, a swarm (`swarm_of`), a herd, the first hunt's kinds
+(`is_first_hunt_kind`, 65 to 68, for now), one asleep, dead, under the floor, on a wall or in the water, or one already thrown (not again until it is standing). Only
+a fighter's **melee blow** (`trade_with_the_bred`) throws; an effect, a shadow's copy, a thorn or a shot does not yet.
+
+Layout, no new `Live` byte (`world::THROWN`, `Live::tumble`): `act` 4; `index` bits 0-1 the phase (1 Air, 2 Floor, 3 Rise), bits 2-7 the strength;
+`act_a` frames aloft (Air) or left (Floor, Rise); `act_b` the bearing; `roll` the flat velocity and `wall` the vertical, both in 1/512 m/s.
+A thrown record is stepped by `tumble` alone (no brain, no body, no flinch); `load` reads it as a body standing where it is; `may_rest` says no; a flinch cannot touch it; at the
+end of the rise it is an ordinary creature with the flinch's grace. Test: `crates/sim/tests/thrown_animals.rs`. Table: `cargo run --release -p hunt --example thrown_by_kind`.
+
+**Falling off a ledge** (2027-01-02, for the Underfall ledge fight; the owner: "a well timed dodge near the edge is a way to beat the fight"). Any bred body of any size
+that is on the floor (not a clinger, swimmer, ball, or one burrowed), awake and alive, and whose body goes over ground more than `StepUp` (2 m) below where it stood
+(`Actor::fell`, set in `settle`; sampled under the **posed root**, so a Rush going over is caught mid-lunge, not when it ends) becomes a thrown record in its **Air** phase
+(`world::fall_from`): position where the body went over, velocity its last root step capped at its own run (a Rush is several times that), no strength (the shortest lie), no damage.
+It falls under the fighter gravity, lands, lies, rises and stands as a thrown animal does. A land body the fall (or any throw) brings to a water surface over a column at
+least its draught deep is **swept out of the fight**: the record is freed, `Pool::swept` gets its bit (a `u32` in the struct's padding, so no byte anywhere; hashed only when set), nothing else: not slain, no
+carcass, no reward, no death. It does not wake again while a fighter is within `bred_far` of its home, and the bit clears as soon as none is (`tend`), so it is at home afresh when they return.
+`keep_to_water` no longer stops a land body at a lake it would fall into from a drop over `StepUp`. Not falling: swarms, herds, the quarry, the first hunt's kinds, the run's kept ones.
+Test: `crates/sim/tests/ledge_fall.rs` (a synthetic ledge place; charge dodged at the lip, dry landing, shallow water, flat and 0.5 m and exactly `StepUp` controls, rollback); net `ggrs_synctest`.
+
+**Drawn** (2027-01-02): `view::wild::fall` also poses a thrown record (`thrown`, a pure function of `Live::tumble`, `wall` and `act_b`): Air pitches the body by its vertical speed and turns it with the strength, eased to level over its own height off the floor; Floor is the death's `lay_down` in the death's mass-scaled time (afloat on its side in water); Rise runs that back to exactly standing over `ImpactRise`. No fade, no sink; a thrown record is `Act::Stand`, so no gait clock fights it. `lying_frames` repeats `thrown_lying`'s sum (the view cannot call `impact`); `crates/view/tests/thrown.rs` pins it and the continuity. Film: `--bred-hunt KIND` (game dev flag) with `SHOT_PRESS`. Finding: the Recruit's spear in the Underfall did not throw kinds 17 or 21 in a walked fight (only `Pool::throw` and the Champion hammer did).
+
+**A knockdown is the answer to a heavy blow** (coordinator's ruling, 2027-01-02: "thrust, it is on the floor, thrust again" is not the fight; the owner's model for
+the small fights is few hits, tight windows, each mistake punished). The knob `BredThrownToughness` (2.2, Oven "Hit recovery") multiplies the weight of every kind
+*above* the weight floor (`BredThrownWeightMin`, 0.25), so its threshold is 2.2 times what its height says; the vermin at the floor (1, 9, 10, 11, 12, 16, 27, under 0.45 m)
+are unchanged: anything scoring 2.00 throws them. Blow score = `max(knockback, launch) x hitstun / 30` (m/s), the move table's numbers exactly as `Pool::throw` reads them.
+
+| Kind | Height m | Threshold m/s (was) | Thrown by |
+|---|---|---|---|
+| 1, 9, 10, 11, 12, 16, 27 | 0.13 to 0.42 | 2.00 (2.00) | any blow scoring 2.00 or more: air hands, both spears, Reave, autos up to Descent |
+| 18 | 0.46 | 4.51 (2.05) | score 4.51 or more: maul and hammer, Skewer, Black spike, Fire pillar, Annihilation, Lever... |
+| 21 | 0.57 | 5.53 (2.52) | maul, hammer, Skewer, Black spike, Fire pillar, Landfall, Rush sweep |
+| 22 | 0.60 | 5.84 (2.66) | the same, a hair higher (Landfall, Rush sweep 5.60 and 6.07 straddle) |
+| 13 | 0.75 | 7.38 (3.35) | maul, hammer, Skewer (7.93), Black spike (7.80), Fire pillar |
+| 17 | 0.78 | 7.67 (3.48) | the same as 13 |
+| 6 | 0.92 | 8.99 (4.09) | Uproot (9.60), Earthbreaker, Fire pillar, Whirl; **not the maul (8.67)** |
+| 20 | 1.01 | 9.84 (4.47) | Earthbreaker, Fire pillar, Whirl |
+| 30 | 1.38 | 13.45 (6.11) | Bear (15), Meteor, Whirl (16.2), Fire pillar (18.1) and up |
+
+Light blows thrown: **none** of the fighting kinds (the heaviest ordinary ones are the spear 3.60, Rising reap 3.60, Rising rend 4.20, Upcut and Guillotine 4.40, all under 4.51).
+Heavy blows that throw kinds 17 and 22: the maul and hammer (8.67), Black spike (7.80, exactly the limit: 2.24 is the highest the knob can go), Fire pillar, Skewer.
+**The Reaver's Reave (3.20) is a heavy blow in the ruling but no scale separates it from the Recruit's spear thrust (3.60), a light one**; it throws the vermin only.
+Full rows per blow and kind, and the free-blow counts: [thrown blows](thrown-blows.md). Regenerate: `cargo run --release -p hunt --example thrown_by_kind` (`MATRIX`).

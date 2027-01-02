@@ -63,6 +63,51 @@ pub fn recoil(l: &sim::breed::world::Live, age: f32) -> f32 {
     }
 }
 
+/// **The recoil**: out in `OUT` frames and back over the rest of `ROCK`, about
+/// its feet; the least turn, radians, and what a blow of a third of its health
+/// or more adds. The clock is the blow's age in simulated frames (`Blow::ago`
+/// plus the picture's share of a frame), which the snapshot history gives, so
+/// a rollback cannot pop it.
+pub const OUT: f32 = 2.0;
+pub const ROCK: f32 = 14.0;
+pub const ROCKS: [f32; 2] = [0.09, 0.2];
+
+/// How far out the recoil is, 0 to 1, `ago` frames after the blow: fast out,
+/// slow back, and exactly zero from `ROCK` on.
+pub fn gone(ago: f32) -> f32 {
+    if ago < OUT {
+        (ago + 1.0) / (OUT + 1.0)
+    } else {
+        let back = (1.0 - (ago - OUT) / (ROCK - OUT)).max(0.0);
+        back * back
+    }
+}
+
+/// The turn, radians, of a blow of this weight (0.1 to 1) `ago` frames on.
+pub fn rock_angle(heavy: f32, ago: f32) -> f32 {
+    if ago >= ROCK {
+        return 0.0;
+    }
+    (ROCKS[0] + ROCKS[1] * heavy) * gone(ago)
+}
+
+/// **Does the first hunt's animal rock in its own opening?** Its recovery
+/// after a move, in which a blow is neither a flinch nor a fall: it pays the
+/// damage and, until now, showed nothing (`docs/context/creatures/first-hunt.md`).
+pub fn opens_to_rock(l: &sim::breed::world::Live) -> bool {
+    l.kind as usize == sim::breed::homes::FIRST_HUNT && sim::breed::world::open(l)
+}
+
+/// The whole body's turn, radians, for the first hunt's animal struck `ago`
+/// frames ago by a blow of weight `heavy`: zero anywhere but its opening, and
+/// zero for a blow that landed before the opening began (`recoil`).
+pub fn opening_rock(l: &sim::breed::world::Live, ago: f32, heavy: f32) -> f32 {
+    if !opens_to_rock(l) {
+        return 0.0;
+    }
+    rock_angle(heavy, ago) * recoil(l, ago)
+}
+
 /// Where the fighters' slots start, a seat each, after every creature's.
 pub const FIGHTERS_AT: usize = bars::SLOTS;
 /// A slot for every body that can be struck.

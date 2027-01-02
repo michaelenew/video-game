@@ -109,6 +109,12 @@ pub struct Actor {
     /// This step is the last of its way to where it lies
     /// (`brain::Choice::Settle`), which no rock stops: for one step.
     pub settling: bool,
+    /// **The floor dropped away under it this step** (`settle`): where its
+    /// body went over the edge (flat) and the height it left from. Scratch,
+    /// read by the pool the frame it is set ([`super::world`]), which turns a
+    /// body that may fall into a thrown one ([`super::world::THROWN`]); for a
+    /// body that may not, `at.y` is glued to the floor below as it always was.
+    pub fell: Option<V3>,
     /// What it is on (a clinger's): the floor, a wall, or the roof.
     pub surface: Surface,
     /// It is swimming this frame: a swimmer's gait. For a body that lives
@@ -218,6 +224,7 @@ impl Actor {
                 }
             },
             settling: false,
+            fell: None,
             surface: Surface::Floor,
             in_water: false,
             about: About::default(),
@@ -853,6 +860,7 @@ impl Actor {
     /// down the slope under it; the floor under everything else.
     pub fn step_in(&mut self, place: &dyn Place) {
         let before = self.at;
+        self.fell = None;
         let (from, was) = self.posed();
         let blinking = matches!(self.striking(), Some((s, _, _)) if s.kind == MoveKind::Conjure)
             && self.genome.organ.magic == super::Magic::Shadow;
@@ -990,6 +998,19 @@ impl Actor {
         match self.surface {
             Surface::Floor => {
                 let floor = place.floor(under);
+                // **Over an edge**: a body that was standing higher than any
+                // step it climbs above the floor it is now over is not walking
+                // down, it is falling (the pool makes it so, `Actor::fell`).
+                if self.age > 1
+                    && !self.caps.swims
+                    && !self.caps.clings
+                    && medium != super::Medium::Water
+                    && !self.curled()
+                    && !self.under()
+                    && self.at.y.sub(floor) > crate::tuning::step_up()
+                {
+                    self.fell = Some(V3::new(under.x, self.at.y, under.z));
+                }
                 self.at.y = match column {
                     // In the lake: a swimmer holds a depth, or stands on the
                     // bed; a wader stands on the bed or a stone in it; on a
@@ -1106,7 +1127,23 @@ impl Actor {
             })
         };
         let feet = self.at.y;
-        let there = |x: Fx, z: Fx| read(place.water_column(V3::new(x, feet, z)));
+        // A land body going over an edge is not wading into what is below:
+        // it falls there (`Actor::fell`), and the fall's landing is what
+        // the water does to it.
+        let off = |x: Fx, z: Fx| {
+            wades.is_some()
+                && !self.caps.swims
+                && !self.caps.clings
+                && self.age > 1
+                && feet.sub(place.floor(V3::new(x, feet, z))) > crate::tuning::step_up()
+        };
+        let there = |x: Fx, z: Fx| {
+            if off(x, z) {
+                (Fx::ZERO, false)
+            } else {
+                read(place.water_column(V3::new(x, feet, z)))
+            }
+        };
         // Whether a point will do with nothing asked about where it stands:
         // nearly every step, and all the dry ones.
         let fine = |d: Fx, walled: bool| match wades {
@@ -1114,7 +1151,7 @@ impl Actor {
             Some(most) => !walled && d <= most,
             None => !walled,
         };
-        let (d, walled) = read(column);
+        let (d, walled) = there(self.at.x, self.at.z);
         if fine(d, walled) {
             return column;
         }
